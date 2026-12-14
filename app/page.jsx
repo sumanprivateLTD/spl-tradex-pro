@@ -17,9 +17,9 @@ import {
 // ==========================================
 
 function market(
-  symbol: string,
-  name: string,
-  values: number[],
+  symbol,
+  name,
+  values,
   digits = 2
 ) {
   const low = Math.min(...values);
@@ -31,7 +31,7 @@ function market(
   const change =
     (last / values[0] - 1) * 100;
 
-  const format = (v: number) =>
+  const format = (v) =>
     v.toLocaleString("en-US", {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
