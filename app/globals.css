@@ -1,170 +1,119 @@
 @import "tailwindcss";
 
-/* ==========================================
-   SPL TRADEX PRO
-   PREMIUM BLACK & GOLD DESIGN SYSTEM
-========================================== */
-
-@theme {
-  --color-gold: #efc872;
-  --color-rise: #56dcb0;
-  --color-fall: #ff7b85;
+/* SPL Tradex Pro — global design system */
+@theme inline {
+  --color-gold: var(--app-accent);
+  --color-rise: var(--app-rise);
+  --color-fall: var(--app-fall);
 }
-
-/* Global Application Design */
-
+:root {
+  color-scheme: dark;
+  --app-background: #08090b;
+  --app-surface: #191a1d;
+  --app-text: #f6f4ef;
+  --app-accent: #efc872;
+  --app-border: #ffffff17;
+  --app-muted: #a1a1aa;
+  --app-rise: #56dcb0;
+  --app-fall: #ff7b85;
+  --app-glow: #34271388;
+  --app-panel-end: #101114;
+  --app-glass: #191a1dbd;
+  --app-grid: #ffffff0d;
+  --app-shadow: 0 20px 60px #0003;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --app-background: #f7f8fa;
+  --app-surface: #ffffff;
+  --app-text: #17191f;
+  --app-accent: #94651d;
+  --app-border: #dedfe4;
+  --app-muted: #626775;
+  --app-rise: #087653;
+  --app-fall: #b42335;
+  --app-glow: #e9d7b65c;
+  --app-panel-end: #f3f4f7;
+  --app-glass: #ffffffc9;
+  --app-grid: #17191f12;
+  --app-shadow: 0 12px 36px #17203312;
+}
 body {
+  margin: 0;
   min-height: 100svh;
-
-  background:
-    radial-gradient(
-      ellipse at 18% 0%,
-      #34271388,
-      transparent 55%
-    ),
-    #08090b;
-
-  color: #f6f4ef;
-
-  font-family:
-    Inter,
-    "Segoe UI",
-    system-ui,
-    sans-serif;
-
+  background: radial-gradient(ellipse at 18% 0%, var(--app-glow), transparent 55%), var(--app-background);
+  color: var(--app-text);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-
   -webkit-font-smoothing: antialiased;
 }
-
-/* Premium Text Selection */
-
-::selection {
-  background: #efc872;
-  color: #08090b;
+::selection { background: #efc872; color: #08090b; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--app-accent); outline-offset: 3px;
 }
-
-/* Interactive Buttons */
-
-button {
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-button:focus-visible {
-  outline: 2px solid #efc872;
-  outline-offset: 3px;
-}
-
-/* Application Container */
-
 .shell {
   width: min(1120px, 92%);
-  margin: auto;
-
-  padding-top: max(
-    20px,
-    env(safe-area-inset-top)
-  );
-
-  padding-bottom: max(
-    24px,
-    env(safe-area-inset-bottom)
-  );
+  margin-inline: auto;
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
 }
-
-/* Premium Dark Cards */
-
-.panel {
+.panel, .glass-card {
   min-width: 0;
-
-  background: linear-gradient(
-    135deg,
-    #191a1d,
-    #101114 75%
-  );
-
-  border: 1px solid #ffffff17;
-
+  border: 1px solid var(--app-border);
   border-radius: 24px;
-
-  box-shadow: 0 20px 60px #0003;
+  box-shadow: var(--app-shadow);
 }
-
-/* Golden Brand Logo */
-
-.mark {
-  background: linear-gradient(
-    135deg,
-    #fff1bc,
-    #edc36a 45%,
-    #ac742c
-  );
-
+.panel { background: linear-gradient(135deg, var(--app-surface), var(--app-panel-end) 75%); }
+.glass-card {
+  background: var(--app-glass);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+.mark, .gold-button {
+  background: linear-gradient(135deg, #fff1bc, #edc36a 45%, #ac742c);
+  color: #08090b;
   box-shadow: 0 0 26px #efc87225;
-
-  border-radius: 12px;
 }
-
-/* Trading Chart */
-
+.mark { border-radius: 12px; }
+.gold-button, .glass-button {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: .5rem; min-height: 44px; padding: .75rem 1.25rem;
+  border-radius: 16px; font-weight: 600;
+}
+.gold-button { border: 1px solid #edc36a; }
+.glass-button { background: var(--app-glass); color: var(--app-text); border: 1px solid var(--app-border); }
+.gold-button:hover:not(:disabled) { filter: brightness(1.06); }
+.glass-button:hover:not(:disabled) { border-color: var(--app-accent); }
+.app-muted { color: var(--app-muted); }
+.app-input {
+  width: 100%; min-height: 44px; padding: .75rem 1rem;
+  background: var(--app-surface); color: var(--app-text);
+  border: 1px solid var(--app-border); border-radius: 14px;
+}
+.app-input::placeholder { color: var(--app-muted); }
 .chart {
-  width: 100%;
-
-  height: clamp(
-    150px,
-    24vw,
-    245px
-  );
-
-  background: repeating-linear-gradient(
-    to bottom,
-    #ffffff0d 0 1px,
-    transparent 1px 25%
-  );
+  width: 100%; height: clamp(150px, 24vw, 245px);
+  background: repeating-linear-gradient(to bottom, var(--app-grid) 0 1px, transparent 1px 25%);
 }
-
-/* Premium Motion Effects */
-
+/* Compatibility with the existing dashboard and navigation. */
+:root[data-theme="light"] .text-zinc-400,
+:root[data-theme="light"] .text-zinc-300 { color: var(--app-muted); }
+:root[data-theme="light"] .border-white\/10 { border-color: var(--app-border); }
+:root[data-theme="light"] nav[aria-label="Main navigation"] { background: var(--app-glass); }
+:root[data-theme="light"] .spl-intro { background: var(--app-background); }
 @media (prefers-reduced-motion: no-preference) {
-
-  .panel {
-    animation: enter 480ms ease-out both;
-  }
-
-  .trace {
-    animation: draw 850ms ease-out both;
-    stroke-dasharray: 1;
-  }
-
-  button {
-    transition:
-      background-color 180ms,
-      transform 180ms;
-  }
-
-  button:active {
-    transform: scale(.98);
-  }
+  :root:not([data-animations="off"]) .panel { animation: enter 480ms ease-out both; }
+  :root:not([data-animations="off"]) .trace { animation: draw 850ms ease-out both; stroke-dasharray: 1; }
+  :root:not([data-animations="off"]) button { transition: background-color 180ms, transform 180ms, border-color 180ms; }
+  :root:not([data-animations="off"]) button:active:not(:disabled) { transform: scale(.98); }
 }
-
-/* Page Entrance Animation */
-
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
+:root[data-animations="off"] .spl-intro { display: none !important; }
+:root[data-animations="off"] *, :root[data-animations="off"] *::before, :root[data-animations="off"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .spl-intro { display: none !important; }
 }
-
-/* Chart Drawing Animation */
-
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-
-  to {
-    stroke-dashoffset: 0;
-  }
-}
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
