@@ -1,28 +1,44 @@
-"""SPL Tradex Pro — Python API foundation."""
-
+"""SPL Tradex Pro — configured FastAPI application."""
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+if __package__:
+    from .config import get_settings
+else:
+    from config import get_settings
+
+settings = get_settings()
 app = FastAPI(
-    title="SPL Tradex Pro API",
-    version="0.1.0",
+    title=f"{settings.app_name} API",
+    version=settings.app_version,
     description="Crypto and forex paper-trading API foundation.",
-    docs_url="/docs",
+    docs_url=None if settings.app_mode == "production" else "/docs",
+    openapi_url=None if settings.app_mode == "production" else "/openapi.json",
     redoc_url=None,
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings.allowed_origins),
+    allow_credentials=False,
+    allow_methods=["GET"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
 @app.get("/", tags=["System"])
 def root():
     return {
-        "application": "SPL Tradex Pro",
-        "version": app.version,
-        "markets": ["crypto", "forex"],
-        "trading_mode": "paper",
-        "market_data_mode": "sample",
-        "real_trading_enabled": False,
-        "real_deposits_enabled": False,
-        "real_withdrawals_enabled": False,
+        "application": settings.app_name,
+        "version": settings.app_version,
+        "markets": list(settings.markets),
+        "default_currency": settings.default_currency,
+        "trading_mode": settings.trading_mode,
+        "market_data_mode": settings.market_data_mode,
+        "wallet_mode": settings.wallet_mode,
+        "real_trading_enabled": settings.real_trading_enabled,
+        "real_deposits_enabled": settings.real_deposits_enabled,
+        "real_withdrawals_enabled": settings.real_withdrawals_enabled,
     }
 
 
