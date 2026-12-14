@@ -4,7 +4,8 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED GLOBAL APPLICATION SHELL
-// VERSION 3.0
+// FULL-SCREEN AUTHENTICATION EDITION
+// VERSION 4.0
 // ==========================================
 
 import {
@@ -14,7 +15,10 @@ import {
 } from "react";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import {
+  usePathname,
+  useRouter,
+} from "next/navigation";
 
 import {
   motion,
@@ -43,13 +47,13 @@ import {
   ChartPie,
   ArrowLeftRight,
   LockKeyhole,
+  LoaderCircle,
+  AlertCircle,
 } from "lucide-react";
 
 import BottomNavigation from "./BottomNavigation";
 import SplashScreen from "./SplashScreen";
-
-import NotificationToast from
-  "./ui/NotificationToast";
+import NotificationToast from "./ui/NotificationToast";
 
 import {
   useAppPreferences,
@@ -58,6 +62,10 @@ import {
 import {
   useNotifications,
 } from "@/context/NotificationContext";
+
+import {
+  useAuth,
+} from "@/context/AuthContext";
 
 import {
   APP_CONFIG,
@@ -70,14 +78,11 @@ import {
 // ==========================================
 
 const SHELL_CONFIG = Object.freeze({
-  version: 3,
+  version: 4,
 
   showGlobalHeaderOnHome: false,
-
   showGlobalHeader: true,
-
   showMarketStatus: true,
-
   showNotifications: true,
 
   notificationPagesReady: false,
@@ -85,10 +90,57 @@ const SHELL_CONFIG = Object.freeze({
   maximumRecentNotifications: 5,
 
   maxContentWidth: "1600px",
+
+  requireAuthenticatedDashboard: true,
+
+  fullScreenAuthentication: true,
 });
 
 // ==========================================
-// 02. NOTIFICATION CATEGORY STYLES
+// 02. FULL-SCREEN AUTHENTICATION ROUTES
+// ==========================================
+
+const AUTH_ROUTES = Object.freeze([
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/auth/mfa",
+  "/auth/callback",
+]);
+
+const PUBLIC_INFORMATION_ROUTES = Object.freeze([
+  "/about",
+  "/help",
+  "/support",
+  "/privacy",
+  "/terms",
+  "/risk-disclosure",
+]);
+
+function normalizePathname(pathname) {
+  if (!pathname) return "/";
+
+  return pathname === "/"
+    ? "/"
+    : pathname.replace(/\/+$/, "");
+}
+
+function isAuthenticationRoute(pathname) {
+  return AUTH_ROUTES.includes(
+    normalizePathname(pathname)
+  );
+}
+
+function isPublicInformationRoute(pathname) {
+  return PUBLIC_INFORMATION_ROUTES.includes(
+    normalizePathname(pathname)
+  );
+}
+
+// ==========================================
+// 03. NOTIFICATION CATEGORY STYLES
 // ==========================================
 
 const NOTIFICATION_STYLES = {
@@ -129,7 +181,7 @@ const DEFAULT_NOTIFICATION_STYLE = {
 };
 
 // ==========================================
-// 03. PREMIUM BRAND LOGO
+// 04. PREMIUM BRAND LOGO
 // ==========================================
 
 function ShellBrand({ onClick }) {
@@ -141,7 +193,7 @@ function ShellBrand({ onClick }) {
       className="flex min-w-0 items-center gap-2 sm:gap-3"
     >
       <div
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12"
+        className="flex size-10 shrink-0 items-center justify-center rounded-xl sm:size-12"
         style={{
           background:
             "linear-gradient(145deg, #fff0b5 0%, #efc872 30%, #d4af37 65%, #9e6e22 100%)",
@@ -152,7 +204,7 @@ function ShellBrand({ onClick }) {
       >
         <svg
           viewBox="0 0 40 40"
-          className="h-8 w-8 sm:h-9 sm:w-9"
+          className="size-8 sm:size-9"
           aria-hidden="true"
         >
           <path
@@ -184,7 +236,7 @@ function ShellBrand({ onClick }) {
 }
 
 // ==========================================
-// 04. PREMIUM HEADER ACTION
+// 05. PREMIUM HEADER ACTION
 // ==========================================
 
 function HeaderAction({
@@ -208,19 +260,10 @@ function HeaderAction({
       disabled={disabled}
       onClick={onClick}
       className={`
-        relative
-        flex
-        h-10
-        w-10
-        shrink-0
-        items-center
-        justify-center
-        rounded-xl
-        border
-        transition-colors
-        disabled:opacity-40
-        sm:h-11
-        sm:w-11
+        relative flex size-10 shrink-0
+        items-center justify-center
+        rounded-xl border transition-colors
+        disabled:opacity-40 sm:size-11
         ${className}
       `}
       style={{
@@ -249,7 +292,7 @@ function HeaderAction({
 }
 
 // ==========================================
-// 05. GLOBAL CURRENCY SELECTOR
+// 06. GLOBAL CURRENCY SELECTOR
 // ==========================================
 
 function HeaderCurrencySelector({
@@ -272,16 +315,7 @@ function HeaderCurrencySelector({
         onChange={(event) =>
           onChange(event.target.value)
         }
-        className="
-          h-9
-          appearance-none
-          rounded-xl
-          bg-transparent
-          pl-3
-          pr-8
-          text-xs
-          font-semibold
-        "
+        className="h-9 appearance-none rounded-xl bg-transparent pl-3 pr-8 text-xs font-semibold"
         style={{
           color: "var(--app-accent)",
         }}
@@ -314,7 +348,7 @@ function HeaderCurrencySelector({
 }
 
 // ==========================================
-// 06. MARKET CONNECTION STATUS
+// 07. MARKET CONNECTION STATUS
 // ==========================================
 
 function ShellMarketStatus() {
@@ -337,7 +371,7 @@ function ShellMarketStatus() {
 }
 
 // ==========================================
-// 07. NOTIFICATION PREVIEW ROW
+// 08. NOTIFICATION PREVIEW ROW
 // ==========================================
 
 function NotificationPreviewRow({
@@ -361,7 +395,7 @@ function NotificationPreviewRow({
   const content = (
     <>
       <div
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+        className="flex size-10 shrink-0 items-center justify-center rounded-xl border"
         style={{
           color: appearance.color,
 
@@ -406,7 +440,7 @@ function NotificationPreviewRow({
       {unread && (
         <span
           aria-label="Unread"
-          className="mt-2 h-2 w-2 shrink-0 rounded-full"
+          className="mt-2 size-2 shrink-0 rounded-full"
           style={{
             background: "var(--app-accent)",
             boxShadow: "var(--app-gold-shadow)",
@@ -469,7 +503,7 @@ function NotificationPreviewRow({
 }
 
 // ==========================================
-// 08. GLOBAL NOTIFICATION PANEL
+// 09. GLOBAL NOTIFICATION PANEL
 // ==========================================
 
 function NotificationPanel({
@@ -523,18 +557,7 @@ function NotificationPanel({
       transition={{
         duration: animationsEnabled ? 0.22 : 0,
       }}
-      className="
-        fixed
-        right-3
-        z-[80]
-        w-[calc(100%-24px)]
-        max-w-[400px]
-        overflow-hidden
-        rounded-[26px]
-        border
-        backdrop-blur-2xl
-        sm:right-6
-      "
+      className="fixed right-3 z-[80] w-[calc(100%-24px)] max-w-[400px] overflow-hidden rounded-[26px] border backdrop-blur-2xl sm:right-6"
       style={{
         top: "calc(env(safe-area-inset-top, 0px) + 76px)",
 
@@ -546,8 +569,6 @@ function NotificationPanel({
           "var(--app-shadow), var(--app-gold-shadow)",
       }}
     >
-      {/* PANEL HEADER */}
-
       <div
         className="flex items-center justify-between gap-3 border-b p-4"
         style={{
@@ -556,7 +577,7 @@ function NotificationPanel({
       >
         <div className="flex min-w-0 items-center gap-3">
           <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+            className="flex size-11 shrink-0 items-center justify-center rounded-2xl"
             style={{
               background: "var(--gold-gradient)",
               color: "#08090b",
@@ -586,14 +607,9 @@ function NotificationPanel({
           aria-label="Close notifications"
           className="icon-button shrink-0"
         >
-          <X
-            size={18}
-            aria-hidden="true"
-          />
+          <X size={18} />
         </button>
       </div>
-
-      {/* MARK ALL AS READ */}
 
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <span className="app-muted text-xs">
@@ -604,25 +620,18 @@ function NotificationPanel({
           type="button"
           disabled={!ready || unreadCount === 0}
           onClick={markAllRead}
-          className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold"
+          className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold disabled:opacity-40"
           style={{
             color: "var(--app-accent)",
           }}
         >
-          <CheckCheck
-            size={15}
-            aria-hidden="true"
-          />
+          <CheckCheck size={15} />
 
           Mark all read
         </button>
       </div>
 
-      {/* NOTIFICATION LIST */}
-
-      <div
-        className="max-h-[min(48dvh,420px)] space-y-2 overflow-y-auto px-3 pb-3"
-      >
+      <div className="max-h-[min(48dvh,420px)] space-y-2 overflow-y-auto px-3 pb-3">
         {!ready ? (
           <div
             role="status"
@@ -640,17 +649,14 @@ function NotificationPanel({
         ) : recentNotifications.length === 0 ? (
           <div className="flex flex-col items-center px-4 py-10 text-center">
             <div
-              className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl border"
+              className="mb-4 flex size-16 items-center justify-center rounded-3xl border"
               style={{
                 background: "var(--app-highlight)",
                 borderColor: "var(--app-gold-border)",
                 color: "var(--app-accent)",
               }}
             >
-              <BellOff
-                size={27}
-                aria-hidden="true"
-              />
+              <BellOff size={27} />
             </div>
 
             <p className="text-sm font-semibold">
@@ -678,8 +684,6 @@ function NotificationPanel({
         )}
       </div>
 
-      {/* PANEL FOOTER */}
-
       <div
         className="border-t p-3"
         style={{
@@ -705,7 +709,7 @@ function NotificationPanel({
 }
 
 // ==========================================
-// 09. GLOBAL NOTIFICATION BELL
+// 10. GLOBAL NOTIFICATION BELL
 // ==========================================
 
 function NotificationBell({
@@ -729,7 +733,6 @@ function NotificationBell({
     useState(false);
 
   const containerRef = useRef(null);
-
   const triggerRef = useRef(null);
 
   function closePanel() {
@@ -746,13 +749,9 @@ function NotificationBell({
     setOpen((previous) => !previous);
   }
 
-  // Close when navigating to another page.
-
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
-
-  // Outside click and Escape support.
 
   useEffect(() => {
     if (!open) return;
@@ -832,7 +831,7 @@ function NotificationBell({
           }
           className={
             floating
-              ? "h-12 w-12 rounded-2xl shadow-xl"
+              ? "size-12 rounded-2xl shadow-xl"
               : ""
           }
         >
@@ -844,22 +843,7 @@ function NotificationBell({
                   : false
               }
               animate={{ scale: 1 }}
-              className="
-                pointer-events-none
-                absolute
-                -right-1.5
-                -top-1.5
-                flex
-                min-h-[18px]
-                min-w-[18px]
-                items-center
-                justify-center
-                rounded-full
-                border
-                px-1
-                text-[9px]
-                font-bold
-              "
+              className="pointer-events-none absolute -right-1.5 -top-1.5 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full border px-1 text-[9px] font-bold"
               style={{
                 background: "var(--gold-gradient)",
                 color: "#08090b",
@@ -887,7 +871,7 @@ function NotificationBell({
 }
 
 // ==========================================
-// 10. ADVANCED GLOBAL HEADER
+// 11. ADVANCED GLOBAL HEADER
 // ==========================================
 
 function GlobalHeader() {
@@ -917,43 +901,9 @@ function GlobalHeader() {
       ? Volume2
       : VolumeX;
 
-  function handleThemeChange() {
-    void feedback("click");
-    toggleTheme();
-  }
-
-  function handlePrivacyChange() {
-    void feedback("click");
-    togglePrivacyMode();
-  }
-
-  function handleCurrencyChange(currency) {
-    if (
-      currency === preferences.currency
-    ) {
-      return;
-    }
-
-    void feedback("click");
-
-    setCurrency(currency);
-  }
-
-  function handleSoundChange() {
-    if (!capabilities.audio) return;
-
-    setSound(!preferences.sound);
-  }
-
   return (
     <header
-      className="
-        sticky
-        top-0
-        z-30
-        border-b
-        backdrop-blur-2xl
-      "
+      className="sticky top-0 z-30 border-b backdrop-blur-2xl"
       style={{
         background:
           "color-mix(in srgb, var(--app-background) 90%, transparent)",
@@ -971,8 +921,6 @@ function GlobalHeader() {
             SHELL_CONFIG.maxContentWidth,
         }}
       >
-        {/* MAIN HEADER ROW */}
-
         <div className="flex min-h-[70px] items-center justify-between gap-2 sm:min-h-[82px]">
           <ShellBrand
             onClick={() => {
@@ -994,7 +942,9 @@ function GlobalHeader() {
                 !ready ||
                 !capabilities.audio
               }
-              onClick={handleSoundChange}
+              onClick={() => {
+                setSound(!preferences.sound);
+              }}
               className="hidden sm:flex"
             />
 
@@ -1008,7 +958,11 @@ function GlobalHeader() {
               active={preferences.privacyMode}
               pressed={preferences.privacyMode}
               disabled={!ready}
-              onClick={handlePrivacyChange}
+              onClick={() => {
+                void feedback("click");
+
+                togglePrivacyMode();
+              }}
             />
 
             <HeaderAction
@@ -1019,7 +973,11 @@ function GlobalHeader() {
                   : "Switch to dark theme"
               }
               disabled={!ready}
-              onClick={handleThemeChange}
+              onClick={() => {
+                void feedback("click");
+
+                toggleTheme();
+              }}
             />
 
             {SHELL_CONFIG.showNotifications && (
@@ -1033,31 +991,17 @@ function GlobalHeader() {
               onClick={() => {
                 void feedback("navigation");
               }}
-              className="
-                hidden
-                h-11
-                w-11
-                items-center
-                justify-center
-                rounded-xl
-                border
-                sm:flex
-              "
+              className="hidden size-11 items-center justify-center rounded-xl border sm:flex"
               style={{
                 background: "var(--app-surface)",
                 borderColor: "var(--app-border)",
                 color: "var(--app-accent)",
               }}
             >
-              <Settings
-                size={20}
-                aria-hidden="true"
-              />
+              <Settings size={20} />
             </Link>
           </div>
         </div>
-
-        {/* MARKET AND CURRENCY ROW */}
 
         <div
           className="flex min-h-[49px] items-center justify-between gap-3 border-t py-2"
@@ -1086,8 +1030,18 @@ function GlobalHeader() {
 
             <HeaderCurrencySelector
               value={preferences.currency}
-              onChange={handleCurrencyChange}
               disabled={!ready}
+              onChange={(currency) => {
+                if (
+                  currency === preferences.currency
+                ) {
+                  return;
+                }
+
+                void feedback("click");
+
+                setCurrency(currency);
+              }}
             />
           </div>
         </div>
@@ -1097,7 +1051,7 @@ function GlobalHeader() {
 }
 
 // ==========================================
-// 11. ADVANCED PAGE TRANSITION
+// 12. ADVANCED PAGE TRANSITION
 // ==========================================
 
 function PageTransition({
@@ -1138,7 +1092,26 @@ function PageTransition({
 }
 
 // ==========================================
-// 12. GLOBAL APPLICATION FOOTER
+// 13. ACCESSIBILITY SKIP LINK
+// ==========================================
+
+function SkipLink() {
+  return (
+    <a
+      href="#app-content"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:px-4 focus:py-3"
+      style={{
+        background: "var(--app-accent)",
+        color: "#08090b",
+      }}
+    >
+      Skip to page content
+    </a>
+  );
+}
+
+// ==========================================
+// 14. GLOBAL APPLICATION FOOTER
 // ==========================================
 
 function ShellFooter() {
@@ -1178,21 +1151,301 @@ function ShellFooter() {
 }
 
 // ==========================================
-// 13. MAIN APPLICATION SHELL
+// 15. FULL-SCREEN AUTHENTICATION SHELL
+//
+// No dashboard header.
+// No bottom navigation.
+// No desktop sidebar.
+// No notification bell.
+// No financial notification toasts.
 // ==========================================
 
-export default function AppShell({
+function AuthenticationShell({
   children,
+  pathname,
+  animationsEnabled,
+  compactMode,
 }) {
-  const pathname =
-    usePathname() || "/";
+  return (
+    <div
+      data-app-shell="v4"
+      data-shell-mode="authentication"
+      data-density={
+        compactMode
+          ? "compact"
+          : "comfortable"
+      }
+      className="relative min-h-dvh w-full overflow-x-hidden"
+      style={{
+        background: "var(--app-background)",
 
-  const {
-    ready,
-    preferences,
-    animationsEnabled,
-  } = useAppPreferences();
+        color: "var(--app-text)",
 
+        paddingTop:
+          "env(safe-area-inset-top, 0px)",
+
+        paddingBottom:
+          "env(safe-area-inset-bottom, 0px)",
+
+        paddingLeft:
+          "env(safe-area-inset-left, 0px)",
+
+        paddingRight:
+          "env(safe-area-inset-right, 0px)",
+      }}
+    >
+      <SkipLink />
+
+      <div
+        id="app-content"
+        tabIndex={-1}
+        className="mx-auto flex min-h-dvh w-full flex-col justify-center outline-none"
+        style={{
+          maxWidth:
+            SHELL_CONFIG.maxContentWidth,
+        }}
+      >
+        <PageTransition
+          pathname={pathname}
+          enabled={animationsEnabled}
+        >
+          {children}
+        </PageTransition>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 16. PUBLIC INFORMATION SHELL
+// ==========================================
+
+function PublicInformationShell({
+  children,
+  pathname,
+  animationsEnabled,
+}) {
+  return (
+    <div
+      data-app-shell="v4"
+      data-shell-mode="public"
+      className="min-h-dvh w-full"
+      style={{
+        background: "var(--app-background)",
+        color: "var(--app-text)",
+      }}
+    >
+      <SkipLink />
+
+      <header
+        className="flex items-center justify-between gap-3 border-b p-4 sm:px-8"
+        style={{
+          borderColor: "var(--app-border)",
+        }}
+      >
+        <ShellBrand />
+
+        <Link
+          href="/login"
+          className="glass-button rounded-xl px-4 py-3 text-xs font-semibold"
+        >
+          Sign in
+        </Link>
+      </header>
+
+      <div
+        id="app-content"
+        tabIndex={-1}
+        className="mx-auto min-w-0 outline-none"
+        style={{
+          maxWidth:
+            SHELL_CONFIG.maxContentWidth,
+        }}
+      >
+        <PageTransition
+          pathname={pathname}
+          enabled={animationsEnabled}
+        >
+          {children}
+        </PageTransition>
+      </div>
+
+      <ShellFooter />
+    </div>
+  );
+}
+
+// ==========================================
+// 17. AUTHENTICATION LOADING SCREEN
+//
+// Never render dashboard children while
+// the account session is being verified.
+// ==========================================
+
+function AuthenticationGate({
+  unavailable = false,
+  onRetry,
+  retrying = false,
+}) {
+  return (
+    <div
+      data-app-shell="v4"
+      data-shell-mode="authentication-gate"
+      className="flex min-h-dvh w-full items-center justify-center p-6"
+      style={{
+        background: "var(--app-background)",
+        color: "var(--app-text)",
+      }}
+    >
+      <div className="w-full max-w-sm space-y-5 text-center">
+
+        <div
+          className="mx-auto flex size-20 items-center justify-center rounded-3xl"
+          style={{
+            background:
+              "linear-gradient(145deg, #fff0b5, #efc872, #d4af37, #9e6e22)",
+
+            color: "#08090b",
+
+            boxShadow:
+              "0 8px 35px rgba(212,175,55,0.2)",
+          }}
+        >
+          <ShieldCheck size={38} />
+        </div>
+
+        <h1 className="text-2xl font-bold">
+          SPL Tradex{" "}
+          <span className="gold-text">
+            Pro
+          </span>
+        </h1>
+
+        {unavailable ? (
+          <div
+            role="alert"
+            className="premium-card space-y-4 rounded-2xl p-5"
+          >
+            <AlertCircle
+              size={25}
+              className="mx-auto text-amber-500"
+            />
+
+            <p className="font-semibold">
+              Session verification unavailable
+            </p>
+
+            <p className="app-muted text-xs leading-relaxed">
+              Your account session could not be
+              verified. Retry or return to login.
+            </p>
+
+            <button
+              type="button"
+              disabled={retrying}
+              onClick={onRetry}
+              className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:opacity-50"
+            >
+              {retrying && (
+                <LoaderCircle
+                  size={17}
+                  className="motion-safe:animate-spin"
+                />
+              )}
+
+              {retrying
+                ? "Checking session..."
+                : "Retry verification"}
+            </button>
+
+            <Link
+              href="/login"
+              className="glass-button flex min-h-12 items-center justify-center rounded-xl"
+            >
+              Return to login
+            </Link>
+          </div>
+        ) : (
+          <div
+            role="status"
+            aria-live="polite"
+            className="space-y-4"
+          >
+            <LoaderCircle
+              size={25}
+              className="mx-auto text-gold motion-safe:animate-spin"
+            />
+
+            <p className="app-muted text-sm">
+              Verifying your account session...
+            </p>
+          </div>
+        )}
+
+        <p className="text-[10px] tracking-[0.2em] text-gold">
+          CRYPTO · FOREX
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 18. CLIENT-SIDE AUTHENTICATION ROUTING
+//
+// This is an additional UI protection.
+// Server proxy and database authorization
+// remain independently required.
+// ==========================================
+
+function getRequiredAuthRoute(auth) {
+  if (
+    !auth.ready ||
+    auth.isInitializing ||
+    auth.isVerifying ||
+    auth.isBusy
+  ) {
+    return null;
+  }
+
+  if (
+    auth.hasVerifiedIdentity &&
+    auth.requiresMfa
+  ) {
+    return "/auth/mfa";
+  }
+
+  if (
+    auth.hasVerifiedIdentity &&
+    auth.recoveryMode
+  ) {
+    return "/reset-password";
+  }
+
+  if (
+    auth.hasVerifiedIdentity &&
+    auth.requiresEmailVerification
+  ) {
+    return "/verify-email";
+  }
+
+  if (!auth.hasVerifiedIdentity) {
+    return "/login";
+  }
+
+  return null;
+}
+
+// ==========================================
+// 19. AUTHENTICATED DASHBOARD SHELL
+// ==========================================
+
+function DashboardShell({
+  children,
+  pathname,
+  preferences,
+  animationsEnabled,
+}) {
   const isHome =
     pathname === "/";
 
@@ -1203,8 +1456,272 @@ export default function AppShell({
       SHELL_CONFIG.showGlobalHeaderOnHome
     );
 
+  return (
+    <div
+      id="home"
+      data-app-shell="v4"
+      data-shell-mode="dashboard"
+      data-density={
+        preferences.compactMode
+          ? "compact"
+          : "comfortable"
+      }
+      className="relative min-h-dvh w-full pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-28"
+      style={{
+        background: "var(--app-background)",
+        color: "var(--app-text)",
+      }}
+    >
+      <SkipLink />
+
+      <BottomNavigation />
+
+      {showHeader && (
+        <GlobalHeader />
+      )}
+
+      {!showHeader &&
+        SHELL_CONFIG.showNotifications && (
+          <NotificationBell floating />
+        )}
+
+      <NotificationToast
+        navigationEnabled={
+          SHELL_CONFIG.notificationPagesReady
+        }
+      />
+
+      <div
+        id="app-content"
+        tabIndex={-1}
+        className="mx-auto min-w-0 outline-none"
+        style={{
+          maxWidth:
+            SHELL_CONFIG.maxContentWidth,
+
+          scrollMarginTop:
+            showHeader
+              ? "150px"
+              : "0px",
+        }}
+      >
+        <PageTransition
+          pathname={pathname}
+          enabled={animationsEnabled}
+        >
+          {children}
+        </PageTransition>
+      </div>
+
+      <ShellFooter />
+    </div>
+  );
+}
+
+// ==========================================
+// 20. MAIN APPLICATION SHELL V4
+// ==========================================
+
+export default function AppShell({
+  children,
+}) {
+  const router = useRouter();
+
+  const pathname =
+    normalizePathname(
+      usePathname() || "/"
+    );
+
+  const auth = useAuth();
+
+  const {
+    ready,
+    preferences,
+    animationsEnabled,
+  } = useAppPreferences();
+
+  const [retrying, setRetrying] =
+    useState(false);
+
+  const retryLock = useRef(false);
+
+  const isAuthPage =
+    isAuthenticationRoute(pathname);
+
+  const isPublicPage =
+    isPublicInformationRoute(pathname);
+
+  const requiresAuthentication =
+    SHELL_CONFIG.requireAuthenticatedDashboard &&
+    !isAuthPage &&
+    !isPublicPage;
+
   const enableMotion =
-    ready && animationsEnabled;
+    Boolean(
+      ready && animationsEnabled
+    );
+
+  const authChecking =
+    !auth.ready ||
+    auth.isInitializing ||
+    auth.isVerifying ||
+    auth.isBusy;
+
+  const accountAccessConfirmed =
+    Boolean(
+      auth.ready &&
+      auth.isAuthenticated &&
+      auth.hasVerifiedIdentity &&
+      auth.canAccessAccount &&
+      auth.emailVerified &&
+      !auth.requiresMfa &&
+      !auth.requiresEmailVerification &&
+      !auth.recoveryMode
+    );
+
+  const requiredAuthRoute =
+    requiresAuthentication
+      ? getRequiredAuthRoute(auth)
+      : null;
+
+  // ========================================
+  // 21. AUTHENTICATION REDIRECT
+  // ========================================
+
+  useEffect(() => {
+    if (
+      !requiresAuthentication ||
+      authChecking ||
+      accountAccessConfirmed ||
+      !requiredAuthRoute
+    ) {
+      return;
+    }
+
+    if (
+      requiredAuthRoute === "/login"
+    ) {
+      const next =
+        pathname === "/settings"
+          ? "/settings"
+          : "/";
+
+      const params =
+        new URLSearchParams({
+          next,
+        });
+
+      router.replace(
+        `/login?${params.toString()}`
+      );
+
+      return;
+    }
+
+    router.replace(
+      requiredAuthRoute
+    );
+
+  }, [
+    requiresAuthentication,
+    authChecking,
+    accountAccessConfirmed,
+    requiredAuthRoute,
+    pathname,
+    router,
+  ]);
+
+  // ========================================
+  // 22. SESSION RETRY
+  // ========================================
+
+  async function handleRetry() {
+    if (retryLock.current) {
+      return;
+    }
+
+    retryLock.current = true;
+
+    setRetrying(true);
+
+    try {
+      await auth.synchronizeAuth({
+        force: true,
+      });
+
+    } catch {
+      // AuthContext manages verification
+      // errors. Never unlock the dashboard
+      // because a retry has failed.
+
+    } finally {
+      retryLock.current = false;
+
+      setRetrying(false);
+    }
+  }
+
+  // ========================================
+  // 23. SELECT CORRECT APPLICATION LAYOUT
+  // ========================================
+
+  let content;
+
+  if (isAuthPage) {
+    content = (
+      <AuthenticationShell
+        pathname={pathname}
+        animationsEnabled={enableMotion}
+        compactMode={preferences.compactMode}
+      >
+        {children}
+      </AuthenticationShell>
+    );
+
+  } else if (isPublicPage) {
+    content = (
+      <PublicInformationShell
+        pathname={pathname}
+        animationsEnabled={enableMotion}
+      >
+        {children}
+      </PublicInformationShell>
+    );
+
+  } else if (
+    requiresAuthentication &&
+    (
+      authChecking ||
+      !accountAccessConfirmed
+    )
+  ) {
+    content = (
+      <AuthenticationGate
+        unavailable={
+          !authChecking &&
+          !requiredAuthRoute &&
+          !accountAccessConfirmed
+        }
+        retrying={retrying}
+        onRetry={handleRetry}
+      />
+    );
+
+  } else {
+    content = (
+      <DashboardShell
+        pathname={pathname}
+        preferences={preferences}
+        animationsEnabled={enableMotion}
+      >
+        {children}
+      </DashboardShell>
+    );
+  }
+
+  // ========================================
+  // 24. GLOBAL MOTION AND SPLASH EXPERIENCE
+  // ========================================
 
   return (
     <MotionConfig
@@ -1214,112 +1731,14 @@ export default function AppShell({
           : "always"
       }
     >
-      <div
-        id="home"
-        data-app-shell="v3"
-        data-density={
-          preferences.compactMode
-            ? "compact"
-            : "comfortable"
-        }
-        className="
-          relative
-          min-h-dvh
-          w-full
-          pb-[calc(6.5rem+env(safe-area-inset-bottom))]
-          lg:pb-0
-          lg:pl-28
-        "
-        style={{
-          background: "var(--app-background)",
-          color: "var(--app-text)",
-        }}
-      >
-        {/* ACCESSIBILITY SKIP LINK */}
+      <SplashScreen />
 
-        <a
-          href="#app-content"
-          className="
-            sr-only
-            focus:not-sr-only
-            focus:fixed
-            focus:left-4
-            focus:top-4
-            focus:z-[100]
-            focus:rounded-xl
-            focus:px-4
-            focus:py-3
-          "
-          style={{
-            background: "var(--app-accent)",
-            color: "#08090b",
-          }}
-        >
-          Skip to page content
-        </a>
-
-        {/* GLOBAL SPLASH SCREEN */}
-
-        <SplashScreen />
-
-        {/* GLOBAL NAVIGATION */}
-
-        <BottomNavigation />
-
-        {/* GLOBAL HEADER */}
-
-        {showHeader && (
-          <GlobalHeader />
-        )}
-
-        {/* HOME DASHBOARD NOTIFICATION ACCESS */}
-
-        {!showHeader &&
-          SHELL_CONFIG.showNotifications && (
-            <NotificationBell floating />
-          )}
-
-        {/* GLOBAL PREMIUM NOTIFICATION TOAST */}
-
-        <NotificationToast
-          navigationEnabled={
-            SHELL_CONFIG.notificationPagesReady
-          }
-        />
-
-        {/* RESPONSIVE PAGE CONTENT */}
-
-        <div
-          id="app-content"
-          tabIndex={-1}
-          className="mx-auto min-w-0 outline-none"
-          style={{
-            maxWidth:
-              SHELL_CONFIG.maxContentWidth,
-
-            scrollMarginTop:
-              showHeader
-                ? "150px"
-                : "0px",
-          }}
-        >
-          <PageTransition
-            pathname={pathname}
-            enabled={enableMotion}
-          >
-            {children}
-          </PageTransition>
-        </div>
-
-        {/* GLOBAL APPLICATION FOOTER */}
-
-        <ShellFooter />
-      </div>
+      {content}
     </MotionConfig>
   );
 }
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED GLOBAL APPLICATION SHELL V3
+// ADVANCED GLOBAL APPLICATION SHELL V4
 // ==========================================
