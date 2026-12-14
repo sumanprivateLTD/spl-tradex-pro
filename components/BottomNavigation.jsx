@@ -51,7 +51,7 @@ const tabs = [
 // NAVIGATION STATE
 // ==========================================
 
-function subscribe(update: () => void) {
+function subscribe(update) {
   window.addEventListener(
     "hashchange",
     update
