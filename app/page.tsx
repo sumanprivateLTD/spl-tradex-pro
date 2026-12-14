@@ -9,7 +9,11 @@ import {
 
 // ==========================================
 // SPL TRADEX PRO
-// MARKET DATA CALCULATION
+// PREMIUM MARKET DASHBOARD
+// ==========================================
+
+// ==========================================
+// MARKET DATA CALCULATIONS
 // ==========================================
 
 function market(
@@ -71,10 +75,13 @@ function market(
 }
 
 // ==========================================
-// SAMPLE MARKET DATA
+// CRYPTO & FOREX SAMPLE MARKET DATA
 // ==========================================
 
 const markets = [
+
+  // Bitcoin
+
   market("BTC/USD", "Bitcoin", [
     94210,
     94460,
@@ -91,6 +98,8 @@ const markets = [
     97250,
   ]),
 
+  // Ethereum
+
   market("ETH/USD", "Ethereum", [
     3510,
     3540,
@@ -106,6 +115,8 @@ const markets = [
     3480,
     3462.5,
   ]),
+
+  // Euro
 
   market(
     "EUR/USD",
@@ -127,6 +138,8 @@ const markets = [
     ],
     4
   ),
+
+  // British Pound
 
   market(
     "GBP/USD",
@@ -151,7 +164,7 @@ const markets = [
 ];
 
 // ==========================================
-// PREMIUM SOUND EFFECT
+// PREMIUM SOUND ENGINE
 // ==========================================
 
 async function chime() {
@@ -160,24 +173,29 @@ async function chime() {
   try {
     await ctx.resume();
 
-    const note = ctx.createOscillator();
+    const note =
+      ctx.createOscillator();
 
-    const gain = ctx.createGain();
+    const gain =
+      ctx.createGain();
 
     const t = ctx.currentTime;
 
     note.frequency.value = 740;
 
-    gain.gain.setValueAtTime(0.04, t);
+    gain.gain.setValueAtTime(
+      0.04,
+      t
+    );
 
     gain.gain.exponentialRampToValueAtTime(
       0.0001,
       t + 0.2
     );
 
-    note.connect(gain).connect(
-      ctx.destination
-    );
+    note
+      .connect(gain)
+      .connect(ctx.destination);
 
     note.onended = () => {
       void ctx.close();
@@ -186,25 +204,37 @@ async function chime() {
     note.start(t);
 
     note.stop(t + 0.21);
+
   } catch {
     await ctx.close();
 
-    throw new Error("Sound unavailable");
+    throw new Error(
+      "Sound unavailable"
+    );
   }
 }
 
 // ==========================================
-// MAIN APPLICATION SCREEN
+// MAIN HOME PAGE
 // ==========================================
 
 export default function Home() {
+
+  // Selected Market State
+
   const [selected, setSelected] =
     useState(0);
+
+  // Sound State
 
   const [sound, setSound] =
     useState(false);
 
+  // Current Market
+
   const current = markets[selected];
+
+  // Sound Controller
 
   const play = () => {
     void chime().catch(() =>
@@ -215,9 +245,13 @@ export default function Home() {
   return (
     <main className="shell">
 
-      {/* Application Header */}
+      {/* ==================================
+          APPLICATION HEADER
+      ================================== */}
 
       <header className="flex items-center gap-3 border-b border-white/10 pb-5">
+
+        {/* Golden Application Logo */}
 
         <svg
           className="mark size-10"
@@ -230,59 +264,81 @@ export default function Home() {
           />
         </svg>
 
+        {/* Application Name */}
+
         <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
+
           SPL Tradex{" "}
+
           <span className="text-gold">
             Pro
           </span>
+
         </h1>
 
-        {/* Sound Control */}
+        {/* Sound ON / OFF Button */}
 
         <button
           type="button"
           aria-label="Sound effects"
           aria-pressed={sound}
           className="ml-auto rounded-full bg-white/5 p-3 text-gold hover:bg-white/10"
+
           onClick={() => {
-            if (!sound) play();
+            if (!sound) {
+              play();
+            }
 
             setSound(!sound);
           }}
         >
+
           {sound ? (
             <Volume2 size={20} />
           ) : (
             <VolumeX size={20} />
           )}
+
         </button>
 
       </header>
 
-      {/* Market Heading */}
+      {/* ==================================
+          MARKET HEADING
+      ================================== */}
 
       <div className="my-6 flex items-center justify-between sm:my-10">
 
         <h2 className="text-2xl font-semibold tracking-tight sm:text-4xl">
+
           Markets
+
         </h2>
 
         <span className="rounded-full border border-gold/25 bg-gold/5 px-3 py-1 text-xs text-gold">
+
           Sample data
+
         </span>
 
       </div>
 
-      {/* Main Dashboard Grid */}
+      {/* ==================================
+          MAIN DASHBOARD GRID
+      ================================== */}
 
       <div className="grid gap-5 lg:grid-cols-[1.7fr_1fr]">
 
-        {/* Premium Chart Card */}
+        {/* ==================================
+            PREMIUM PRICE CHART CARD
+        ================================== */}
 
         <section
           className="panel p-5 sm:p-8"
           aria-label="Price chart"
         >
+
+          {/* Selected Market Details */}
 
           <div
             aria-live="polite"
@@ -290,24 +346,36 @@ export default function Home() {
           >
 
             <h3 className="font-medium text-gold">
+
               {current.name} · {current.symbol}
+
             </h3>
+
+            {/* Current Market Price */}
 
             <p className="mt-2 flex flex-wrap items-baseline gap-3">
 
               <strong className="text-4xl tracking-tight sm:text-5xl">
+
                 ${current.price}
+
               </strong>
 
+              {/* 24 Hour Percentage */}
+
               <span className={current.tone}>
+
                 {current.move} · 24h
+
               </span>
 
             </p>
 
           </div>
 
-          {/* Animated Golden Chart */}
+          {/* ==================================
+              ANIMATED GOLDEN PRICE CHART
+          ================================== */}
 
           <svg
             key={current.symbol}
@@ -320,6 +388,8 @@ export default function Home() {
               " sample price over 24 hours"
             }
           >
+
+            {/* Golden Gradient */}
 
             <defs>
 
@@ -346,6 +416,8 @@ export default function Home() {
 
             </defs>
 
+            {/* Chart Background Fill */}
+
             <polygon
               points={
                 "0,200 " +
@@ -354,6 +426,8 @@ export default function Home() {
               }
               fill="url(#goldFill)"
             />
+
+            {/* Animated Chart Line */}
 
             <polyline
               className="trace"
@@ -368,7 +442,9 @@ export default function Home() {
 
           </svg>
 
-          {/* Chart Timeline */}
+          {/* ==================================
+              CHART TIMELINE
+          ================================== */}
 
           <div className="mt-2 flex justify-between text-xs text-zinc-400">
 
@@ -380,30 +456,44 @@ export default function Home() {
 
           </div>
 
-          {/* High and Low Information */}
+          {/* ==================================
+              MARKET HIGH AND LOW
+          ================================== */}
 
           <dl className="mt-5 grid grid-cols-2 border-t border-white/10 pt-4">
+
+            {/* 24 Hour Low */}
 
             <div>
 
               <dt className="text-sm text-zinc-400">
+
                 24h low
+
               </dt>
 
               <dd>
+
                 ${current.low}
+
               </dd>
 
             </div>
 
+            {/* 24 Hour High */}
+
             <div className="text-right">
 
               <dt className="text-sm text-zinc-400">
+
                 24h high
+
               </dt>
 
               <dd>
+
                 ${current.high}
+
               </dd>
 
             </div>
@@ -412,16 +502,28 @@ export default function Home() {
 
         </section>
 
-        {/* Market Selection */}
+        {/* ==================================
+            MARKETS NAVIGATION SECTION
+        ================================== */}
 
         <section
-          className="panel p-4 sm:p-6"
+          id="markets"
+          tabIndex={-1}
+          className="panel scroll-mt-4 p-4 sm:p-6"
           aria-label="Choose a market"
         >
 
+          {/* Market Category Heading */}
+
           <h3 className="mb-4 px-2 text-lg font-semibold">
+
             Crypto &amp; Forex
+
           </h3>
+
+          {/* ==================================
+              INTERACTIVE MARKET LIST
+          ================================== */}
 
           {markets.map((item, i) => (
 
@@ -431,34 +533,50 @@ export default function Home() {
               aria-pressed={selected === i}
 
               onClick={() => {
+
                 setSelected(i);
 
-                if (sound) play();
+                if (sound) {
+                  play();
+                }
+
               }}
 
               className="mb-2 flex w-full items-center justify-between rounded-2xl border border-transparent p-3 text-left hover:bg-white/5 aria-pressed:border-gold/40 aria-pressed:bg-gold/10"
             >
 
+              {/* Market Name */}
+
               <span>
 
                 <b className="block">
+
                   {item.symbol}
+
                 </b>
 
                 <span className="text-sm text-zinc-400">
+
                   {item.name}
+
                 </span>
 
               </span>
 
+              {/* Price and Percentage */}
+
               <span className="text-right">
 
                 <span className="block">
+
                   ${item.price}
+
                 </span>
 
                 <span className={item.tone}>
+
                   {item.move}
+
                 </span>
 
               </span>
@@ -471,11 +589,15 @@ export default function Home() {
 
       </div>
 
-      {/* Application Footer */}
+      {/* ==================================
+          APPLICATION FOOTER
+      ================================== */}
 
       <footer className="mt-6 text-center text-sm text-zinc-400">
+
         Demo only. Prices are simulated.
         Trading and transfers are disabled.
+
       </footer>
 
     </main>
