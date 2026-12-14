@@ -1,20 +1,17 @@
-import type {
-  Metadata,
-  Viewport,
-} from "next";
-
-import type { ReactNode } from "react";
+// ==========================================
+// SPL TRADEX PRO
+// GLOBAL APPLICATION LAYOUT
+// ==========================================
 
 import AppShell from "@/components/AppShell";
 
 import "./globals.css";
 
 // ==========================================
-// SPL TRADEX PRO
-// GLOBAL APPLICATION LAYOUT
+// APPLICATION METADATA
 // ==========================================
 
-export const metadata: Metadata = {
+export const metadata = {
   title: {
     default: "SPL Tradex Pro",
     template: "%s | SPL Tradex Pro",
@@ -37,7 +34,7 @@ export const metadata: Metadata = {
 // VIEWPORT CONFIGURATION
 // ==========================================
 
-export const viewport: Viewport = {
+export const viewport = {
   themeColor: "#08090b",
 
   colorScheme: "dark",
@@ -48,25 +45,17 @@ export const viewport: Viewport = {
 };
 
 // ==========================================
-// ROOT LAYOUT
+// ROOT APPLICATION LAYOUT
 // ==========================================
 
-export default function RootLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function RootLayout({ children }) {
   return (
     <html lang="en">
-
       <body>
-
         <AppShell>
           {children}
         </AppShell>
-
       </body>
-
     </html>
   );
 }
