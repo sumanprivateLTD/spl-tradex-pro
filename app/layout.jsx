@@ -2,7 +2,7 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED GLOBAL APPLICATION LAYOUT
-// VERSION 3.0
+// VERSION 4.0
 // ==========================================
 
 import AppShell from "@/components/AppShell";
@@ -12,8 +12,16 @@ import {
 } from "@/context/AppPreferencesContext";
 
 import {
+  CurrencyProvider,
+} from "@/context/CurrencyContext";
+
+import {
   MarketProvider,
 } from "@/context/MarketContext";
+
+import {
+  WalletProvider,
+} from "@/context/WalletContext";
 
 import "./globals.css";
 
@@ -29,7 +37,7 @@ export const metadata = {
   },
 
   description:
-    "Premium crypto and forex market platform with advanced analytics, personalized market experiences and trading tools.",
+    "Premium crypto and forex market platform with advanced analytics, personalized market experiences, portfolio management and trading tools.",
 
   applicationName: "SPL Tradex Pro",
 
@@ -42,6 +50,8 @@ export const metadata = {
     "Market Analytics",
     "Trading",
     "Portfolio",
+    "Wallet",
+    "Financial Analytics",
   ],
 
   appleWebApp: {
@@ -60,8 +70,8 @@ export const metadata = {
     address: false,
   },
 
-  // Keep development pages out
-  // of search engine indexing.
+  // Development environment.
+  // Prevent search engine indexing.
 
   robots: {
     index: false,
@@ -88,6 +98,13 @@ export const viewport = {
 
 // ==========================================
 // 03. GLOBAL APPLICATION PROVIDERS
+//
+// Dependency order:
+//
+// AppPreferencesProvider
+//   CurrencyProvider
+//     MarketProvider
+//       WalletProvider
 // ==========================================
 
 function GlobalProviders({
@@ -95,9 +112,13 @@ function GlobalProviders({
 }) {
   return (
     <AppPreferencesProvider>
-      <MarketProvider>
-        {children}
-      </MarketProvider>
+      <CurrencyProvider>
+        <MarketProvider>
+          <WalletProvider>
+            {children}
+          </WalletProvider>
+        </MarketProvider>
+      </CurrencyProvider>
     </AppPreferencesProvider>
   );
 }
@@ -127,5 +148,5 @@ export default function RootLayout({
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED ROOT LAYOUT V3
+// ADVANCED GLOBAL FINANCIAL LAYOUT V4
 // ==========================================
