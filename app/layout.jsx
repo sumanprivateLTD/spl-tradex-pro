@@ -2,7 +2,7 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED GLOBAL APPLICATION LAYOUT
-// VERSION 9.0
+// VERSION 10.0
 // ==========================================
 
 import AppShell from "@/components/AppShell";
@@ -18,6 +18,10 @@ import {
 import {
   ApiProvider,
 } from "@/context/ApiContext";
+
+import {
+  ProfileProvider,
+} from "@/context/ProfileContext";
 
 import {
   CurrencyProvider,
@@ -84,6 +88,8 @@ export const metadata = {
     "Account Security",
     "Two-Factor Authentication",
     "Multi-Currency Platform",
+    "User Profile",
+    "Account Management",
   ],
 
   appleWebApp: {
@@ -137,13 +143,17 @@ export const viewport = {
 // AppPreferencesProvider
 //   AuthProvider
 //     ApiProvider
-//       CurrencyProvider
-//         MarketProvider
-//           WalletProvider
-//             TradingProvider
-//               PortfolioProvider
-//                 NotificationProvider
-//                   SecurityProvider
+//       ProfileProvider
+//         CurrencyProvider
+//           MarketProvider
+//             WalletProvider
+//               TradingProvider
+//                 PortfolioProvider
+//                   NotificationProvider
+//                     SecurityProvider
+//
+// Application preferences:
+// Theme, currency, sound and animations.
 //
 // Authentication:
 // Supabase identity and session management.
@@ -152,17 +162,34 @@ export const viewport = {
 // Centralized requests, cancellation,
 // health monitoring and latency diagnostics.
 //
+// Profile management:
+// Verified authentication profile,
+// personal information forms,
+// temporary avatar previews,
+// privacy and account preferences.
+//
+// Currency:
+// Global display currency conversion.
+//
 // Market data:
 // Sample crypto and forex data.
 //
 // Financial operations:
 // Demo wallet and paper trading only.
 //
-// Notification monitoring:
+// Portfolio:
+// Paper account financial analytics.
+//
+// Notifications:
 // Foreground-only local monitoring.
 //
 // Security:
-// Server-side authorization remains required.
+// MFA and account security management.
+//
+// Database profile synchronization,
+// permanent avatar storage, KYC,
+// real financial operations and admin
+// authorization remain disabled.
 //
 // Provider integration does not activate
 // real financial transactions.
@@ -175,21 +202,23 @@ function GlobalProviders({
     <AppPreferencesProvider>
       <AuthProvider>
         <ApiProvider>
-          <CurrencyProvider>
-            <MarketProvider>
-              <WalletProvider>
-                <TradingProvider>
-                  <PortfolioProvider>
-                    <NotificationProvider>
-                      <SecurityProvider>
-                        {children}
-                      </SecurityProvider>
-                    </NotificationProvider>
-                  </PortfolioProvider>
-                </TradingProvider>
-              </WalletProvider>
-            </MarketProvider>
-          </CurrencyProvider>
+          <ProfileProvider>
+            <CurrencyProvider>
+              <MarketProvider>
+                <WalletProvider>
+                  <TradingProvider>
+                    <PortfolioProvider>
+                      <NotificationProvider>
+                        <SecurityProvider>
+                          {children}
+                        </SecurityProvider>
+                      </NotificationProvider>
+                    </PortfolioProvider>
+                  </TradingProvider>
+                </WalletProvider>
+              </MarketProvider>
+            </CurrencyProvider>
+          </ProfileProvider>
         </ApiProvider>
       </AuthProvider>
     </AppPreferencesProvider>
@@ -208,6 +237,9 @@ function GlobalProviders({
 //
 // AppShell receives access to every
 // global provider through React Context.
+//
+// All future individual application
+// pages inherit the global providers.
 // ==========================================
 
 export default function RootLayout({
@@ -231,5 +263,5 @@ export default function RootLayout({
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED GLOBAL FINANCIAL LAYOUT V9
+// ADVANCED GLOBAL FINANCIAL LAYOUT V10
 // ==========================================
