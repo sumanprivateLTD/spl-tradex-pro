@@ -2,7 +2,7 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED GLOBAL APPLICATION LAYOUT
-// VERSION 7.0
+// VERSION 8.0
 // ==========================================
 
 import AppShell from "@/components/AppShell";
@@ -10,6 +10,10 @@ import AppShell from "@/components/AppShell";
 import {
   AppPreferencesProvider,
 } from "@/context/AppPreferencesContext";
+
+import {
+  AuthProvider,
+} from "@/context/AuthContext";
 
 import {
   CurrencyProvider,
@@ -35,6 +39,10 @@ import {
   NotificationProvider,
 } from "@/context/NotificationContext";
 
+import {
+  SecurityProvider,
+} from "@/context/SecurityContext";
+
 import "./globals.css";
 
 // ==========================================
@@ -49,7 +57,7 @@ export const metadata = {
   },
 
   description:
-    "Premium crypto and forex market platform with advanced analytics, personalized market experiences, portfolio management and trading tools.",
+    "Premium crypto and forex market platform with advanced analytics, personalized market experiences, portfolio management, paper trading tools and account security features.",
 
   applicationName: "SPL Tradex Pro",
 
@@ -69,6 +77,9 @@ export const metadata = {
     "Technical Analysis",
     "Price Alerts",
     "Notification Center",
+    "Account Security",
+    "Two-Factor Authentication",
+    "Multi-Currency Platform",
   ],
 
   appleWebApp: {
@@ -89,6 +100,7 @@ export const metadata = {
 
   // Development environment.
   // Prevent search engine indexing.
+  // This is not an access-control mechanism.
 
   robots: {
     index: false,
@@ -119,17 +131,28 @@ export const viewport = {
 // Provider hierarchy:
 //
 // AppPreferencesProvider
-//   CurrencyProvider
-//     MarketProvider
-//       WalletProvider
-//         TradingProvider
-//           PortfolioProvider
-//             NotificationProvider
+//   AuthProvider
+//     CurrencyProvider
+//       MarketProvider
+//         WalletProvider
+//           TradingProvider
+//             PortfolioProvider
+//               NotificationProvider
+//                 SecurityProvider
 //
 // Provider order is dependency-sensitive.
 //
+// Authentication uses Supabase.
+//
 // Financial operations remain demo/paper.
+//
 // Notification monitoring is foreground-only.
+//
+// Security policies require backend
+// enforcement before production use.
+//
+// Provider integration does not authorize
+// real financial transactions.
 // ==========================================
 
 function GlobalProviders({
@@ -137,25 +160,36 @@ function GlobalProviders({
 }) {
   return (
     <AppPreferencesProvider>
-      <CurrencyProvider>
-        <MarketProvider>
-          <WalletProvider>
-            <TradingProvider>
-              <PortfolioProvider>
-                <NotificationProvider>
-                  {children}
-                </NotificationProvider>
-              </PortfolioProvider>
-            </TradingProvider>
-          </WalletProvider>
-        </MarketProvider>
-      </CurrencyProvider>
+      <AuthProvider>
+        <CurrencyProvider>
+          <MarketProvider>
+            <WalletProvider>
+              <TradingProvider>
+                <PortfolioProvider>
+                  <NotificationProvider>
+                    <SecurityProvider>
+                      {children}
+                    </SecurityProvider>
+                  </NotificationProvider>
+                </PortfolioProvider>
+              </TradingProvider>
+            </WalletProvider>
+          </MarketProvider>
+        </CurrencyProvider>
+      </AuthProvider>
     </AppPreferencesProvider>
   );
 }
 
 // ==========================================
 // 04. GLOBAL APPLICATION ROOT
+//
+// Keep this file as a Server Component.
+//
+// Client-side state is managed by the
+// individual global providers.
+//
+// Metadata and viewport remain server-side.
 // ==========================================
 
 export default function RootLayout({
@@ -179,5 +213,5 @@ export default function RootLayout({
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED GLOBAL FINANCIAL LAYOUT V7
+// ADVANCED GLOBAL FINANCIAL LAYOUT V8
 // ==========================================
