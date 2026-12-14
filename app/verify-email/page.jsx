@@ -3,14 +3,14 @@
 
 // ==========================================
 // SPL TRADEX PRO
-// ADVANCED PREMIUM EMAIL VERIFICATION
-// VERSION 1.0
+// PREMIUM EMAIL VERIFICATION CENTER
+// VERSION 2.0
 // ==========================================
 
 import {
-  useState,
   useEffect,
   useRef,
+  useState,
 } from "react";
 
 import Link from "next/link";
@@ -18,6 +18,7 @@ import Link from "next/link";
 import {
   motion,
   MotionConfig,
+  AnimatePresence,
 } from "motion/react";
 
 import {
@@ -26,6 +27,7 @@ import {
   Mail,
   MailCheck,
   ShieldCheck,
+  ShieldAlert,
   LockKeyhole,
   CheckCircle2,
   AlertCircle,
@@ -40,6 +42,7 @@ import {
   Fingerprint,
   Sparkles,
   LogOut,
+  ClipboardPaste,
 } from "lucide-react";
 
 import BrandLogo from "@/components/BrandLogo";
@@ -54,19 +57,23 @@ import {
 
 // ==========================================
 // 01. VERIFICATION CONFIGURATION
-//
-// OTP length must match Supabase settings.
-// Enable after configuring email templates.
 // ==========================================
 
 const VERIFICATION_CONFIG = Object.freeze({
+  version: 2,
+
+  callbackReady: true,
+  mfaPageReady: true,
+  resetPasswordReady: true,
+
+  // Enable after Supabase email templates
+  // and OTP verification have been tested.
+
   verificationEnabled: false,
   emailTemplateReady: false,
-  callbackReady: false,
-  mfaPageReady: false,
 
   codeLength: 6,
-
+  maximumEmailLength: 254,
   resendCooldownSeconds: 60,
 });
 
@@ -86,27 +93,37 @@ function VerificationBackground() {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <div className="absolute -left-32 -top-32 size-96 rounded-full bg-gold/10 blur-[130px]" />
-
-      <div className="absolute -bottom-32 -right-32 size-96 rounded-full bg-gold/10 blur-[130px]" />
+      <div
+        className="absolute -left-40 -top-40 size-[440px] rounded-full blur-[150px]"
+        style={{
+          background: "rgba(212,175,55,0.09)",
+        }}
+      />
 
       <div
-        className="absolute inset-0 opacity-[0.04]"
+        className="absolute -bottom-40 -right-40 size-[440px] rounded-full blur-[150px]"
+        style={{
+          background: "rgba(212,175,55,0.08)",
+        }}
+      />
+
+      <div
+        className="absolute inset-0 opacity-[0.035]"
         style={{
           backgroundImage:
             "linear-gradient(#b99543 1px, transparent 1px), linear-gradient(90deg, #b99543 1px, transparent 1px)",
 
-          backgroundSize: "40px 40px",
+          backgroundSize: "44px 44px",
         }}
       />
 
       <svg
-        viewBox="0 0 600 240"
+        viewBox="0 0 800 260"
         preserveAspectRatio="none"
-        className="absolute bottom-0 left-0 w-full opacity-10"
+        className="absolute bottom-0 w-full opacity-[0.08]"
       >
         <path
-          d="M0 220 L45 195 L80 210 L120 150 L165 175 L210 110 L255 145 L300 85 L345 110 L390 45 L435 80 L480 30 L525 60 L600 5"
+          d="M0 240 L60 215 L110 230 L160 170 L220 195 L280 130 L340 160 L400 90 L460 125 L520 65 L580 95 L640 35 L700 60 L800 5"
           fill="none"
           stroke="#efc872"
           strokeWidth="2"
@@ -117,20 +134,60 @@ function VerificationBackground() {
 }
 
 // ==========================================
-// 03. PREMIUM SECURITY FEATURE
+// 03. PREMIUM SECURITY ICON
+// ==========================================
+
+function SecurityIcon({
+  icon: Icon,
+  large = false,
+  success = false,
+}) {
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center border ${
+        large
+          ? "size-24 rounded-[30px]"
+          : "size-12 rounded-2xl"
+      }`}
+      style={{
+        background: success
+          ? "rgba(16,185,129,0.08)"
+          : "var(--app-highlight)",
+
+        borderColor: success
+          ? "rgba(16,185,129,0.25)"
+          : "var(--app-gold-border)",
+
+        color: success
+          ? "#10b981"
+          : "var(--app-accent)",
+
+        boxShadow: large
+          ? "var(--app-gold-shadow)"
+          : "none",
+      }}
+    >
+      <Icon
+        size={large ? 42 : 22}
+        strokeWidth={1.7}
+        aria-hidden="true"
+      />
+    </div>
+  );
+}
+
+// ==========================================
+// 04. SECURITY INFORMATION
 // ==========================================
 
 function SecurityItem({
-  icon: Icon,
+  icon,
   title,
   description,
 }) {
   return (
     <div className="flex items-center gap-4">
-
-      <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-gold/20 bg-gold/5 text-gold">
-        <Icon size={22} />
-      </div>
+      <SecurityIcon icon={icon} />
 
       <div>
         <p className="text-sm font-semibold">
@@ -141,20 +198,73 @@ function SecurityItem({
           {description}
         </p>
       </div>
-
     </div>
   );
 }
 
 // ==========================================
-// 04. EMAIL MASKING
+// 05. STATUS MESSAGE
+// ==========================================
+
+function StatusMessage({
+  icon: Icon = AlertCircle,
+  title,
+  children,
+  type = "warning",
+}) {
+  const color =
+    type === "error"
+      ? "#ef4444"
+      : type === "success"
+        ? "#10b981"
+        : type === "info"
+          ? "var(--app-accent)"
+          : "#f59e0b";
+
+  return (
+    <div
+      role={
+        type === "error"
+          ? "alert"
+          : "status"
+      }
+      className="flex items-start gap-3 rounded-2xl border p-4"
+      style={{
+        background:
+          `color-mix(in srgb, ${color} 5%, transparent)`,
+
+        borderColor:
+          `color-mix(in srgb, ${color} 25%, transparent)`,
+      }}
+    >
+      <Icon
+        size={19}
+        className="shrink-0"
+        style={{ color }}
+      />
+
+      <div className="min-w-0">
+        {title && (
+          <p className="text-sm font-semibold">
+            {title}
+          </p>
+        )}
+
+        <p className="app-muted mt-1 text-xs leading-relaxed">
+          {children}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 06. EMAIL PRIVACY
 // ==========================================
 
 function maskEmail(value) {
   const email = String(value ?? "");
-
-  const separator =
-    email.lastIndexOf("@");
+  const separator = email.lastIndexOf("@");
 
   if (separator <= 0) {
     return "••••••";
@@ -168,7 +278,7 @@ function maskEmail(value) {
 }
 
 // ==========================================
-// 05. ADVANCED OTP INPUT
+// 07. ADVANCED OTP INPUT ENGINE
 // ==========================================
 
 function VerificationCodeInput({
@@ -176,6 +286,8 @@ function VerificationCodeInput({
   onChange,
   disabled,
   invalid,
+  error,
+  privacyMode,
 }) {
   const inputs = useRef([]);
 
@@ -185,20 +297,25 @@ function VerificationCodeInput({
   }
 
   function insertDigits(index, value) {
-    if (disabled) {
+    if (disabled) return;
+
+    const raw = String(value ?? "");
+
+    if (!raw) {
+      const next = [...digits];
+      next[index] = "";
+      onChange(next);
       return;
     }
 
     const numbers =
-      String(value).replace(/\D/g, "");
+      raw.replace(/[\s-]/g, "");
 
-    if (!numbers) {
-      const next = [...digits];
+    if (!/^\d+$/.test(numbers)) {
+      return;
+    }
 
-      next[index] = "";
-
-      onChange(next);
-
+    if (numbers.length > digits.length) {
       return;
     }
 
@@ -207,13 +324,15 @@ function VerificationCodeInput({
         ? 0
         : index;
 
-    const next = [...digits];
+    const next =
+      numbers.length === digits.length
+        ? createEmptyCode()
+        : [...digits];
 
-    const available =
-      numbers.slice(
-        0,
-        digits.length - start
-      );
+    const available = numbers.slice(
+      0,
+      digits.length - start
+    );
 
     available.split("").forEach(
       (digit, offset) => {
@@ -232,24 +351,20 @@ function VerificationCodeInput({
   }
 
   function handleKeyDown(event, index) {
-    if (disabled) {
+    if (disabled) return;
+
+    if (event.key === "Backspace") {
+      if (!digits[index] && index > 0) {
+        event.preventDefault();
+
+        const next = [...digits];
+        next[index - 1] = "";
+
+        onChange(next);
+        focusInput(index - 1);
+      }
+
       return;
-    }
-
-    if (
-      event.key === "Backspace" &&
-      !digits[index] &&
-      index > 0
-    ) {
-      event.preventDefault();
-
-      const next = [...digits];
-
-      next[index - 1] = "";
-
-      onChange(next);
-
-      focusInput(index - 1);
     }
 
     if (
@@ -257,7 +372,6 @@ function VerificationCodeInput({
       index > 0
     ) {
       event.preventDefault();
-
       focusInput(index - 1);
     }
 
@@ -266,14 +380,28 @@ function VerificationCodeInput({
       index < digits.length - 1
     ) {
       event.preventDefault();
-
       focusInput(index + 1);
+    }
+
+    if (event.key === "Home") {
+      event.preventDefault();
+      focusInput(0);
+    }
+
+    if (event.key === "End") {
+      event.preventDefault();
+      focusInput(digits.length - 1);
     }
   }
 
-  return (
-    <fieldset disabled={disabled}>
+  const filledCount =
+    digits.filter(Boolean).length;
 
+  return (
+    <fieldset
+      disabled={disabled}
+      className="min-w-0"
+    >
       <legend className="app-label mb-3 text-sm font-medium">
         Verification code
       </legend>
@@ -285,20 +413,25 @@ function VerificationCodeInput({
             `repeat(${digits.length}, minmax(0, 1fr))`,
         }}
       >
-
         {digits.map((digit, index) => (
           <input
             key={index}
             ref={(element) => {
               inputs.current[index] = element;
             }}
-            type="text"
+            type={
+              privacyMode
+                ? "password"
+                : "text"
+            }
             inputMode="numeric"
             autoComplete={
               index === 0
                 ? "one-time-code"
                 : "off"
             }
+            autoCapitalize="none"
+            spellCheck={false}
             pattern="[0-9]*"
             value={digit}
             disabled={disabled}
@@ -306,6 +439,11 @@ function VerificationCodeInput({
               `Verification code digit ${index + 1}`
             }
             aria-invalid={invalid}
+            aria-describedby={
+              error
+                ? "verification-code-error"
+                : "verification-code-help"
+            }
             onFocus={(event) => {
               event.target.select();
             }}
@@ -329,98 +467,160 @@ function VerificationCodeInput({
             className={`app-input h-14 min-w-0 rounded-xl !px-0 text-center text-xl font-semibold tabular-nums sm:h-16 sm:text-2xl ${
               invalid
                 ? "!border-red-500"
-                : ""
+                : digit
+                  ? "!border-gold/60"
+                  : ""
             }`}
           />
         ))}
-
       </div>
 
-      <p className="app-muted mt-3 text-xs leading-relaxed">
-        Enter or paste the{" "}
-        {digits.length}-digit code from your email.
-      </p>
+      {/* OTP COMPLETION INDICATOR */}
 
+      <div className="mt-4 flex items-center gap-1.5">
+        {digits.map((digit, index) => (
+          <div
+            key={index}
+            aria-hidden="true"
+            className="h-1 flex-1 rounded-full transition-colors motion-reduce:transition-none"
+            style={{
+              background: digit
+                ? "var(--app-accent)"
+                : "var(--app-border)",
+            }}
+          />
+        ))}
+      </div>
+
+      <div className="mt-3 flex items-start justify-between gap-3">
+        <p
+          id="verification-code-help"
+          className="app-muted flex items-center gap-2 text-[11px] leading-relaxed"
+        >
+          <ClipboardPaste
+            size={14}
+            className="shrink-0"
+          />
+
+          Enter or paste your code.
+        </p>
+
+        <span
+          aria-live="polite"
+          className="app-muted shrink-0 text-xs tabular-nums"
+        >
+          {filledCount}/{digits.length}
+        </span>
+      </div>
+
+      {error && (
+        <p
+          id="verification-code-error"
+          role="alert"
+          className="app-field-error mt-3 text-xs"
+        >
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }
 
 // ==========================================
-// 06. VERIFICATION PROGRESS
+// 08. VERIFICATION PROGRESS
 // ==========================================
 
 function VerificationProgress({
+  emailVerified,
   completed,
 }) {
   const steps = [
     {
       label: "Email",
       icon: Mail,
+      done: emailVerified,
     },
     {
       label: "Verification",
       icon: ShieldCheck,
+      done: emailVerified,
     },
     {
       label: "Account",
       icon: CheckCircle2,
+      done: completed,
     },
   ];
 
   return (
-    <div className="mb-8 flex items-start justify-between">
-
+    <ol
+      aria-label="Email verification progress"
+      className="mb-8 flex items-start"
+    >
       {steps.map((step, index) => {
         const Icon = step.icon;
 
         return (
-          <div
+          <li
             key={step.label}
             className="flex flex-1 items-start"
           >
-
-            <div className="flex flex-1 flex-col items-center gap-2">
-
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
               <div
-                className={`flex size-11 items-center justify-center rounded-xl border ${
-                  completed
-                    ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-500"
-                    : "border-gold/25 bg-gold/5 text-gold"
-                }`}
+                className="flex size-11 items-center justify-center rounded-xl border"
+                style={{
+                  color: step.done
+                    ? "#10b981"
+                    : "var(--app-accent)",
+
+                  background:
+                    "var(--app-highlight)",
+
+                  borderColor:
+                    "var(--app-gold-border)",
+                }}
               >
-                {completed
-                  ? <CheckCircle2 size={20} />
-                  : <Icon size={20} />}
+                {step.done ? (
+                  <CheckCircle2 size={20} />
+                ) : (
+                  <Icon size={20} />
+                )}
               </div>
 
               <span className="app-muted text-center text-[10px]">
                 {step.label}
               </span>
-
             </div>
 
             {index < steps.length - 1 && (
-              <div className="mt-5 h-px w-5 bg-gold/20" />
+              <div
+                className="mt-5 h-px w-5 shrink-0 sm:w-8"
+                style={{
+                  background: step.done
+                    ? "#10b981"
+                    : "var(--app-border)",
+                }}
+              />
             )}
-
-          </div>
+          </li>
         );
       })}
-
-    </div>
+    </ol>
   );
 }
 
 // ==========================================
-// 07. MAIN EMAIL VERIFICATION PAGE
+// 09. MAIN EMAIL VERIFICATION PAGE
 // ==========================================
 
 export default function VerifyEmailPage() {
   const auth = useAuth();
 
   const {
+    ready: preferencesReady,
     preferences,
     animationsEnabled,
+    capabilities,
     toggleTheme,
     setSound,
     feedback,
@@ -433,16 +633,16 @@ export default function VerifyEmailPage() {
     useState(createEmptyCode);
 
   const [emailError, setEmailError] =
-    useState(null);
+    useState("");
 
   const [codeError, setCodeError] =
-    useState(null);
+    useState("");
 
   const [localError, setLocalError] =
-    useState(null);
+    useState("");
 
   const [notice, setNotice] =
-    useState(null);
+    useState("");
 
   const [operation, setOperation] =
     useState(null);
@@ -454,23 +654,12 @@ export default function VerifyEmailPage() {
     useState(0);
 
   const mounted = useRef(false);
-
   const operationLock = useRef(false);
+  const emailInputRef = useRef(null);
+  const successHeadingRef = useRef(null);
 
   // ========================================
-  // 08. PAGE LIFECYCLE
-  // ========================================
-
-  useEffect(() => {
-    mounted.current = true;
-
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  // ========================================
-  // 09. VERIFIED ACCOUNT SYNCHRONIZATION
+  // 10. VERIFIED ACCOUNT INFORMATION
   // ========================================
 
   const accountEmail =
@@ -478,42 +667,84 @@ export default function VerifyEmailPage() {
       ? auth.user?.email ?? ""
       : "";
 
+  // ========================================
+  // 11. PAGE LIFECYCLE
+  // ========================================
+
+  useEffect(() => {
+    mounted.current = true;
+
+    function clearSensitiveCode() {
+      setDigits(createEmptyCode());
+    }
+
+    function handleVisibility() {
+      if (
+        document.visibilityState === "hidden"
+      ) {
+        clearSensitiveCode();
+      }
+    }
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibility
+    );
+
+    window.addEventListener(
+      "pagehide",
+      clearSensitiveCode
+    );
+
+    return () => {
+      mounted.current = false;
+
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibility
+      );
+
+      window.removeEventListener(
+        "pagehide",
+        clearSensitiveCode
+      );
+    };
+  }, []);
+
+  // ========================================
+  // 12. ACCOUNT CHANGE PROTECTION
+  // ========================================
+
   useEffect(() => {
     setEmail(accountEmail);
-
     setDigits(createEmptyCode());
-
-    setEmailError(null);
-
-    setCodeError(null);
-
-    setLocalError(null);
-
-    setNotice(null);
+    setEmailError("");
+    setCodeError("");
+    setLocalError("");
+    setNotice("");
   }, [auth.userId, accountEmail]);
 
   // ========================================
-  // 10. RESEND COUNTDOWN
-  //
-  // Local cooldown is not a replacement
-  // for Supabase server-side rate limits.
+  // 13. RESEND COUNTDOWN ENGINE
   // ========================================
 
   useEffect(() => {
-    if (!cooldownUntil) {
-      return;
-    }
+    if (!cooldownUntil) return;
 
     function updateCountdown() {
-      setRemainingSeconds(
-        Math.max(
-          0,
-          Math.ceil(
-            (cooldownUntil - Date.now()) /
-            1000
-          )
+      const remaining = Math.max(
+        0,
+        Math.ceil(
+          (cooldownUntil - Date.now()) /
+          1000
         )
       );
+
+      setRemainingSeconds(remaining);
+
+      if (remaining === 0) {
+        setCooldownUntil(0);
+      }
     }
 
     updateCountdown();
@@ -539,7 +770,7 @@ export default function VerifyEmailPage() {
   }, [cooldownUntil]);
 
   // ========================================
-  // 11. DERIVED VERIFICATION STATE
+  // 14. DERIVED SECURITY STATE
   // ========================================
 
   const verificationReady =
@@ -549,13 +780,16 @@ export default function VerifyEmailPage() {
 
   const busy =
     Boolean(operation) ||
-    auth.loading;
+    auth.loading ||
+    auth.isBusy ||
+    auth.isVerifying;
 
   const emailVerified =
     auth.hasVerifiedIdentity &&
-    auth.emailVerified;
+    auth.emailVerified === true;
 
   const completed =
+    auth.ready &&
     emailVerified &&
     auth.canAccessAccount &&
     !auth.requiresMfa &&
@@ -564,8 +798,11 @@ export default function VerifyEmailPage() {
   const token = digits.join("");
 
   const codeComplete =
+    digits.every(
+      (digit) => /^\d$/.test(digit)
+    ) &&
     token.length ===
-    VERIFICATION_CONFIG.codeLength;
+      VERIFICATION_CONFIG.codeLength;
 
   const formDisabled =
     busy ||
@@ -583,30 +820,44 @@ export default function VerifyEmailPage() {
   const cooldownActive =
     remainingSeconds > 0;
 
+  const canVerify =
+    verificationReady &&
+    !formDisabled &&
+    codeComplete;
+
+  const canResend =
+    verificationReady &&
+    !formDisabled &&
+    !cooldownActive;
+
+  const displayedEmail =
+    preferences.privacyMode
+      ? "••••••"
+      : maskEmail(accountEmail || email);
+
+  useEffect(() => {
+    if (completed) {
+      successHeadingRef.current?.focus();
+    }
+  }, [completed]);
+
   // ========================================
-  // 12. INPUT MANAGEMENT
+  // 15. INPUT MANAGEMENT
   // ========================================
 
   function handleEmailChange(event) {
     setEmail(event.target.value);
-
     setDigits(createEmptyCode());
-
-    setEmailError(null);
-
-    setCodeError(null);
-
-    setLocalError(null);
-
-    setNotice(null);
+    setEmailError("");
+    setCodeError("");
+    setLocalError("");
+    setNotice("");
   }
 
   function handleCodeChange(next) {
     setDigits(next);
-
-    setCodeError(null);
-
-    setLocalError(null);
+    setCodeError("");
+    setLocalError("");
   }
 
   function getValidatedEmail() {
@@ -621,6 +872,8 @@ export default function VerifyEmailPage() {
         "Enter a valid email address."
       );
 
+      emailInputRef.current?.focus();
+
       void feedback("error");
 
       return null;
@@ -630,7 +883,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 13. START RESEND COOLDOWN
+  // 16. START RESEND COOLDOWN
   // ========================================
 
   function startCooldown() {
@@ -646,7 +899,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 14. VERIFY EMAIL OTP
+  // 17. SECURE OTP VERIFICATION
   // ========================================
 
   async function handleVerify(event) {
@@ -660,24 +913,17 @@ export default function VerifyEmailPage() {
       return;
     }
 
-    setLocalError(null);
-    setNotice(null);
-    setEmailError(null);
-    setCodeError(null);
-
-    auth.clearError();
+    setLocalError("");
+    setNotice("");
+    setEmailError("");
+    setCodeError("");
 
     const validatedEmail =
       getValidatedEmail();
 
-    if (!validatedEmail) {
-      return;
-    }
+    if (!validatedEmail) return;
 
-    if (
-      !codeComplete ||
-      !/^\d+$/.test(token)
-    ) {
+    if (!codeComplete) {
       setCodeError(
         "Enter the complete verification code."
       );
@@ -688,33 +934,32 @@ export default function VerifyEmailPage() {
     }
 
     operationLock.current = true;
-
     setOperation("verify");
 
     try {
+      auth.clearError();
+
       const result =
         await auth.verifyEmail({
           email: validatedEmail,
           token,
         });
 
-      if (!mounted.current) {
-        return;
-      }
+      if (!mounted.current) return;
 
       setDigits(createEmptyCode());
 
-      if (!result.success) {
+      if (!result?.success) {
         setCodeError(
-          "The verification code is invalid, expired or could not be verified. Please try again."
+          "The verification code is invalid, expired or could not be verified."
         );
 
         return;
       }
 
-      // Never treat the OTP response alone
-      // as proof of verified account access.
-      // Wait for AuthContext synchronization.
+      // OTP response alone does not prove
+      // that account access is authorized.
+      // AuthContext must confirm identity.
 
       setNotice(
         "Verification request completed. Checking your account status."
@@ -722,10 +967,13 @@ export default function VerifyEmailPage() {
 
     } catch {
       if (mounted.current) {
+        setDigits(createEmptyCode());
+
         setLocalError(
           "Verification is temporarily unavailable. Please try again."
         );
       }
+
     } finally {
       operationLock.current = false;
 
@@ -736,56 +984,51 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 15. RESEND VERIFICATION EMAIL
+  // 18. RESEND VERIFICATION EMAIL
   // ========================================
 
   async function handleResend() {
     if (
       operationLock.current ||
-      formDisabled ||
-      !verificationReady ||
+      !canResend ||
       Date.now() < cooldownUntil
     ) {
       return;
     }
 
-    setLocalError(null);
-    setNotice(null);
-    setEmailError(null);
-    setCodeError(null);
+    setLocalError("");
+    setNotice("");
+    setEmailError("");
+    setCodeError("");
 
     const validatedEmail =
       getValidatedEmail();
 
-    if (!validatedEmail) {
-      return;
-    }
+    if (!validatedEmail) return;
 
     operationLock.current = true;
-
     setOperation("resend");
 
     startCooldown();
+    setDigits(createEmptyCode());
 
     try {
+      auth.clearError();
+
       const result =
         await auth.resendVerification({
           email: validatedEmail,
         });
 
-      if (!mounted.current) {
-        return;
-      }
+      if (!mounted.current) return;
 
-      if (!result.success) {
+      if (!result?.success) {
         setLocalError(
           "Unable to request another verification email. Please wait and try again."
         );
 
         return;
       }
-
-      setDigits(createEmptyCode());
 
       setNotice(
         "If your account is eligible, verification instructions will be sent to your email."
@@ -797,6 +1040,7 @@ export default function VerifyEmailPage() {
           "The email service is temporarily unavailable."
         );
       }
+
     } finally {
       operationLock.current = false;
 
@@ -807,7 +1051,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 16. REFRESH VERIFIED SESSION
+  // 19. REFRESH ACCOUNT STATUS
   // ========================================
 
   async function handleRefresh() {
@@ -821,10 +1065,8 @@ export default function VerifyEmailPage() {
     }
 
     operationLock.current = true;
-
     setOperation("refresh");
-
-    setLocalError(null);
+    setLocalError("");
 
     try {
       await auth.synchronizeAuth({
@@ -837,6 +1079,7 @@ export default function VerifyEmailPage() {
           "Unable to refresh account status."
         );
       }
+
     } finally {
       operationLock.current = false;
 
@@ -847,7 +1090,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 17. SIGN OUT CURRENT ACCOUNT
+  // 20. SIGN OUT CURRENT ACCOUNT
   // ========================================
 
   async function handleSignOut() {
@@ -859,19 +1102,15 @@ export default function VerifyEmailPage() {
     }
 
     operationLock.current = true;
-
     setOperation("logout");
-
-    setLocalError(null);
+    setLocalError("");
 
     try {
       const result = await auth.logout();
 
-      if (!mounted.current) {
-        return;
-      }
+      if (!mounted.current) return;
 
-      if (!result.success) {
+      if (!result?.success) {
         setLocalError(
           "Unable to sign out. Please try again."
         );
@@ -880,10 +1119,8 @@ export default function VerifyEmailPage() {
       }
 
       setEmail("");
-
       setDigits(createEmptyCode());
-
-      setNotice(null);
+      setNotice("");
 
     } catch {
       if (mounted.current) {
@@ -891,6 +1128,7 @@ export default function VerifyEmailPage() {
           "Unable to complete sign out."
         );
       }
+
     } finally {
       operationLock.current = false;
 
@@ -901,7 +1139,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 18. PREMIUM PAGE INTERFACE
+  // 21. PREMIUM PAGE INTERFACE
   // ========================================
 
   return (
@@ -912,123 +1150,128 @@ export default function VerifyEmailPage() {
           : "always"
       }
     >
-
-      <main className="relative isolate min-h-[80dvh] overflow-hidden px-4 py-5 sm:px-8 sm:py-8">
-
+      <main
+        className="relative isolate min-h-dvh overflow-hidden px-4 py-5 sm:px-8 sm:py-8"
+        style={{
+          background: "var(--app-background)",
+          color: "var(--app-text)",
+        }}
+      >
         <VerificationBackground />
 
         <div className="relative z-10 mx-auto max-w-6xl">
 
           {/* TOP NAVIGATION */}
 
-          <div className="mb-8 flex items-center justify-between gap-3">
-
+          <header className="mb-8 flex items-center justify-between gap-3">
             <Link
               href="/login"
               onClick={() => {
+                setDigits(createEmptyCode());
                 void feedback("navigation");
               }}
               className="glass-button inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm"
             >
               <ArrowLeft size={17} />
-
               Back
             </Link>
 
             <div className="flex items-center gap-2">
-
               <button
                 type="button"
+                disabled={!preferencesReady}
                 aria-label={
                   preferences.theme === "dark"
                     ? "Switch to light theme"
                     : "Switch to dark theme"
                 }
-                className="icon-button size-11 rounded-xl"
                 onClick={() => {
-                  toggleTheme();
-
                   void feedback("click");
+                  toggleTheme();
                 }}
+                className="icon-button size-11 rounded-xl"
               >
-                {preferences.theme === "dark"
-                  ? <Sun size={19} />
-                  : <Moon size={19} />}
+                {preferences.theme === "dark" ? (
+                  <Sun size={19} />
+                ) : (
+                  <Moon size={19} />
+                )}
               </button>
 
               <button
                 type="button"
+                disabled={
+                  !preferencesReady ||
+                  !capabilities?.audio
+                }
                 aria-label={
                   preferences.sound
                     ? "Disable sound"
                     : "Enable sound"
                 }
                 aria-pressed={preferences.sound}
-                className="icon-button size-11 rounded-xl"
                 onClick={() => {
                   setSound(!preferences.sound);
                 }}
+                className="icon-button size-11 rounded-xl disabled:opacity-40"
               >
-                {preferences.sound
-                  ? <Volume2 size={19} />
-                  : <VolumeX size={19} />}
+                {preferences.sound ? (
+                  <Volume2 size={19} />
+                ) : (
+                  <VolumeX size={19} />
+                )}
               </button>
-
             </div>
-          </div>
+          </header>
 
-          <div className="grid items-center gap-10 lg:grid-cols-2">
+          <div className="grid items-center gap-12 lg:grid-cols-2">
 
             {/* DESKTOP BRAND EXPERIENCE */}
 
             <motion.section
               initial={
                 animationsEnabled
-                  ? { opacity: 0, x: -20 }
+                  ? { opacity: 0, x: -16 }
                   : false
               }
-              animate={{
-                opacity: 1,
-                x: 0,
-              }}
+              animate={{ opacity: 1, x: 0 }}
               transition={{
-                duration: 0.4,
+                duration: animationsEnabled
+                  ? 0.35
+                  : 0,
               }}
               className="hidden space-y-8 px-6 lg:block"
             >
-
               <BrandLogo />
 
               <div className="space-y-4 text-center">
-
-                <div className="inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/5 px-4 py-2 text-xs font-medium text-gold">
-
+                <div
+                  className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium"
+                  style={{
+                    color: "var(--app-accent)",
+                    borderColor: "var(--app-gold-border)",
+                    background: "var(--app-highlight)",
+                  }}
+                >
                   <Sparkles size={14} />
-
                   ACCOUNT SECURITY CENTER
-
                 </div>
 
                 <h1 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
-
                   Verify your{" "}
-
                   <span className="gold-text">
                     email address.
                   </span>
-
                 </h1>
 
                 <p className="app-muted mx-auto max-w-md text-sm leading-7">
-                  Confirm your email address to
-                  continue setting up your
-                  SPL Tradex Pro account.
+                  Confirm ownership of your email
+                  address to continue setting up
+                  your SPL Tradex Pro account.
                 </p>
-
               </div>
 
               <div className="premium-card space-y-6 rounded-3xl p-6">
-
                 <SecurityItem
                   icon={MailCheck}
                   title="Email ownership"
@@ -1038,17 +1281,15 @@ export default function VerifyEmailPage() {
                 <SecurityItem
                   icon={ShieldCheck}
                   title="Account verification"
-                  description="Verification codes are checked by Supabase authentication."
+                  description="Verification codes are validated by Supabase authentication."
                 />
 
                 <SecurityItem
                   icon={LockKeyhole}
                   title="Verification privacy"
-                  description="Never share your one-time verification code."
+                  description="Your one-time verification code is never saved in local application preferences."
                 />
-
               </div>
-
             </motion.section>
 
             {/* PREMIUM VERIFICATION CARD */}
@@ -1056,25 +1297,29 @@ export default function VerifyEmailPage() {
             <motion.section
               initial={
                 animationsEnabled
-                  ? { opacity: 0, y: 20 }
+                  ? { opacity: 0, y: 16 }
                   : false
               }
-              animate={{
-                opacity: 1,
-                y: 0,
-              }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{
-                duration: 0.4,
+                duration: animationsEnabled
+                  ? 0.35
+                  : 0,
               }}
               className="mx-auto w-full max-w-[500px]"
             >
-
               <div className="mb-8 lg:hidden">
                 <BrandLogo />
               </div>
 
-              <div className="premium-card relative overflow-hidden rounded-[30px] border border-gold/20 p-6 backdrop-blur-xl sm:p-9">
-
+              <div
+                className="premium-card relative overflow-hidden rounded-[30px] border p-6 backdrop-blur-2xl sm:p-9"
+                style={{
+                  borderColor: "var(--app-gold-border)",
+                  boxShadow:
+                    "var(--app-shadow), var(--app-gold-shadow)",
+                }}
+              >
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-8 top-0 h-px"
@@ -1085,480 +1330,562 @@ export default function VerifyEmailPage() {
                 />
 
                 <VerificationProgress
+                  emailVerified={emailVerified}
                   completed={completed}
                 />
 
-                {/* SERVICE CONFIGURATION */}
+                {/* SERVICE STATUS */}
 
-                {!verificationReady &&
-                  !completed && (
-                  <div
-                    role="status"
-                    className="mb-5 flex gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4"
-                  >
+                <div className="space-y-3">
+                  {!verificationReady &&
+                    !emailVerified && (
+                      <StatusMessage
+                        icon={ShieldAlert}
+                        title="Verification integration pending"
+                      >
+                        Email OTP verification is not
+                        enabled yet. Email templates
+                        and authentication configuration
+                        must be completed first.
+                      </StatusMessage>
+                    )}
 
-                    <AlertCircle
-                      size={19}
-                      className="shrink-0 text-amber-500"
-                    />
+                  {auth.ready &&
+                    !auth.configured && (
+                      <StatusMessage title="Authentication unavailable">
+                        Supabase authentication is not
+                        configured for this deployment.
+                      </StatusMessage>
+                    )}
 
-                    <div>
+                  {!auth.online && (
+                    <StatusMessage
+                      icon={WifiOff}
+                      title="You are offline"
+                    >
+                      Check your internet connection.
+                    </StatusMessage>
+                  )}
 
-                      <p className="text-sm font-medium">
-                        Verification preview
-                      </p>
-
-                      <p className="app-muted mt-1 text-xs leading-relaxed">
-                        OTP verification will be enabled
-                        after email templates and the
-                        authentication callback are configured.
-                      </p>
-
-                    </div>
-                  </div>
-                )}
-
-                {auth.ready &&
-                  !auth.configured && (
-                  <div
-                    role="status"
-                    className="mb-5 rounded-xl border border-amber-500/25 p-4 text-xs"
-                  >
-                    Supabase authentication is not configured.
-                  </div>
-                )}
-
-                {!auth.online && (
-                  <div
-                    role="status"
-                    className="mb-5 flex items-center gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4"
-                  >
-
-                    <WifiOff
-                      size={19}
-                      className="text-amber-500"
-                    />
-
-                    <span className="text-sm">
-                      No internet connection.
-                    </span>
-
-                  </div>
-                )}
-
-                {localError && (
-                  <div
-                    role="alert"
-                    className="mb-5 flex gap-3 rounded-xl border border-red-500/25 bg-red-500/5 p-4"
-                  >
-
-                    <AlertCircle
-                      size={19}
-                      className="shrink-0 text-red-500"
-                    />
-
-                    <p className="text-sm text-red-500">
+                  {localError && (
+                    <StatusMessage
+                      title="Action unsuccessful"
+                      type="error"
+                    >
                       {localError}
-                    </p>
+                    </StatusMessage>
+                  )}
 
-                  </div>
-                )}
-
-                {notice && !completed && (
-                  <div
-                    role="status"
-                    className="mb-5 flex gap-3 rounded-xl border border-gold/25 bg-gold/5 p-4"
-                  >
-
-                    <Mail
-                      size={19}
-                      className="shrink-0 text-gold"
-                    />
-
-                    <p className="app-muted text-xs leading-relaxed">
+                  {notice && !completed && (
+                    <StatusMessage
+                      icon={Mail}
+                      title="Verification update"
+                      type="info"
+                    >
                       {notice}
-                    </p>
+                    </StatusMessage>
+                  )}
+                </div>
 
-                  </div>
-                )}
+                <AnimatePresence
+                  mode="wait"
+                  initial={false}
+                >
 
-                {/* VERIFIED SUCCESS SCREEN */}
+                  {/* VERIFIED ACCOUNT SUCCESS */}
 
-                {completed ? (
-
-                  <motion.div
-                    initial={
-                      animationsEnabled
-                        ? {
-                            opacity: 0,
-                            scale: 0.96,
-                          }
-                        : false
-                    }
-                    animate={{
-                      opacity: 1,
-                      scale: 1,
-                    }}
-                    className="space-y-6 text-center"
-                  >
-
-                    <div className="mx-auto flex size-24 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10">
-
-                      <CheckCircle2
-                        size={48}
-                        className="text-emerald-500"
-                      />
-
-                    </div>
-
-                    <div role="status">
-
-                      <h2 className="text-3xl font-semibold">
-                        Email verified
-                      </h2>
-
-                      <p className="app-muted mt-3 text-sm leading-relaxed">
-                        Your email verification status
-                        has been confirmed.
-                      </p>
-
-                      <p className="mt-3 break-all text-sm font-medium text-gold">
-                        {maskEmail(accountEmail)}
-                      </p>
-
-                    </div>
-
-                    <Link
-                      href="/"
-                      onClick={() => {
-                        void feedback("navigation");
-                      }}
-                      className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
-                    >
-                      Continue to dashboard
-
-                      <ArrowRight size={19} />
-                    </Link>
-
-                  </motion.div>
-
-                ) : !auth.ready ||
-                    auth.isVerifying ? (
-
-                  /* SESSION LOADING */
-
-                  <div
-                    role="status"
-                    className="space-y-5 py-8 text-center"
-                  >
-
-                    <LoaderCircle
-                      size={40}
-                      className="mx-auto text-gold motion-safe:animate-spin"
-                    />
-
-                    <h2 className="text-xl font-semibold">
-                      Checking account status
-                    </h2>
-
-                    <p className="app-muted text-sm">
-                      Please wait...
-                    </p>
-
-                  </div>
-
-                ) : auth.requiresMfa ||
-                    auth.recoveryMode ? (
-
-                  /* ADDITIONAL VERIFICATION */
-
-                  <div className="space-y-5 text-center">
-
-                    <Fingerprint
-                      size={44}
-                      className="mx-auto text-gold"
-                    />
-
-                    <h2 className="text-2xl font-semibold">
-                      Additional verification required
-                    </h2>
-
-                    <p className="app-muted text-sm leading-relaxed">
-                      Complete the required account
-                      security process before continuing.
-                    </p>
-
-                    <Link
-                      href={
-                        auth.requiresMfa &&
-                        VERIFICATION_CONFIG.mfaPageReady
-                          ? "/auth/mfa"
-                          : "/login"
+                  {completed ? (
+                    <motion.div
+                      key="verification-success"
+                      initial={
+                        animationsEnabled
+                          ? { opacity: 0, scale: 0.96 }
+                          : false
                       }
-                      className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                      animate={{
+                        opacity: 1,
+                        scale: 1,
+                      }}
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        duration: animationsEnabled
+                          ? 0.3
+                          : 0,
+                      }}
+                      className="mt-7 space-y-6 text-center"
                     >
-                      Continue verification
-
-                      <ArrowRight size={18} />
-                    </Link>
-
-                  </div>
-
-                ) : emailVerified ? (
-
-                  /* VERIFIED EMAIL, SESSION PENDING */
-
-                  <div className="space-y-5 text-center">
-
-                    <MailCheck
-                      size={44}
-                      className="mx-auto text-gold"
-                    />
-
-                    <h2 className="text-2xl font-semibold">
-                      Email confirmed
-                    </h2>
-
-                    <p className="app-muted text-sm">
-                      Account access has not yet been
-                      confirmed. Refresh your session.
-                    </p>
-
-                    <button
-                      type="button"
-                      disabled={busy || !auth.online}
-                      onClick={handleRefresh}
-                      className="glass-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl disabled:opacity-50"
-                    >
-                      <RefreshCw size={18} />
-
-                      Refresh account status
-                    </button>
-
-                  </div>
-
-                ) : (
-
-                  /* EMAIL VERIFICATION FORM */
-
-                  <>
-
-                    <div className="mb-7">
-
-                      <div className="mb-5 flex size-16 items-center justify-center rounded-2xl border border-gold/25 bg-gold/10 text-gold">
-
-                        <MailCheck size={30} />
-
+                      <div className="flex justify-center">
+                        <SecurityIcon
+                          icon={MailCheck}
+                          large
+                          success
+                        />
                       </div>
 
-                      <h2 className="text-3xl font-semibold tracking-tight">
-                        Verify your email
-                      </h2>
-
-                      <p className="app-muted mt-3 text-sm leading-relaxed">
-                        Enter the verification code
-                        received at your registered
-                        email address.
-                      </p>
-
-                    </div>
-
-                    <form
-                      onSubmit={handleVerify}
-                      noValidate
-                      className="space-y-5"
-                    >
-
-                      {/* EMAIL ADDRESS */}
-
-                      <div className="space-y-2">
-
-                        <label
-                          htmlFor="verification-email"
-                          className="app-label text-sm font-medium"
+                      <div role="status">
+                        <h2
+                          ref={successHeadingRef}
+                          tabIndex={-1}
+                          className="text-3xl font-semibold outline-none"
                         >
-                          Email address
-                        </label>
+                          Email verified
+                        </h2>
 
-                        <div className="relative flex items-center">
+                        <p className="app-muted mt-3 text-sm leading-relaxed">
+                          Your email address has been
+                          verified by the authentication
+                          provider.
+                        </p>
 
-                          <Mail
-                            size={19}
-                            className="pointer-events-none absolute left-4 text-gold"
-                          />
+                        <p
+                          className="mt-3 break-all text-sm font-semibold"
+                          style={{
+                            color: "var(--app-accent)",
+                          }}
+                        >
+                          {displayedEmail}
+                        </p>
+                      </div>
 
-                          <input
-                            id="verification-email"
-                            name="email"
-                            type={
-                              accountEmail
-                                ? "text"
-                                : "email"
-                            }
-                            autoComplete="email"
-                            inputMode="email"
-                            autoCapitalize="none"
-                            spellCheck={false}
-                            maxLength={254}
-                            placeholder="Enter your registered email"
-                            value={
-                              accountEmail
-                                ? maskEmail(accountEmail)
-                                : email
-                            }
-                            readOnly={
-                              Boolean(accountEmail)
-                            }
-                            disabled={formDisabled}
-                            onChange={handleEmailChange}
-                            aria-invalid={
-                              Boolean(emailError)
-                            }
-                            className={`app-input min-h-[58px] w-full rounded-2xl pl-12 pr-4 ${
-                              emailError
-                                ? "!border-red-500"
-                                : ""
-                            }`}
-                          />
-
+                      <div className="space-y-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-left">
+                        <div className="flex items-center gap-3 text-sm text-emerald-500">
+                          <CheckCircle2 size={18} />
+                          Email ownership verified
                         </div>
 
-                        {emailError && (
-                          <p
-                            role="alert"
-                            className="app-field-error text-xs"
-                          >
-                            {emailError}
-                          </p>
-                        )}
+                        <div className="flex items-center gap-3 text-sm text-emerald-500">
+                          <CheckCircle2 size={18} />
+                          Account session recognized
+                        </div>
 
+                        <p className="app-muted text-[11px] leading-relaxed">
+                          Email verification does not
+                          establish KYC approval or
+                          financial trading eligibility.
+                        </p>
                       </div>
 
-                      {/* ADVANCED OTP INPUT */}
+                      <Link
+                        href="/"
+                        onClick={() => {
+                          void feedback("navigation");
+                        }}
+                        className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                      >
+                        Continue to dashboard
+                        <ArrowRight size={19} />
+                      </Link>
+                    </motion.div>
 
-                      <VerificationCodeInput
-                        digits={digits}
-                        onChange={handleCodeChange}
-                        disabled={formDisabled}
-                        invalid={Boolean(codeError)}
+                  ) : !auth.ready ||
+                    auth.isVerifying ? (
+
+                    /* SESSION VERIFICATION */
+
+                    <motion.div
+                      key="checking-session"
+                      role="status"
+                      className="mt-7 space-y-5 py-8 text-center"
+                    >
+                      <LoaderCircle
+                        size={40}
+                        className="mx-auto text-gold motion-safe:animate-spin"
                       />
 
-                      {codeError && (
-                        <p
-                          role="alert"
-                          className="app-field-error text-xs"
-                        >
-                          {codeError}
-                        </p>
-                      )}
-
-                      {/* VERIFY BUTTON */}
-
-                      <motion.button
-                        type="submit"
-                        disabled={
-                          formDisabled ||
-                          !verificationReady ||
-                          !codeComplete
-                        }
-                        whileTap={
-                          animationsEnabled &&
-                          !formDisabled &&
-                          verificationReady &&
-                          codeComplete
-                            ? { scale: 0.98 }
-                            : undefined
-                        }
-                        className="gold-button flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl text-base font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-
-                        {operation === "verify" ? (
-
-                          <>
-                            <LoaderCircle
-                              size={21}
-                              className="motion-safe:animate-spin"
-                            />
-
-                            Verifying email...
-                          </>
-
-                        ) : (
-
-                          <>
-                            <ShieldCheck size={21} />
-
-                            Verify email
-
-                            <ArrowRight size={19} />
-                          </>
-
-                        )}
-
-                      </motion.button>
-
-                    </form>
-
-                    {/* RESEND SECTION */}
-
-                    <div className="mt-6 space-y-4 rounded-2xl border border-gold/15 bg-gold/5 p-4 text-center">
+                      <h2 className="text-xl font-semibold">
+                        Checking account status
+                      </h2>
 
                       <p className="app-muted text-sm">
-                        Didn't receive the code?
+                        Verifying your authentication
+                        session...
+                      </p>
+                    </motion.div>
+
+                  ) : auth.requiresMfa ? (
+
+                    /* MFA REQUIRED */
+
+                    <motion.div
+                      key="mfa-required"
+                      className="mt-7 space-y-5 text-center"
+                    >
+                      <div className="flex justify-center">
+                        <SecurityIcon
+                          icon={Fingerprint}
+                          large
+                        />
+                      </div>
+
+                      <h2 className="text-2xl font-semibold">
+                        Additional verification required
+                      </h2>
+
+                      <p className="app-muted text-sm leading-relaxed">
+                        Complete multi-factor
+                        authentication before
+                        continuing.
+                      </p>
+
+                      <Link
+                        href={
+                          VERIFICATION_CONFIG.mfaPageReady
+                            ? "/auth/mfa"
+                            : "/login"
+                        }
+                        className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                      >
+                        Continue verification
+                        <ArrowRight size={18} />
+                      </Link>
+                    </motion.div>
+
+                  ) : auth.recoveryMode ? (
+
+                    /* PASSWORD RECOVERY SESSION */
+
+                    <motion.div
+                      key="recovery-session"
+                      className="mt-7 space-y-5 text-center"
+                    >
+                      <div className="flex justify-center">
+                        <SecurityIcon
+                          icon={LockKeyhole}
+                          large
+                        />
+                      </div>
+
+                      <h2 className="text-2xl font-semibold">
+                        Password recovery session
+                      </h2>
+
+                      <p className="app-muted text-sm leading-relaxed">
+                        Continue your password
+                        recovery process before
+                        accessing your account.
+                      </p>
+
+                      <Link
+                        href={
+                          VERIFICATION_CONFIG.resetPasswordReady
+                            ? "/reset-password"
+                            : "/login"
+                        }
+                        className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                      >
+                        Continue recovery
+                        <ArrowRight size={18} />
+                      </Link>
+                    </motion.div>
+
+                  ) : emailVerified ? (
+
+                    /* VERIFIED EMAIL — ACCESS PENDING */
+
+                    <motion.div
+                      key="access-pending"
+                      className="mt-7 space-y-5 text-center"
+                    >
+                      <div className="flex justify-center">
+                        <SecurityIcon
+                          icon={ShieldCheck}
+                          large
+                        />
+                      </div>
+
+                      <h2 className="text-2xl font-semibold">
+                        Account access pending
+                      </h2>
+
+                      <p className="app-muted text-sm leading-relaxed">
+                        Your email is verified, but
+                        account access has not yet
+                        been confirmed.
                       </p>
 
                       <button
                         type="button"
                         disabled={
-                          formDisabled ||
-                          !verificationReady ||
-                          cooldownActive
+                          busy ||
+                          !auth.online ||
+                          !auth.configured
                         }
-                        onClick={handleResend}
-                        className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:cursor-not-allowed disabled:opacity-50"
+                        onClick={handleRefresh}
+                        className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:opacity-50"
+                      >
+                        <RefreshCw size={17} />
+                        Refresh account status
+                      </button>
+                    </motion.div>
+
+                  ) : (
+
+                    /* EMAIL VERIFICATION FORM */
+
+                    <motion.div
+                      key="verification-form"
+                      initial={
+                        animationsEnabled
+                          ? { opacity: 0, y: 8 }
+                          : false
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        duration: animationsEnabled
+                          ? 0.2
+                          : 0,
+                      }}
+                      className="mt-7"
+                    >
+                      <div className="mb-7 space-y-4">
+                        <SecurityIcon icon={MailCheck} />
+
+                        <h2 className="text-3xl font-semibold tracking-tight">
+                          Verify your email
+                        </h2>
+
+                        <p className="app-muted text-sm leading-relaxed">
+                          Enter the six-digit
+                          verification code from
+                          your registered email.
+                        </p>
+                      </div>
+
+                      <form
+                        onSubmit={handleVerify}
+                        noValidate
+                        aria-busy={busy}
+                        className="space-y-6"
                       >
 
-                        {operation === "resend" ? (
+                        {/* REGISTERED EMAIL */}
 
-                          <>
-                            <LoaderCircle
-                              size={18}
-                              className="motion-safe:animate-spin"
+                        {accountEmail ? (
+                          <div
+                            className="flex items-center gap-3 rounded-2xl border p-4"
+                            style={{
+                              background:
+                                "var(--app-highlight)",
+
+                              borderColor:
+                                "var(--app-gold-border)",
+                            }}
+                          >
+                            <Mail
+                              size={20}
+                              className="shrink-0 text-gold"
                             />
 
-                            Requesting code...
-                          </>
+                            <div className="min-w-0">
+                              <p className="app-muted text-[11px]">
+                                Registered email
+                              </p>
 
-                        ) : cooldownActive ? (
-
-                          <>
-                            <Clock3 size={18} />
-
-                            Resend in {remainingSeconds}s
-                          </>
+                              <p className="mt-1 break-all text-sm font-semibold">
+                                {displayedEmail}
+                              </p>
+                            </div>
+                          </div>
 
                         ) : (
+                          <div className="space-y-2">
+                            <label
+                              htmlFor="verification-email"
+                              className="app-label text-sm font-medium"
+                            >
+                              Email address
+                            </label>
 
-                          <>
-                            <RefreshCw size={18} />
+                            <div className="relative flex items-center">
+                              <Mail
+                                size={19}
+                                className="pointer-events-none absolute left-4 text-gold"
+                                aria-hidden="true"
+                              />
 
-                            Resend verification code
-                          </>
+                              <input
+                                ref={emailInputRef}
+                                id="verification-email"
+                                name="email"
+                                type="email"
+                                inputMode="email"
+                                autoComplete="email"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                value={email}
+                                maxLength={
+                                  VERIFICATION_CONFIG.maximumEmailLength
+                                }
+                                onChange={handleEmailChange}
+                                disabled={formDisabled}
+                                required
+                                placeholder="Enter registered email"
+                                aria-invalid={
+                                  Boolean(emailError)
+                                }
+                                aria-describedby={
+                                  emailError
+                                    ? "verification-email-error"
+                                    : undefined
+                                }
+                                className={`app-input min-h-[58px] w-full rounded-2xl pl-12 pr-4 ${
+                                  emailError
+                                    ? "!border-red-500"
+                                    : ""
+                                }`}
+                              />
+                            </div>
 
+                            {emailError && (
+                              <p
+                                id="verification-email-error"
+                                role="alert"
+                                className="app-field-error text-xs"
+                              >
+                                {emailError}
+                              </p>
+                            )}
+                          </div>
                         )}
 
-                      </button>
+                        {/* PREMIUM OTP INPUT */}
 
-                      <p className="app-muted text-[11px] leading-relaxed">
-                        Check your spam or junk folder
-                        if the email does not appear
-                        in your inbox.
-                      </p>
+                        <VerificationCodeInput
+                          digits={digits}
+                          onChange={handleCodeChange}
+                          disabled={formDisabled}
+                          invalid={Boolean(codeError)}
+                          error={codeError}
+                          privacyMode={
+                            preferences.privacyMode
+                          }
+                        />
 
-                    </div>
+                        {/* VERIFY BUTTON */}
 
-                    {/* REFRESH SESSION */}
+                        <motion.button
+                          type="submit"
+                          disabled={!canVerify}
+                          whileTap={
+                            animationsEnabled &&
+                            canVerify
+                              ? { scale: 0.98 }
+                              : undefined
+                          }
+                          className="gold-button flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl text-base font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {operation === "verify" ? (
+                            <>
+                              <LoaderCircle
+                                size={21}
+                                className="motion-safe:animate-spin"
+                              />
 
+                              Verifying email...
+                            </>
+                          ) : (
+                            <>
+                              Verify email
+                              <ShieldCheck size={20} />
+                            </>
+                          )}
+                        </motion.button>
+
+                        {/* RESEND VERIFICATION */}
+
+                        <div className="space-y-3 text-center">
+                          <p className="app-muted text-xs">
+                            Didn't receive the code?
+                          </p>
+
+                          <button
+                            type="button"
+                            disabled={!canResend}
+                            onClick={handleResend}
+                            className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {operation === "resend" ? (
+                              <>
+                                <LoaderCircle
+                                  size={18}
+                                  className="motion-safe:animate-spin"
+                                />
+
+                                Requesting email...
+                              </>
+                            ) : cooldownActive ? (
+                              <>
+                                <Clock3 size={18} />
+
+                                Resend in{" "}
+                                {remainingSeconds}s
+                              </>
+                            ) : (
+                              <>
+                                <RefreshCw size={18} />
+
+                                Resend verification code
+                              </>
+                            )}
+                          </button>
+
+                          {cooldownActive && (
+                            <div
+                              role="progressbar"
+                              aria-label="Resend cooldown"
+                              aria-valuemin={0}
+                              aria-valuemax={
+                                VERIFICATION_CONFIG.resendCooldownSeconds
+                              }
+                              aria-valuenow={
+                                remainingSeconds
+                              }
+                              className="h-1 overflow-hidden rounded-full"
+                              style={{
+                                background:
+                                  "var(--app-border)",
+                              }}
+                            >
+                              <motion.div
+                                initial={false}
+                                animate={{
+                                  width:
+                                    `${
+                                      remainingSeconds /
+                                      VERIFICATION_CONFIG.resendCooldownSeconds *
+                                      100
+                                    }%`,
+                                }}
+                                transition={{
+                                  duration:
+                                    animationsEnabled
+                                      ? 0.3
+                                      : 0,
+                                }}
+                                className="h-full rounded-full"
+                                style={{
+                                  background:
+                                    "var(--app-accent)",
+                                }}
+                              />
+                            </div>
+                          )}
+
+                          <p className="app-muted text-[11px] leading-relaxed">
+                            Check your inbox, spam
+                            and junk folders.
+                          </p>
+                        </div>
+                      </form>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* ACCOUNT ACTIONS */}
+
+                {!completed && (
+                  <div className="mt-6 space-y-3">
                     <button
                       type="button"
                       disabled={
@@ -1567,72 +1894,79 @@ export default function VerifyEmailPage() {
                         !auth.configured
                       }
                       onClick={handleRefresh}
-                      className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium text-gold disabled:opacity-50"
+                      className="glass-button flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
                     >
+                      {operation === "refresh" ? (
+                        <LoaderCircle
+                          size={16}
+                          className="motion-safe:animate-spin"
+                        />
+                      ) : (
+                        <RefreshCw size={16} />
+                      )}
 
-                      <RefreshCw
-                        size={16}
-                        className={
-                          operation === "refresh"
-                            ? "motion-safe:animate-spin"
-                            : ""
-                        }
-                      />
-
-                      Check verification status
-
+                      {operation === "refresh"
+                        ? "Checking account..."
+                        : "Check verification status"}
                     </button>
 
-                  </>
+                    {auth.hasVerifiedIdentity && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleSignOut}
+                        className="glass-button flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
+                      >
+                        {operation === "logout" ? (
+                          <LoaderCircle
+                            size={16}
+                            className="motion-safe:animate-spin"
+                          />
+                        ) : (
+                          <LogOut size={16} />
+                        )}
 
-                )}
-
-                {/* SIGN OUT OPTION */}
-
-                {auth.hasVerifiedIdentity &&
-                  !completed && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleSignOut}
-                    className="glass-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:opacity-50"
-                  >
-
-                    <LogOut size={17} />
-
-                    {operation === "logout"
-                      ? "Signing out..."
-                      : "Sign out"}
-
-                  </button>
+                        {operation === "logout"
+                          ? "Signing out..."
+                          : "Sign out and use another account"}
+                      </button>
+                    )}
+                  </div>
                 )}
 
                 {/* LOGIN NAVIGATION */}
 
-                <div className="my-7 border-t border-gold/15" />
+                <div
+                  className="my-7 border-t"
+                  style={{
+                    borderColor: "var(--app-border)",
+                  }}
+                />
 
                 <div className="text-center">
-
                   <Link
                     href="/login"
                     onClick={() => {
+                      setDigits(createEmptyCode());
+
                       void feedback("navigation");
                     }}
                     className="inline-flex items-center gap-2 text-sm font-semibold text-gold hover:underline"
                   >
-
                     <ArrowLeft size={16} />
-
                     Back to sign in
-
                   </Link>
-
                 </div>
 
-                {/* SECURITY INFORMATION */}
+                {/* SECURITY DISCLOSURE */}
 
-                <div className="mt-7 flex items-start gap-3 rounded-xl border border-gold/15 bg-gold/5 p-4">
-
+                <div
+                  className="mt-7 flex items-start gap-3 rounded-xl border p-4"
+                  style={{
+                    background: "var(--app-highlight)",
+                    borderColor: "var(--app-gold-border)",
+                  }}
+                >
                   <ShieldCheck
                     size={19}
                     className="shrink-0 text-gold"
@@ -1640,19 +1974,16 @@ export default function VerifyEmailPage() {
 
                   <p className="app-muted text-[11px] leading-relaxed">
                     Never share your verification
-                    code with anyone. Email verification
-                    confirms email access, not KYC
-                    or financial trading eligibility.
+                    code with anyone. SPL Tradex Pro
+                    will not ask you to disclose
+                    your one-time code.
                   </p>
-
                 </div>
-
               </div>
 
-              {/* FOOTER */}
+              {/* PAGE FOOTER */}
 
-              <div className="mt-6 space-y-3 text-center">
-
+              <footer className="mt-6 space-y-3 text-center">
                 <p className="text-xs tracking-[0.2em] text-gold">
                   ACCOUNT SECURITY CENTER
                 </p>
@@ -1660,22 +1991,16 @@ export default function VerifyEmailPage() {
                 <p className="app-muted text-[10px]">
                   © {new Date().getFullYear()} SPL Tradex Pro
                 </p>
-
-              </div>
-
+              </footer>
             </motion.section>
-
           </div>
-
         </div>
-
       </main>
-
     </MotionConfig>
   );
 }
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM EMAIL VERIFICATION V1
+// PREMIUM EMAIL VERIFICATION CENTER V2
 // ==========================================
