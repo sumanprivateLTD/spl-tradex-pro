@@ -1,69 +1,47 @@
 
-// ==========================================
-// SPL TRADEX PRO
-// ADVANCED GLOBAL ROUTE PROTECTION
-// VERSION 2.0
-// ==========================================
-
 import { NextResponse } from "next/server";
 
 import {
   SESSION_STATUS,
   refreshSupabaseSession,
-  createSessionErrorResponse,
   copySessionCookies,
   applySessionCacheControl,
 } from "./lib/supabase/proxy";
 
 // ==========================================
-// 01. GLOBAL SECURITY CONFIGURATION
+// SPL TRADEX PRO
+// GLOBAL AUTHENTICATION ENTRY PROTECTION
+// VERSION 3.0
 // ==========================================
 
 const ROUTE_SECURITY_CONFIG = Object.freeze({
-  version: 2,
-
+  version: 3,
   applicationName: "SPL Tradex Pro",
 
-  authenticationPagesReady: true,
+  requireAuthenticationForDashboard: true,
+  requireAuthenticationForDemo: true,
 
+  authenticationPagesReady: true,
   callbackReady: true,
 
-  // Public demo remains available
-  // during application development.
-
-  requireAuthenticationForDemo: false,
-
-  // Real financial services remain locked.
-
   realTradingEnabled: false,
-
   realDepositsEnabled: false,
-
   realWithdrawalsEnabled: false,
-
   adminAuthorizationReady: false,
 
   loginPath: "/login",
-
   registrationPath: "/register",
-
   verificationPath: "/verify-email",
-
   mfaPath: "/auth/mfa",
-
   recoveryPath: "/reset-password",
-
   callbackPath: "/auth/callback",
 });
 
 // ==========================================
-// 02. PUBLIC APPLICATION ROUTES
+// 01. PUBLIC INFORMATION ROUTES
 // ==========================================
 
 const PUBLIC_ROUTES = Object.freeze([
-  "/",
-  "/markets",
-  "/settings",
   "/about",
   "/help",
   "/support",
@@ -73,11 +51,7 @@ const PUBLIC_ROUTES = Object.freeze([
 ]);
 
 // ==========================================
-// 03. AUTHENTICATION ROUTES
-//
-// Exact matching prevents future unknown
-// authentication subroutes from becoming
-// public automatically.
+// 02. PUBLIC AUTHENTICATION ROUTES
 // ==========================================
 
 const AUTH_ROUTES = Object.freeze([
@@ -91,11 +65,17 @@ const AUTH_ROUTES = Object.freeze([
 ]);
 
 // ==========================================
-// 04. DEMO APPLICATION ROUTES
-//
-// Never expose real account balances,
-// real orders or financial records here
-// without independent authorization.
+// 03. PROTECTED DASHBOARD ROUTES
+// ==========================================
+
+const DASHBOARD_ROUTES = Object.freeze([
+  "/",
+  "/markets",
+  "/settings",
+]);
+
+// ==========================================
+// 04. PROTECTED DEMO ROUTES
 // ==========================================
 
 const DEMO_ROUTES = Object.freeze([
@@ -114,7 +94,7 @@ const DEMO_ROUTES = Object.freeze([
 // 05. PROTECTED ACCOUNT ROUTES
 // ==========================================
 
-const PROTECTED_ROUTES = Object.freeze([
+const ACCOUNT_ROUTES = Object.freeze([
   "/account",
   "/profile",
   "/security",
@@ -124,14 +104,10 @@ const PROTECTED_ROUTES = Object.freeze([
   "/identity",
   "/bank-accounts",
   "/payment-methods",
-  "/wallet/deposit",
-  "/wallet/withdraw",
-  "/wallet/withdrawal",
-  "/wallet/transfer",
 ]);
 
 // ==========================================
-// 06. ADMINISTRATIVE ROUTES
+// 06. ADMIN SECURITY LOCK
 // ==========================================
 
 const ADMIN_ROUTES = Object.freeze([
@@ -141,7 +117,7 @@ const ADMIN_ROUTES = Object.freeze([
 ]);
 
 // ==========================================
-// 07. PUBLIC API ALLOWLIST
+// 07. PUBLIC READ-ONLY API ROUTES
 // ==========================================
 
 const PUBLIC_API_ROUTES = Object.freeze([
@@ -151,10 +127,7 @@ const PUBLIC_API_ROUTES = Object.freeze([
 ]);
 
 // ==========================================
-// 08. AUTHENTICATION API ALLOWLIST
-//
-// Each endpoint must implement its own
-// validation, rate limits and authorization.
+// 08. RESERVED AUTHENTICATION APIs
 // ==========================================
 
 const AUTH_API_ROUTES = Object.freeze([
@@ -167,71 +140,57 @@ const AUTH_API_ROUTES = Object.freeze([
 ]);
 
 // ==========================================
-// 09. REAL FINANCIAL API SAFETY LOCK
+// 09. FINANCIAL API SECURITY LOCK
 // ==========================================
 
-const DISABLED_FINANCIAL_API_ROUTES =
-  Object.freeze([
-    "/api/wallet",
-    "/api/payments",
-    "/api/deposits",
-    "/api/withdrawals",
-    "/api/transfers",
-    "/api/trading",
-    "/api/orders",
-    "/api/positions",
-    "/api/bank-accounts",
-    "/api/payment-methods",
-    "/api/transactions",
-    "/api/webhooks",
-  ]);
+const FINANCIAL_API_ROUTES = Object.freeze([
+  "/api/wallet",
+  "/api/payments",
+  "/api/deposits",
+  "/api/withdrawals",
+  "/api/transfers",
+  "/api/trading",
+  "/api/orders",
+  "/api/positions",
+  "/api/bank-accounts",
+  "/api/payment-methods",
+  "/api/transactions",
+  "/api/webhooks",
+]);
 
 // ==========================================
-// 10. RESERVED FINANCIAL PAGE ROUTES
-//
-// These pages may display development
-// interfaces but must not execute real
-// financial operations.
+// 10. RESERVED FINANCIAL PAGES
 // ==========================================
 
-const FINANCIAL_PAGE_ROUTES =
-  Object.freeze([
-    "/wallet/deposit",
-    "/wallet/withdraw",
-    "/wallet/withdrawal",
-    "/wallet/transfer",
-    "/bank-accounts",
-    "/payment-methods",
-  ]);
+const FINANCIAL_PAGE_ROUTES = Object.freeze([
+  "/wallet/deposit",
+  "/wallet/withdraw",
+  "/wallet/withdrawal",
+  "/wallet/transfer",
+  "/bank-accounts",
+  "/payment-methods",
+]);
 
 // ==========================================
-// 11. ROUTE TYPES
+// 11. ROUTE CLASSIFICATION
 // ==========================================
 
 const ROUTE_TYPE = Object.freeze({
   PUBLIC: "public",
-
   PUBLIC_API: "public_api",
-
   AUTH: "auth",
-
   AUTH_API: "auth_api",
-
   CALLBACK: "callback",
-
+  DASHBOARD: "dashboard",
   DEMO: "demo",
-
   PROTECTED: "protected",
-
   PROTECTED_API: "protected_api",
-
   ADMIN: "admin",
-
   FINANCIAL_DISABLED: "financial_disabled",
 });
 
 // ==========================================
-// 12. PATH NORMALIZATION
+// 12. SAFE PATH NORMALIZATION
 // ==========================================
 
 function normalizePathname(value) {
@@ -244,9 +203,6 @@ function normalizePathname(value) {
     return null;
   }
 
-  // Reject ambiguous encoded separators,
-  // control characters and backslashes.
-
   if (
     /[\u0000-\u001f\u007f\\]/.test(value) ||
     /%(?:2f|5c|00|25)/i.test(value)
@@ -255,8 +211,7 @@ function normalizePathname(value) {
   }
 
   try {
-    const decoded =
-      decodeURIComponent(value);
+    const decoded = decodeURIComponent(value);
 
     if (
       /[\u0000-\u001f\u007f\\]/.test(decoded) ||
@@ -270,11 +225,9 @@ function normalizePathname(value) {
       return null;
     }
 
-    if (decoded === "/") {
-      return "/";
-    }
-
-    return decoded.replace(/\/+$/, "");
+    return decoded === "/"
+      ? "/"
+      : decoded.replace(/\/+$/, "");
 
   } catch {
     return null;
@@ -298,63 +251,44 @@ function matchesRoute(pathname, route) {
 
 function matchesAnyRoute(pathname, routes) {
   return routes.some(
-    (route) =>
-      matchesRoute(pathname, route)
+    (route) => matchesRoute(pathname, route)
   );
 }
 
 function isApiRequest(pathname) {
-  return matchesRoute(
-    pathname,
-    "/api"
-  );
+  return matchesRoute(pathname, "/api");
 }
 
 function isReadOnlyMethod(method) {
-  return (
-    method === "GET" ||
-    method === "HEAD"
-  );
+  return method === "GET" || method === "HEAD";
 }
 
 // ==========================================
-// 14. ADVANCED ROUTE CLASSIFICATION
-//
-// Priority:
-// Admin > Financial > Callback >
-// API > Protected > Auth > Demo > Public
+// 14. ADVANCED ROUTE CLASSIFIER
 // ==========================================
 
 function classifyRoute(pathname, method) {
-  if (
-    matchesAnyRoute(
-      pathname,
-      ADMIN_ROUTES
-    )
-  ) {
+  if (matchesAnyRoute(pathname, ADMIN_ROUTES)) {
     return ROUTE_TYPE.ADMIN;
   }
 
   if (
     matchesAnyRoute(
       pathname,
-      DISABLED_FINANCIAL_API_ROUTES
+      FINANCIAL_API_ROUTES
     )
   ) {
     return ROUTE_TYPE.FINANCIAL_DISABLED;
   }
 
   if (
-    pathname ===
-    ROUTE_SECURITY_CONFIG.callbackPath
+    pathname === ROUTE_SECURITY_CONFIG.callbackPath
   ) {
     return ROUTE_TYPE.CALLBACK;
   }
 
   if (isApiRequest(pathname)) {
-    if (
-      AUTH_API_ROUTES.includes(pathname)
-    ) {
+    if (AUTH_API_ROUTES.includes(pathname)) {
       return ROUTE_TYPE.AUTH_API;
     }
 
@@ -368,15 +302,6 @@ function classifyRoute(pathname, method) {
     return ROUTE_TYPE.PROTECTED_API;
   }
 
-  if (
-    matchesAnyRoute(
-      pathname,
-      PROTECTED_ROUTES
-    )
-  ) {
-    return ROUTE_TYPE.PROTECTED;
-  }
-
   if (AUTH_ROUTES.includes(pathname)) {
     return ROUTE_TYPE.AUTH;
   }
@@ -384,22 +309,37 @@ function classifyRoute(pathname, method) {
   if (
     matchesAnyRoute(
       pathname,
-      DEMO_ROUTES
-    )
+      FINANCIAL_PAGE_ROUTES
+    ) ||
+    matchesAnyRoute(pathname, ACCOUNT_ROUTES)
   ) {
-    return ROUTE_SECURITY_CONFIG
-      .requireAuthenticationForDemo
-        ? ROUTE_TYPE.PROTECTED
-        : ROUTE_TYPE.DEMO;
+    return ROUTE_TYPE.PROTECTED;
   }
 
   if (
-    PUBLIC_ROUTES.includes(pathname)
+    matchesAnyRoute(
+      pathname,
+      DASHBOARD_ROUTES
+    )
   ) {
+    return ROUTE_SECURITY_CONFIG
+      .requireAuthenticationForDashboard
+      ? ROUTE_TYPE.DASHBOARD
+      : ROUTE_TYPE.PUBLIC;
+  }
+
+  if (matchesAnyRoute(pathname, DEMO_ROUTES)) {
+    return ROUTE_SECURITY_CONFIG
+      .requireAuthenticationForDemo
+      ? ROUTE_TYPE.PROTECTED
+      : ROUTE_TYPE.DEMO;
+  }
+
+  if (PUBLIC_ROUTES.includes(pathname)) {
     return ROUTE_TYPE.PUBLIC;
   }
 
-  // Unknown routes fail closed.
+  // Unknown routes remain protected.
 
   return ROUTE_TYPE.PROTECTED;
 }
@@ -408,12 +348,7 @@ function classifyRoute(pathname, method) {
 // 15. SECURITY RESPONSE HEADERS
 // ==========================================
 
-function applySecurityHeaders(
-  response,
-  {
-    privateResponse = true,
-  } = {}
-) {
+function applySecurityHeaders(response) {
   response.headers.set(
     "X-Content-Type-Options",
     "nosniff"
@@ -434,18 +369,12 @@ function applySecurityHeaders(
     "camera=(), microphone=(), geolocation=()"
   );
 
-  if (privateResponse) {
-    response.headers.set(
-      "X-Robots-Tag",
-      "noindex, nofollow, noarchive"
-    );
+  response.headers.set(
+    "X-Robots-Tag",
+    "noindex, nofollow, noarchive"
+  );
 
-    return applySessionCacheControl(
-      response
-    );
-  }
-
-  return response;
+  return applySessionCacheControl(response);
 }
 
 // ==========================================
@@ -454,23 +383,18 @@ function applySecurityHeaders(
 
 function createSecurityResponse({
   session = null,
-
   code = "ACCESS_DENIED",
-
   message = "Access denied.",
-
   status = 403,
 } = {}) {
   let response = NextResponse.json(
     {
       success: false,
-
       error: {
         code,
         message,
       },
     },
-
     {
       status,
     }
@@ -487,10 +411,7 @@ function createSecurityResponse({
 }
 
 // ==========================================
-// 17. TRUSTED REDIRECT ORIGIN
-//
-// Production requires an explicitly
-// configured HTTPS application URL.
+// 17. TRUSTED APPLICATION ORIGIN
 // ==========================================
 
 function getTrustedOrigin(request) {
@@ -534,19 +455,40 @@ function getTrustedOrigin(request) {
     return url.origin;
   }
 
-  if (
-    process.env.NODE_ENV !== "production"
-  ) {
-    const url = new URL(request.url);
+  const requestUrl = new URL(request.url);
 
-    if (
-      [
-        "localhost",
-        "127.0.0.1",
-      ].includes(url.hostname)
-    ) {
-      return url.origin;
-    }
+  // Allow same-origin navigation on the
+  // current Vercel deployment.
+
+  const deploymentHost =
+    process.env.VERCEL_URL?.trim();
+
+  const productionHost =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+
+  const allowedHosts = [
+    deploymentHost,
+    productionHost,
+  ].filter(Boolean);
+
+  if (
+    requestUrl.protocol === "https:" &&
+    allowedHosts.includes(requestUrl.host)
+  ) {
+    return requestUrl.origin;
+  }
+
+  if (
+    process.env.NODE_ENV !== "production" &&
+    [
+      "localhost",
+      "127.0.0.1",
+    ].includes(requestUrl.hostname) &&
+    ["http:", "https:"].includes(
+      requestUrl.protocol
+    )
+  ) {
+    return requestUrl.origin;
   }
 
   throw new Error(
@@ -556,17 +498,14 @@ function getTrustedOrigin(request) {
 
 // ==========================================
 // 18. SAFE AUTHENTICATION REDIRECT
-//
-// Only known authentication destinations
-// are accepted. Never forward credentials
-// or arbitrary query strings.
 // ==========================================
 
 function createAuthRedirect(
   request,
   session,
   pathname,
-  returnTo = null
+  returnTo = null,
+  authError = null
 ) {
   const allowedDestinations = [
     "/login",
@@ -575,26 +514,21 @@ function createAuthRedirect(
     "/reset-password",
   ];
 
-  if (
-    !allowedDestinations.includes(pathname)
-  ) {
+  if (!allowedDestinations.includes(pathname)) {
     return createSecurityResponse({
       session,
-
       code: "INVALID_REDIRECT",
-
-      message:
-        "The authentication destination is invalid.",
-
+      message: "Invalid authentication destination.",
       status: 400,
     });
   }
 
-  const origin =
-    getTrustedOrigin(request);
+  const origin = getTrustedOrigin(request);
 
-  const destination =
-    new URL(pathname, origin);
+  const destination = new URL(
+    pathname,
+    origin
+  );
 
   if (returnTo) {
     const safePath =
@@ -616,33 +550,34 @@ function createAuthRedirect(
     }
   }
 
-  const redirectResponse =
-    NextResponse.redirect(
-      destination,
-      303
+  if (
+    authError === "auth_unavailable" ||
+    authError === "session_failed"
+  ) {
+    destination.searchParams.set(
+      "auth_error",
+      authError
     );
+  }
 
-  const response =
-    session?.response
-      ? copySessionCookies(
-          session.response,
-          redirectResponse
-        )
-      : redirectResponse;
+  let response = NextResponse.redirect(
+    destination,
+    303
+  );
+
+  if (session?.response) {
+    response = copySessionCookies(
+      session.response,
+      response
+    );
+  }
 
   return applySecurityHeaders(response);
 }
 
 // ==========================================
-// 19. AUTHENTICATION SERVICE STATUS
+// 19. VERIFIED SESSION CHECK
 // ==========================================
-
-function isAuthUnavailable(session) {
-  return [
-    SESSION_STATUS.NOT_CONFIGURED,
-    SESSION_STATUS.UNAVAILABLE,
-  ].includes(session?.status);
-}
 
 function hasVerifiedSession(session) {
   return Boolean(
@@ -653,8 +588,15 @@ function hasVerifiedSession(session) {
   );
 }
 
+function isAuthUnavailable(session) {
+  return [
+    SESSION_STATUS.NOT_CONFIGURED,
+    SESSION_STATUS.UNAVAILABLE,
+  ].includes(session?.status);
+}
+
 // ==========================================
-// 20. PROTECTED ROUTE RESPONSE
+// 20. AUTHENTICATION ENTRY GUARD
 // ==========================================
 
 function handleUnauthenticatedRequest(
@@ -663,50 +605,46 @@ function handleUnauthenticatedRequest(
   pathname,
   method
 ) {
-  if (isAuthUnavailable(session)) {
+  const unavailable =
+    isAuthUnavailable(session);
+
+  // API requests and mutations must
+  // receive an error instead of HTML.
+
+  if (
+    isApiRequest(pathname) ||
+    !isReadOnlyMethod(method)
+  ) {
     return createSecurityResponse({
       session,
 
-      code: "AUTH_SERVICE_UNAVAILABLE",
+      code: unavailable
+        ? "AUTH_SERVICE_UNAVAILABLE"
+        : "AUTHENTICATION_REQUIRED",
 
-      message:
-        "Authentication is temporarily unavailable.",
+      message: unavailable
+        ? "Authentication is temporarily unavailable."
+        : "A verified account session is required.",
 
-      status: 503,
+      status: unavailable ? 503 : 401,
     });
   }
 
-  if (isApiRequest(pathname)) {
-    return applySecurityHeaders(
-      createSessionErrorResponse(
-        session
-      )
-    );
-  }
-
-  // Do not redirect protected mutations.
-
-  if (!isReadOnlyMethod(method)) {
-    return createSecurityResponse({
-      session,
-
-      code: "AUTHENTICATION_REQUIRED",
-
-      message:
-        "A verified account session is required.",
-
-      status: 401,
-    });
-  }
+  // IMPORTANT:
+  // Missing Supabase configuration must
+  // not expose the dashboard.
+  //
+  // Show the login page with an appropriate
+  // authentication availability warning.
 
   return createAuthRedirect(
     request,
-
     session,
-
     ROUTE_SECURITY_CONFIG.loginPath,
-
-    pathname
+    pathname,
+    unavailable
+      ? "auth_unavailable"
+      : null
   );
 }
 
@@ -726,67 +664,23 @@ function handleUnverifiedEmail(
   ) {
     return createSecurityResponse({
       session,
-
       code: "EMAIL_VERIFICATION_REQUIRED",
-
       message:
         "Verify your email address before continuing.",
-
       status: 403,
     });
   }
 
   return createAuthRedirect(
     request,
-
     session,
-
     ROUTE_SECURITY_CONFIG.verificationPath,
-
     pathname
   );
 }
 
 // ==========================================
-// 22. MFA SECURITY BOUNDARY
-//
-// The current session proxy does not
-// return a verified assurance level.
-//
-// Do not assume that an authenticated
-// session has completed MFA.
-//
-// Protected handlers must independently
-// enforce the required assurance level.
-// ==========================================
-
-function handleProtectedApi(
-  session
-) {
-  // Until individual protected API
-  // handlers have been implemented and
-  // audited, keep them disabled.
-
-  return createSecurityResponse({
-    session,
-
-    code: "PROTECTED_API_NOT_ENABLED",
-
-    message:
-      "This protected service is not available yet.",
-
-    status: 503,
-  });
-}
-
-// ==========================================
-// 23. AUTHENTICATION CALLBACK BYPASS
-//
-// The callback route performs its own
-// credential exchange and validation.
-//
-// Do not refresh the existing session
-// before exchanging a new callback code.
+// 22. SECURE CALLBACK HANDLING
 // ==========================================
 
 function handleCallbackRequest(method) {
@@ -794,10 +688,8 @@ function handleCallbackRequest(method) {
     const response =
       createSecurityResponse({
         code: "METHOD_NOT_ALLOWED",
-
         message:
           "This callback method is not supported.",
-
         status: 405,
       });
 
@@ -823,9 +715,7 @@ function handleCallbackRequest(method) {
 }
 
 // ==========================================
-// 24. GLOBAL REQUEST PROXY
-//
-// Next.js 16 convention.
+// 23. GLOBAL AUTHENTICATION PROXY
 // ==========================================
 
 export async function proxy(request) {
@@ -840,19 +730,13 @@ export async function proxy(request) {
   if (!pathname) {
     return createSecurityResponse({
       code: "INVALID_REQUEST_PATH",
-
-      message:
-        "The requested path is invalid.",
-
+      message: "The requested path is invalid.",
       status: 400,
     });
   }
 
   const routeType =
-    classifyRoute(
-      pathname,
-      method
-    );
+    classifyRoute(pathname, method);
 
   try {
     // ======================================
@@ -862,10 +746,8 @@ export async function proxy(request) {
     if (routeType === ROUTE_TYPE.ADMIN) {
       return createSecurityResponse({
         code: "ADMIN_ACCESS_DISABLED",
-
         message:
           "Administrative access is not available.",
-
         status: 403,
       });
     }
@@ -879,39 +761,30 @@ export async function proxy(request) {
       ROUTE_TYPE.FINANCIAL_DISABLED
     ) {
       return createSecurityResponse({
-        code:
-          "FINANCIAL_OPERATIONS_DISABLED",
-
+        code: "FINANCIAL_OPERATIONS_DISABLED",
         message:
-          "Real financial operations are currently disabled.",
-
+          "Real financial operations are disabled.",
         status: 503,
       });
     }
 
     // ======================================
-    // C. SECURE CALLBACK
+    // C. AUTHENTICATION CALLBACK
     // ======================================
 
-    if (
-      routeType === ROUTE_TYPE.CALLBACK
-    ) {
-      return handleCallbackRequest(
-        method
-      );
+    if (routeType === ROUTE_TYPE.CALLBACK) {
+      return handleCallbackRequest(method);
     }
 
     // ======================================
-    // D. REFRESH VERIFIED SESSION
+    // D. VERIFIED SESSION REFRESH
     // ======================================
 
     const session =
-      await refreshSupabaseSession(
-        request
-      );
+      await refreshSupabaseSession(request);
 
     // ======================================
-    // E. PUBLIC APPLICATION ROUTES
+    // E. PUBLIC INFORMATION PAGES
     // ======================================
 
     if (
@@ -922,129 +795,98 @@ export async function proxy(request) {
       ].includes(routeType)
     ) {
       return applySecurityHeaders(
-        session.response,
-
-        {
-          privateResponse: true,
-        }
+        session.response
       );
     }
 
     // ======================================
     // F. AUTHENTICATION PAGES
     //
-    // Keep login, registration, recovery,
-    // verification and MFA accessible.
-    //
-    // Avoid automatic redirect loops.
-    // AuthContext manages page-level flow.
+    // Login, registration and recovery
+    // remain accessible without a session.
     // ======================================
 
-    if (
-      routeType === ROUTE_TYPE.AUTH
-    ) {
+    if (routeType === ROUTE_TYPE.AUTH) {
       return applySecurityHeaders(
         session.response
       );
     }
 
     // ======================================
-    // G. AUTHENTICATION API ROUTES
-    //
-    // These handlers are not yet enabled.
-    // Existing browser Supabase auth
-    // continues to work independently.
+    // G. RESERVED AUTHENTICATION APIs
     // ======================================
 
-    if (
-      routeType === ROUTE_TYPE.AUTH_API
-    ) {
+    if (routeType === ROUTE_TYPE.AUTH_API) {
       return createSecurityResponse({
         session,
-
         code: "AUTH_API_NOT_ENABLED",
-
         message:
           "This authentication endpoint is not available yet.",
-
         status: 503,
       });
     }
 
     // ======================================
-    // H. VERIFIED ACCOUNT SESSION
+    // H. MANDATORY AUTHENTICATION ENTRY
+    //
+    // Home dashboard is no longer public.
+    // Guests are redirected to /login.
     // ======================================
 
     if (!hasVerifiedSession(session)) {
       return handleUnauthenticatedRequest(
         request,
-
         session,
-
         pathname,
-
         method
       );
     }
 
     // ======================================
     // I. VERIFIED EMAIL REQUIRED
-    //
-    // Applies to every protected route.
     // ======================================
 
-    if (
-      !session.identity?.emailVerified
-    ) {
+    if (!session.identity?.emailVerified) {
       return handleUnverifiedEmail(
         request,
-
         session,
-
         pathname,
-
         method
       );
     }
 
     // ======================================
-    // J. PROTECTED API SAFETY LOCK
+    // J. PROTECTED API SECURITY LOCK
     // ======================================
 
     if (
-      routeType ===
-      ROUTE_TYPE.PROTECTED_API
+      routeType === ROUTE_TYPE.PROTECTED_API
     ) {
-      return handleProtectedApi(
-        session
-      );
-    }
-
-    // ======================================
-    // K. PROTECTED MUTATION SAFETY LOCK
-    //
-    // Enable individual Server Actions
-    // only after authorization is added.
-    // ======================================
-
-    if (!isReadOnlyMethod(method)) {
       return createSecurityResponse({
         session,
-
-        code: "PROTECTED_ACTION_DISABLED",
-
+        code: "PROTECTED_API_NOT_ENABLED",
         message:
-          "This protected action is not available yet.",
-
+          "This protected service is not available yet.",
         status: 503,
       });
     }
 
     // ======================================
-    // L. FINANCIAL PAGE SAFETY LOCK
-    //
-    // Future development pages can be
-    // enabled individually after review.
+    // K. PROTECTED MUTATION SECURITY LOCK
+    // ======================================
+
+    if (!isReadOnlyMethod(method)) {
+      return createSecurityResponse({
+        session,
+        code: "PROTECTED_ACTION_DISABLED",
+        message:
+          "This protected action is not available yet.",
+        status: 503,
+      });
+    }
+
+    // ======================================
+    // L. FINANCIAL PAGE SECURITY LOCK
     // ======================================
 
     if (
@@ -1055,23 +897,19 @@ export async function proxy(request) {
     ) {
       return createSecurityResponse({
         session,
-
         code: "FINANCIAL_PAGE_NOT_ENABLED",
-
         message:
           "This financial service is not available yet.",
-
         status: 503,
       });
     }
 
     // ======================================
-    // M. PROTECTED PAGE ACCESS
+    // M. VERIFIED SESSION PAGE ACCESS
     //
-    // This is only a preliminary gate.
-    // Pages must independently enforce
-    // MFA, ownership and authorization
-    // before returning private data.
+    // This proxy verifies identity and email.
+    // MFA assurance and resource ownership
+    // must be enforced separately.
     // ======================================
 
     return applySecurityHeaders(
@@ -1079,25 +917,17 @@ export async function proxy(request) {
     );
 
   } catch {
-    // Never expose internal errors,
-    // session tokens or credentials.
-
     return createSecurityResponse({
       code: "SECURITY_GATEWAY_UNAVAILABLE",
-
       message:
         "The security gateway is temporarily unavailable.",
-
       status: 503,
     });
   }
 }
 
 // ==========================================
-// 25. NEXT.JS REQUEST MATCHER
-//
-// Keep API routes included.
-// Exclude known framework static assets.
+// 24. NEXT.JS 16 REQUEST MATCHER
 // ==========================================
 
 export const config = {
@@ -1108,5 +938,5 @@ export const config = {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED GLOBAL ROUTE PROTECTION V2
+// GLOBAL AUTHENTICATION ENTRY PROTECTION V3
 // ==========================================
