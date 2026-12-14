@@ -2,7 +2,7 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED GLOBAL APPLICATION LAYOUT
-// VERSION 8.0
+// VERSION 9.0
 // ==========================================
 
 import AppShell from "@/components/AppShell";
@@ -14,6 +14,10 @@ import {
 import {
   AuthProvider,
 } from "@/context/AuthContext";
+
+import {
+  ApiProvider,
+} from "@/context/ApiContext";
 
 import {
   CurrencyProvider,
@@ -46,7 +50,7 @@ import {
 import "./globals.css";
 
 // ==========================================
-// 01. APPLICATION METADATA
+// 01. GLOBAL APPLICATION METADATA
 // ==========================================
 
 export const metadata = {
@@ -99,7 +103,7 @@ export const metadata = {
   },
 
   // Development environment.
-  // Prevent search engine indexing.
+  // Search engine indexing is disabled.
   // This is not an access-control mechanism.
 
   robots: {
@@ -128,30 +132,39 @@ export const viewport = {
 // ==========================================
 // 03. GLOBAL APPLICATION PROVIDERS
 //
-// Provider hierarchy:
+// Provider dependency hierarchy:
 //
 // AppPreferencesProvider
 //   AuthProvider
-//     CurrencyProvider
-//       MarketProvider
-//         WalletProvider
-//           TradingProvider
-//             PortfolioProvider
-//               NotificationProvider
-//                 SecurityProvider
+//     ApiProvider
+//       CurrencyProvider
+//         MarketProvider
+//           WalletProvider
+//             TradingProvider
+//               PortfolioProvider
+//                 NotificationProvider
+//                   SecurityProvider
 //
-// Provider order is dependency-sensitive.
+// Authentication:
+// Supabase identity and session management.
 //
-// Authentication uses Supabase.
+// API communication:
+// Centralized requests, cancellation,
+// health monitoring and latency diagnostics.
 //
-// Financial operations remain demo/paper.
+// Market data:
+// Sample crypto and forex data.
 //
-// Notification monitoring is foreground-only.
+// Financial operations:
+// Demo wallet and paper trading only.
 //
-// Security policies require backend
-// enforcement before production use.
+// Notification monitoring:
+// Foreground-only local monitoring.
 //
-// Provider integration does not authorize
+// Security:
+// Server-side authorization remains required.
+//
+// Provider integration does not activate
 // real financial transactions.
 // ==========================================
 
@@ -161,21 +174,23 @@ function GlobalProviders({
   return (
     <AppPreferencesProvider>
       <AuthProvider>
-        <CurrencyProvider>
-          <MarketProvider>
-            <WalletProvider>
-              <TradingProvider>
-                <PortfolioProvider>
-                  <NotificationProvider>
-                    <SecurityProvider>
-                      {children}
-                    </SecurityProvider>
-                  </NotificationProvider>
-                </PortfolioProvider>
-              </TradingProvider>
-            </WalletProvider>
-          </MarketProvider>
-        </CurrencyProvider>
+        <ApiProvider>
+          <CurrencyProvider>
+            <MarketProvider>
+              <WalletProvider>
+                <TradingProvider>
+                  <PortfolioProvider>
+                    <NotificationProvider>
+                      <SecurityProvider>
+                        {children}
+                      </SecurityProvider>
+                    </NotificationProvider>
+                  </PortfolioProvider>
+                </TradingProvider>
+              </WalletProvider>
+            </MarketProvider>
+          </CurrencyProvider>
+        </ApiProvider>
       </AuthProvider>
     </AppPreferencesProvider>
   );
@@ -186,10 +201,13 @@ function GlobalProviders({
 //
 // Keep this file as a Server Component.
 //
-// Client-side state is managed by the
-// individual global providers.
+// Individual client providers manage
+// browser-side application state.
 //
 // Metadata and viewport remain server-side.
+//
+// AppShell receives access to every
+// global provider through React Context.
 // ==========================================
 
 export default function RootLayout({
@@ -213,5 +231,5 @@ export default function RootLayout({
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED GLOBAL FINANCIAL LAYOUT V8
+// ADVANCED GLOBAL FINANCIAL LAYOUT V9
 // ==========================================
