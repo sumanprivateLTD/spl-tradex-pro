@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 import BottomNavigation from "./BottomNavigation";
 
 import SplashScreen from "./SplashScreen";
@@ -9,11 +7,7 @@ import SplashScreen from "./SplashScreen";
 // GLOBAL APPLICATION SHELL
 // ==========================================
 
-export default function AppShell({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function AppShell({ children }) {
   return (
     <div
       id="home"
