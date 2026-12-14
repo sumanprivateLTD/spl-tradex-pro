@@ -1,6 +1,7 @@
 // ==========================================
 // SPL TRADEX PRO
 // Next.js Application Configuration
+// JavaScript Edition
 // ==========================================
 
 const securityHeaders = [
@@ -26,28 +27,54 @@ const securityHeaders = [
   },
 ];
 
+// ==========================================
+// NEXT.JS CONFIGURATION
+// ==========================================
+
 const nextConfig = {
+
+  // React Configuration
+
   reactStrictMode: true,
+
+  // Application Security
 
   poweredByHeader: false,
 
+  // Development Configuration
+
   devIndicators: false,
+
+  // Performance Optimization
 
   compress: true,
 
   trailingSlash: false,
 
+  // Image Optimization
+
   images: {
-    formats: ["image/avif", "image/webp"],
-    qualities: [75, 85, 90],
+    formats: [
+      "image/avif",
+      "image/webp"
+    ],
+
+    qualities: [
+      75,
+      85,
+      90
+    ],
+
     dangerouslyAllowSVG: false,
   },
 
-  typescript: {
-    ignoreBuildErrors: false,
-  },
+  // Production Configuration
 
   productionBrowserSourceMaps: false,
+
+  // ==========================================
+  // GLOBAL SECURITY HEADERS
+  // ==========================================
 
   async headers() {
     return [
@@ -55,12 +82,16 @@ const nextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+
       {
         source: "/sw.js",
+
         headers: [
           {
             key: "Cache-Control",
-            value: "no-cache, no-store, must-revalidate",
+
+            value:
+              "no-cache, no-store, must-revalidate",
           },
         ],
       },
