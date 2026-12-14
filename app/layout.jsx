@@ -1,14 +1,20 @@
+
 // ==========================================
 // SPL TRADEX PRO
-// GLOBAL APPLICATION LAYOUT
+// ADVANCED GLOBAL APPLICATION LAYOUT
+// VERSION 2.0
 // ==========================================
 
 import AppShell from "@/components/AppShell";
 
+import {
+  AppPreferencesProvider,
+} from "@/context/AppPreferencesContext";
+
 import "./globals.css";
 
 // ==========================================
-// APPLICATION METADATA
+// 01. APPLICATION METADATA
 // ==========================================
 
 export const metadata = {
@@ -18,44 +24,78 @@ export const metadata = {
   },
 
   description:
-    "Explore crypto and forex markets with sample prices.",
+    "Premium crypto and forex market platform with advanced analytics, personalized market experiences and trading tools.",
 
   applicationName: "SPL Tradex Pro",
 
   manifest: "/manifest.webmanifest",
 
+  keywords: [
+    "SPL Tradex Pro",
+    "Crypto",
+    "Forex",
+    "Market Analytics",
+    "Trading",
+    "Portfolio",
+  ],
+
   appleWebApp: {
     capable: true,
     title: "SPL Tradex Pro",
+    statusBarStyle: "default",
+  },
+
+  formatDetection: {
+    telephone: false,
+    email: false,
+    address: false,
+  },
+
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 
 // ==========================================
-// VIEWPORT CONFIGURATION
+// 02. ADVANCED VIEWPORT CONFIGURATION
 // ==========================================
 
 export const viewport = {
-  themeColor: "#08090b",
-
-  colorScheme: "dark",
-
   width: "device-width",
 
   initialScale: 1,
+
+  viewportFit: "cover",
+
+  themeColor: "#08090b",
+
+  colorScheme: "dark light",
 };
 
 // ==========================================
-// ROOT APPLICATION LAYOUT
+// 03. GLOBAL APPLICATION ROOT
 // ==========================================
 
-export default function RootLayout({ children }) {
+export default function RootLayout({
+  children,
+}) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      suppressHydrationWarning
+    >
       <body>
-        <AppShell>
-          {children}
-        </AppShell>
+        <AppPreferencesProvider>
+          <AppShell>
+            {children}
+          </AppShell>
+        </AppPreferencesProvider>
       </body>
     </html>
   );
 }
+
+// ==========================================
+// END — SPL TRADEX PRO ROOT LAYOUT
+// ==========================================
