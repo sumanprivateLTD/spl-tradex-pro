@@ -2,7 +2,7 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED GLOBAL APPLICATION LAYOUT
-// VERSION 5.0
+// VERSION 6.0
 // ==========================================
 
 import AppShell from "@/components/AppShell";
@@ -26,6 +26,10 @@ import {
 import {
   TradingProvider,
 } from "@/context/TradingContext";
+
+import {
+  PortfolioProvider,
+} from "@/context/PortfolioContext";
 
 import "./globals.css";
 
@@ -113,9 +117,12 @@ export const viewport = {
 //     MarketProvider
 //       WalletProvider
 //         TradingProvider
+//           PortfolioProvider
 //
-// Paper trading remains independent
-// from actual wallet funds.
+// Portfolio analytics uses paper trading
+// data and excludes actual wallet funds.
+//
+// Provider order is dependency-sensitive.
 // ==========================================
 
 function GlobalProviders({
@@ -127,7 +134,9 @@ function GlobalProviders({
         <MarketProvider>
           <WalletProvider>
             <TradingProvider>
-              {children}
+              <PortfolioProvider>
+                {children}
+              </PortfolioProvider>
             </TradingProvider>
           </WalletProvider>
         </MarketProvider>
@@ -161,5 +170,5 @@ export default function RootLayout({
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED GLOBAL FINANCIAL LAYOUT V5
+// ADVANCED GLOBAL FINANCIAL LAYOUT V6
 // ==========================================
