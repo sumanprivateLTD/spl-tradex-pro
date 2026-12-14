@@ -3,14 +3,14 @@
 
 // ==========================================
 // SPL TRADEX PRO
-// ADVANCED PREMIUM FORGOT PASSWORD PAGE
-// VERSION 1.0
+// PREMIUM PASSWORD RECOVERY CENTER
+// VERSION 2.0
 // ==========================================
 
 import {
-  useState,
   useEffect,
   useRef,
+  useState,
 } from "react";
 
 import Link from "next/link";
@@ -18,6 +18,7 @@ import Link from "next/link";
 import {
   motion,
   MotionConfig,
+  AnimatePresence,
 } from "motion/react";
 
 import {
@@ -27,6 +28,7 @@ import {
   MailCheck,
   KeyRound,
   ShieldCheck,
+  LockKeyhole,
   AlertCircle,
   LoaderCircle,
   RefreshCw,
@@ -36,10 +38,9 @@ import {
   Volume2,
   VolumeX,
   WifiOff,
-  LockKeyhole,
   Sparkles,
-  Headphones,
   CheckCircle2,
+  Headphones,
 } from "lucide-react";
 
 import BrandLogo from "@/components/BrandLogo";
@@ -53,21 +54,23 @@ import {
 } from "@/context/AppPreferencesContext";
 
 // ==========================================
-// 01. PASSWORD RECOVERY CONFIGURATION
-//
-// Enable recovery after callback and
-// reset-password routes are implemented.
+// 01. RECOVERY CONFIGURATION
 // ==========================================
 
 const RECOVERY_CONFIG = Object.freeze({
-  callbackReady: false,
-  resetPasswordReady: false,
-  supportPageReady: false,
+  version: 2,
+
+  callbackReady: true,
+  resetPasswordReady: true,
+
+  // Enable only after end-to-end recovery
+  // session verification has been tested.
 
   recoveryEnabled: false,
 
-  resendCooldownSeconds: 60,
+  supportPageReady: false,
 
+  resendCooldownSeconds: 60,
   maximumEmailLength: 254,
 });
 
@@ -81,27 +84,37 @@ function RecoveryBackground() {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <div className="absolute -left-32 -top-32 size-96 rounded-full bg-gold/10 blur-[130px]" />
-
-      <div className="absolute -bottom-32 -right-32 size-96 rounded-full bg-gold/10 blur-[130px]" />
+      <div
+        className="absolute -left-40 -top-40 size-[440px] rounded-full blur-[150px]"
+        style={{
+          background: "rgba(212,175,55,0.09)",
+        }}
+      />
 
       <div
-        className="absolute inset-0 opacity-[0.04]"
+        className="absolute -bottom-40 -right-40 size-[440px] rounded-full blur-[150px]"
+        style={{
+          background: "rgba(212,175,55,0.08)",
+        }}
+      />
+
+      <div
+        className="absolute inset-0 opacity-[0.035]"
         style={{
           backgroundImage:
             "linear-gradient(#b99543 1px, transparent 1px), linear-gradient(90deg, #b99543 1px, transparent 1px)",
 
-          backgroundSize: "40px 40px",
+          backgroundSize: "44px 44px",
         }}
       />
 
       <svg
-        viewBox="0 0 600 240"
+        viewBox="0 0 800 260"
         preserveAspectRatio="none"
-        className="absolute bottom-0 left-0 w-full opacity-10"
+        className="absolute bottom-0 w-full opacity-[0.08]"
       >
         <path
-          d="M0 220 L45 195 L80 210 L120 150 L165 175 L210 110 L255 145 L300 85 L345 110 L390 45 L435 80 L480 30 L525 60 L600 5"
+          d="M0 240 L60 215 L110 230 L160 170 L220 195 L280 130 L340 160 L400 90 L460 125 L520 65 L580 95 L640 35 L700 60 L800 5"
           fill="none"
           stroke="#efc872"
           strokeWidth="2"
@@ -112,12 +125,43 @@ function RecoveryBackground() {
 }
 
 // ==========================================
-// 03. RECOVERY PROGRESS INDICATOR
+// 03. PREMIUM ICON
 // ==========================================
 
-function RecoveryProgress({
-  submitted,
+function RecoveryIcon({
+  icon: Icon,
+  large = false,
 }) {
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center border ${
+        large
+          ? "size-24 rounded-[30px]"
+          : "size-12 rounded-2xl"
+      }`}
+      style={{
+        background: "var(--app-highlight)",
+        borderColor: "var(--app-gold-border)",
+        color: "var(--app-accent)",
+        boxShadow: large
+          ? "var(--app-gold-shadow)"
+          : "none",
+      }}
+    >
+      <Icon
+        size={large ? 42 : 22}
+        strokeWidth={1.7}
+        aria-hidden="true"
+      />
+    </div>
+  );
+}
+
+// ==========================================
+// 04. RECOVERY PROGRESS
+// ==========================================
+
+function RecoveryProgress({ submitted }) {
   const steps = [
     {
       id: 1,
@@ -136,36 +180,44 @@ function RecoveryProgress({
     },
   ];
 
-  const activeStep =
-    submitted ? 2 : 1;
+  const current = submitted ? 2 : 1;
 
   return (
-    <div className="mb-8 flex items-start justify-between">
-
+    <ol
+      aria-label="Password recovery progress"
+      className="mb-8 flex items-start"
+    >
       {steps.map((step, index) => {
         const Icon = step.icon;
-
-        const completed =
-          step.id < activeStep;
-
-        const active =
-          step.id === activeStep;
+        const active = step.id === current;
+        const completed = step.id < current;
 
         return (
-          <div
+          <li
             key={step.id}
+            aria-current={active ? "step" : undefined}
             className="flex flex-1 items-start"
           >
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
-
               <div
-                className={`flex size-11 items-center justify-center rounded-xl border ${
-                  completed
-                    ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-500"
+                className="flex size-11 items-center justify-center rounded-xl border"
+                style={{
+                  color: completed
+                    ? "var(--app-rise)"
                     : active
-                      ? "border-gold/40 bg-gold/10 text-gold"
-                      : "app-muted border-gold/10"
-                }`}
+                      ? "var(--app-accent)"
+                      : "var(--app-muted)",
+
+                  background:
+                    active || completed
+                      ? "var(--app-highlight)"
+                      : "transparent",
+
+                  borderColor:
+                    active || completed
+                      ? "var(--app-gold-border)"
+                      : "var(--app-border)",
+                }}
               >
                 {completed ? (
                   <CheckCircle2 size={20} />
@@ -174,51 +226,87 @@ function RecoveryProgress({
                 )}
               </div>
 
-              <span
-                className={`text-center text-[10px] font-medium ${
-                  active
-                    ? "text-gold"
-                    : "app-muted"
-                }`}
-              >
+              <span className="app-muted text-center text-[10px] font-medium">
                 {step.label}
               </span>
-
             </div>
 
             {index < steps.length - 1 && (
               <div
-                className={`mt-5 h-px w-6 shrink-0 ${
-                  completed
-                    ? "bg-emerald-500/50"
-                    : "bg-gold/20"
-                }`}
+                className="mt-5 h-px w-5 shrink-0 sm:w-8"
+                style={{
+                  background: completed
+                    ? "var(--app-rise)"
+                    : "var(--app-border)",
+                }}
               />
             )}
-
-          </div>
+          </li>
         );
       })}
+    </ol>
+  );
+}
 
+// ==========================================
+// 05. STATUS MESSAGE
+// ==========================================
+
+function StatusMessage({
+  icon: Icon = AlertCircle,
+  title,
+  children,
+  error = false,
+}) {
+  const color = error
+    ? "var(--app-fall)"
+    : "var(--app-warning)";
+
+  return (
+    <div
+      role={error ? "alert" : "status"}
+      className="flex items-start gap-3 rounded-2xl border p-4"
+      style={{
+        background:
+          `color-mix(in srgb, ${color} 5%, transparent)`,
+
+        borderColor:
+          `color-mix(in srgb, ${color} 25%, transparent)`,
+      }}
+    >
+      <Icon
+        size={19}
+        className="shrink-0"
+        style={{ color }}
+      />
+
+      <div className="min-w-0">
+        {title && (
+          <p className="text-sm font-semibold">
+            {title}
+          </p>
+        )}
+
+        <p className="app-muted mt-1 text-xs leading-relaxed">
+          {children}
+        </p>
+      </div>
     </div>
   );
 }
 
 // ==========================================
-// 04. SECURITY INFORMATION
+// 06. SECURITY INFORMATION
 // ==========================================
 
 function SecurityItem({
-  icon: Icon,
+  icon,
   title,
   description,
 }) {
   return (
     <div className="flex items-center gap-4">
-
-      <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-gold/20 bg-gold/5 text-gold">
-        <Icon size={22} />
-      </div>
+      <RecoveryIcon icon={icon} />
 
       <div>
         <p className="text-sm font-semibold">
@@ -229,79 +317,66 @@ function SecurityItem({
           {description}
         </p>
       </div>
-
     </div>
   );
 }
 
 // ==========================================
-// 05. EMAIL PRIVACY HELPER
+// 07. EMAIL PRIVACY
 // ==========================================
 
 function maskEmail(value) {
   const email = String(value ?? "");
-
-  const separator =
-    email.lastIndexOf("@");
+  const separator = email.lastIndexOf("@");
 
   if (separator <= 0) {
     return "••••••";
   }
 
-  const name =
-    email.slice(0, separator);
-
-  const domain =
-    email.slice(separator + 1);
+  const name = email.slice(0, separator);
+  const domain = email.slice(separator + 1);
 
   return `${name.slice(0, 1)}••••@${domain}`;
 }
 
 // ==========================================
-// 06. MAIN FORGOT PASSWORD PAGE
+// 08. MAIN RECOVERY PAGE
 // ==========================================
 
 export default function ForgotPasswordPage() {
   const auth = useAuth();
 
   const {
+    ready: preferencesReady,
     preferences,
-    animationsEnabled,
+    capabilities,
     toggleTheme,
     setSound,
     feedback,
   } = useAppPreferences();
 
-  const [email, setEmail] =
-    useState("");
+  const animationsEnabled =
+    preferencesReady &&
+    preferences.animations === true;
 
-  const [submittedEmail, setSubmittedEmail] =
-    useState("");
+  const [email, setEmail] = useState("");
+  const [submittedEmail, setSubmittedEmail] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const [emailError, setEmailError] =
-    useState(null);
+  const [emailError, setEmailError] = useState("");
+  const [localError, setLocalError] = useState("");
 
-  const [localError, setLocalError] =
-    useState(null);
-
-  const [submitting, setSubmitting] =
-    useState(false);
-
-  const [submitted, setSubmitted] =
-    useState(false);
-
-  const [cooldownUntil, setCooldownUntil] =
-    useState(0);
-
-  const [remainingSeconds, setRemainingSeconds] =
-    useState(0);
-
-  const submitLock = useRef(false);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
 
   const mounted = useRef(false);
+  const submitLock = useRef(false);
+  const emailInputRef = useRef(null);
+  const successHeadingRef = useRef(null);
 
   // ========================================
-  // 07. PAGE LIFECYCLE
+  // 09. PAGE LIFECYCLE
   // ========================================
 
   useEffect(() => {
@@ -313,29 +388,25 @@ export default function ForgotPasswordPage() {
   }, []);
 
   // ========================================
-  // 08. RESEND COUNTDOWN
-  //
-  // UI cooldown only.
-  // Supabase server-side rate limits
-  // remain the actual abuse protection.
+  // 10. RESEND COUNTDOWN
   // ========================================
 
   useEffect(() => {
-    if (!cooldownUntil) {
-      return;
-    }
+    if (!cooldownUntil) return;
 
     function updateCountdown() {
       const remaining = Math.max(
         0,
-
         Math.ceil(
-          (cooldownUntil - Date.now()) /
-          1000
+          (cooldownUntil - Date.now()) / 1000
         )
       );
 
       setRemainingSeconds(remaining);
+
+      if (remaining === 0) {
+        setCooldownUntil(0);
+      }
     }
 
     updateCountdown();
@@ -360,8 +431,14 @@ export default function ForgotPasswordPage() {
     };
   }, [cooldownUntil]);
 
+  useEffect(() => {
+    if (submitted) {
+      successHeadingRef.current?.focus();
+    }
+  }, [submitted]);
+
   // ========================================
-  // 09. DERIVED PAGE STATE
+  // 11. DERIVED STATE
   // ========================================
 
   const recoveryReady =
@@ -370,7 +447,13 @@ export default function ForgotPasswordPage() {
     RECOVERY_CONFIG.resetPasswordReady;
 
   const busy =
-    submitting || auth.loading;
+    submitting ||
+    auth.loading ||
+    auth.isBusy ||
+    auth.isVerifying;
+
+  const cooldownActive =
+    remainingSeconds > 0;
 
   const formDisabled =
     busy ||
@@ -379,15 +462,25 @@ export default function ForgotPasswordPage() {
     !auth.online ||
     auth.hasVerifiedIdentity;
 
-  const cooldownActive =
-    remainingSeconds > 0;
+  const canRequest =
+    recoveryReady &&
+    !formDisabled &&
+    !cooldownActive;
 
   const displayedEmail =
-    maskEmail(submittedEmail);
+    preferences.privacyMode
+      ? "••••••"
+      : maskEmail(submittedEmail);
 
   // ========================================
-  // 10. START RECOVERY COOLDOWN
+  // 12. EMAIL VALIDATION
   // ========================================
+
+  function handleEmailChange(event) {
+    setEmail(event.target.value);
+    setEmailError("");
+    setLocalError("");
+  }
 
   function startCooldown() {
     const seconds =
@@ -401,38 +494,21 @@ export default function ForgotPasswordPage() {
   }
 
   // ========================================
-  // 11. EMAIL INPUT MANAGEMENT
+  // 13. SECURE RECOVERY REQUEST
   // ========================================
 
-  function handleEmailChange(event) {
-    setEmail(event.target.value);
-
-    setEmailError(null);
-
-    setLocalError(null);
-  }
-
-  // ========================================
-  // 12. SECURE RECOVERY REQUEST
-  // ========================================
-
-  async function requestRecovery(
-    requestedEmail
-  ) {
+  async function requestRecovery(requestedEmail) {
     if (
       submitLock.current ||
-      formDisabled ||
       !recoveryReady ||
+      formDisabled ||
       Date.now() < cooldownUntil
     ) {
       return;
     }
 
-    setEmailError(null);
-
-    setLocalError(null);
-
-    auth.clearError();
+    setEmailError("");
+    setLocalError("");
 
     const validation =
       auth.validateEmail(requestedEmail);
@@ -443,34 +519,32 @@ export default function ForgotPasswordPage() {
         "Enter a valid email address."
       );
 
+      emailInputRef.current?.focus();
+
       void feedback("error");
 
       return;
     }
 
     submitLock.current = true;
-
     setSubmitting(true);
-
-    // Apply a local cooldown to attempts,
-    // including failed requests.
 
     startCooldown();
 
     try {
+      auth.clearError();
+
       const result =
         await auth.forgotPassword({
           email: validation.value,
         });
 
-      if (!mounted.current) {
-        return;
-      }
+      if (!mounted.current) return;
 
-      if (!result.success) {
-        // Avoid exposing raw provider errors
-        // or account-existence information.
+      // Do not expose account existence
+      // or raw authentication provider errors.
 
+      if (!result?.success) {
         setLocalError(
           "Unable to complete the recovery request. Please wait and try again."
         );
@@ -478,24 +552,17 @@ export default function ForgotPasswordPage() {
         return;
       }
 
-      setSubmittedEmail(
-        validation.value
-      );
-
-      setEmail(
-        validation.value
-      );
-
+      setSubmittedEmail(validation.value);
+      setEmail(validation.value);
       setSubmitted(true);
 
-      // A successful response does not
-      // prove that an account exists or
-      // that an email was delivered.
+      // Request acceptance does not confirm
+      // email delivery or account existence.
 
     } catch {
       if (mounted.current) {
         setLocalError(
-          "The recovery service is temporarily unavailable. Please try again."
+          "Recovery is temporarily unavailable. Please try again later."
         );
       }
 
@@ -509,7 +576,7 @@ export default function ForgotPasswordPage() {
   }
 
   // ========================================
-  // 13. INITIAL FORM SUBMISSION
+  // 14. FORM ACTIONS
   // ========================================
 
   function handleSubmit(event) {
@@ -518,69 +585,55 @@ export default function ForgotPasswordPage() {
     void requestRecovery(email);
   }
 
-  // ========================================
-  // 14. RESEND RECOVERY EMAIL
-  // ========================================
-
   function handleResend() {
     if (
-      cooldownActive ||
+      !canRequest ||
       !submittedEmail
     ) {
       return;
     }
 
-    void requestRecovery(
-      submittedEmail
-    );
+    void requestRecovery(submittedEmail);
   }
 
-  // ========================================
-  // 15. CHANGE RECOVERY EMAIL
-  //
-  // Changing the email does not bypass
-  // the existing local cooldown.
-  // ========================================
-
   function handleChangeEmail() {
+    if (busy) return;
+
     setSubmitted(false);
-
     setSubmittedEmail("");
-
     setEmail("");
+    setEmailError("");
+    setLocalError("");
 
-    setEmailError(null);
-
-    setLocalError(null);
+    // Keep the existing resend cooldown.
 
     void feedback("navigation");
   }
 
   // ========================================
-  // 16. PREMIUM PAGE INTERFACE
+  // 15. PAGE INTERFACE
   // ========================================
 
   return (
     <MotionConfig
       reducedMotion={
-        animationsEnabled
-          ? "user"
-          : "always"
+        animationsEnabled ? "user" : "always"
       }
     >
-
-      <main className="relative isolate min-h-[80dvh] overflow-hidden px-4 py-5 sm:px-8 sm:py-8">
-
+      <main
+        className="relative isolate min-h-dvh overflow-hidden px-4 py-5 sm:px-8 sm:py-8"
+        style={{
+          background: "var(--app-background)",
+          color: "var(--app-text)",
+        }}
+      >
         <RecoveryBackground />
 
         <div className="relative z-10 mx-auto max-w-6xl">
 
-          {/* ==============================
-              TOP NAVIGATION
-          ============================== */}
+          {/* TOP NAVIGATION */}
 
-          <div className="mb-8 flex items-center justify-between gap-3">
-
+          <header className="mb-8 flex items-center justify-between gap-3">
             <Link
               href="/login"
               onClick={() => {
@@ -589,154 +642,148 @@ export default function ForgotPasswordPage() {
               className="glass-button inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm"
             >
               <ArrowLeft size={17} />
-
               Back
             </Link>
 
             <div className="flex items-center gap-2">
-
               <button
                 type="button"
+                disabled={!preferencesReady}
                 aria-label={
                   preferences.theme === "dark"
                     ? "Switch to light theme"
                     : "Switch to dark theme"
                 }
-                className="icon-button size-11 rounded-xl"
                 onClick={() => {
-                  toggleTheme();
-
                   void feedback("click");
+                  toggleTheme();
                 }}
+                className="icon-button size-11 rounded-xl"
               >
-                {preferences.theme === "dark"
-                  ? <Sun size={19} />
-                  : <Moon size={19} />}
+                {preferences.theme === "dark" ? (
+                  <Sun size={19} />
+                ) : (
+                  <Moon size={19} />
+                )}
               </button>
 
               <button
                 type="button"
+                disabled={
+                  !preferencesReady ||
+                  !capabilities?.audio
+                }
                 aria-label={
                   preferences.sound
                     ? "Disable sound"
                     : "Enable sound"
                 }
                 aria-pressed={preferences.sound}
-                className="icon-button size-11 rounded-xl"
                 onClick={() => {
                   setSound(!preferences.sound);
                 }}
+                className="icon-button size-11 rounded-xl disabled:opacity-40"
               >
-                {preferences.sound
-                  ? <Volume2 size={19} />
-                  : <VolumeX size={19} />}
+                {preferences.sound ? (
+                  <Volume2 size={19} />
+                ) : (
+                  <VolumeX size={19} />
+                )}
               </button>
-
             </div>
-          </div>
+          </header>
 
-          <div className="grid items-center gap-10 lg:grid-cols-2">
+          <div className="grid items-center gap-12 lg:grid-cols-2">
 
-            {/* ==============================
-                DESKTOP BRAND EXPERIENCE
-            ============================== */}
+            {/* DESKTOP BRAND PANEL */}
 
             <motion.section
               initial={
                 animationsEnabled
-                  ? { opacity: 0, x: -20 }
+                  ? { opacity: 0, x: -16 }
                   : false
               }
-              animate={{
-                opacity: 1,
-                x: 0,
-              }}
+              animate={{ opacity: 1, x: 0 }}
               transition={{
-                duration: 0.4,
+                duration: animationsEnabled ? 0.35 : 0,
               }}
               className="hidden space-y-8 px-6 lg:block"
             >
-
               <BrandLogo />
 
               <div className="space-y-4 text-center">
-
-                <div className="inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/5 px-4 py-2 text-xs font-medium text-gold">
-
+                <div
+                  className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium"
+                  style={{
+                    color: "var(--app-accent)",
+                    borderColor: "var(--app-gold-border)",
+                    background: "var(--app-highlight)",
+                  }}
+                >
                   <Sparkles size={14} />
-
                   ACCOUNT SECURITY CENTER
-
                 </div>
 
                 <h1 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
-
                   Recover your{" "}
-
                   <span className="gold-text">
                     account access.
                   </span>
-
                 </h1>
 
                 <p className="app-muted mx-auto max-w-md text-sm leading-7">
-                  Follow the password recovery
-                  process to regain access to
-                  your SPL Tradex Pro account.
+                  Restore access to your SPL Tradex Pro
+                  account through email-based recovery.
                 </p>
-
               </div>
 
               <div className="premium-card space-y-6 rounded-3xl p-6">
-
                 <SecurityItem
                   icon={Mail}
                   title="Email-based recovery"
-                  description="Recovery instructions are requested through Supabase authentication."
+                  description="Recovery requests use Supabase authentication."
                 />
 
                 <SecurityItem
                   icon={ShieldCheck}
-                  title="Verified recovery session"
-                  description="A valid authentication session is required before changing your password."
+                  title="Account verification"
+                  description="A verified recovery session is required before resetting your password."
                 />
 
                 <SecurityItem
                   icon={LockKeyhole}
                   title="Password privacy"
-                  description="Never share your password, recovery link or verification code."
+                  description="Never share your recovery link, password or verification code."
                 />
-
               </div>
-
             </motion.section>
 
-            {/* ==============================
-                PREMIUM RECOVERY CARD
-            ============================== */}
+            {/* PREMIUM RECOVERY CARD */}
 
             <motion.section
               initial={
                 animationsEnabled
-                  ? { opacity: 0, y: 20 }
+                  ? { opacity: 0, y: 16 }
                   : false
               }
-              animate={{
-                opacity: 1,
-                y: 0,
-              }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{
-                duration: 0.4,
+                duration: animationsEnabled ? 0.35 : 0,
               }}
               className="mx-auto w-full max-w-[480px]"
             >
-
               <div className="mb-8 lg:hidden">
                 <BrandLogo />
               </div>
 
-              <div className="premium-card relative overflow-hidden rounded-[30px] border border-gold/20 p-6 backdrop-blur-xl sm:p-9">
-
+              <div
+                className="premium-card relative overflow-hidden rounded-[30px] border p-6 backdrop-blur-2xl sm:p-9"
+                style={{
+                  borderColor: "var(--app-gold-border)",
+                  boxShadow:
+                    "var(--app-shadow), var(--app-gold-shadow)",
+                }}
+              >
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-8 top-0 h-px"
@@ -750,394 +797,343 @@ export default function ForgotPasswordPage() {
                   submitted={submitted}
                 />
 
-                {/* Configuration status */}
+                {/* CONNECTION AND SERVICE STATUS */}
 
-                {!recoveryReady && (
-                  <div
-                    role="status"
-                    className="mb-5 flex gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4"
-                  >
-                    <AlertCircle
-                      size={19}
-                      className="shrink-0 text-amber-500"
-                    />
+                <div className="space-y-3">
+                  {!recoveryReady && (
+                    <StatusMessage title="Recovery unavailable">
+                      Password recovery is not enabled yet.
+                      Secure recovery verification must be
+                      completed before activation.
+                    </StatusMessage>
+                  )}
 
-                    <div>
+                  {auth.ready && !auth.configured && (
+                    <StatusMessage title="Authentication unavailable">
+                      Supabase authentication has not been
+                      configured for this deployment.
+                    </StatusMessage>
+                  )}
 
-                      <p className="text-sm font-medium">
-                        Recovery preview
-                      </p>
+                  {!auth.online && (
+                    <StatusMessage
+                      icon={WifiOff}
+                      title="You are offline"
+                    >
+                      Check your internet connection.
+                    </StatusMessage>
+                  )}
 
-                      <p className="app-muted mt-1 text-xs leading-relaxed">
-                        Email recovery will be enabled
-                        after the secure callback and
-                        reset-password page are ready.
-                      </p>
-
-                    </div>
-                  </div>
-                )}
-
-                {auth.ready && !auth.configured && (
-                  <div
-                    role="status"
-                    className="mb-5 rounded-xl border border-amber-500/25 p-4 text-xs"
-                  >
-                    Supabase authentication is not configured.
-                  </div>
-                )}
-
-                {!auth.online && (
-                  <div
-                    role="status"
-                    className="mb-5 flex items-center gap-3 rounded-xl border border-amber-500/25 p-4"
-                  >
-                    <WifiOff
-                      size={19}
-                      className="text-amber-500"
-                    />
-
-                    <span className="text-sm">
-                      No internet connection.
-                    </span>
-
-                  </div>
-                )}
-
-                {localError && (
-                  <div
-                    role="alert"
-                    className="mb-5 flex gap-3 rounded-xl border border-red-500/25 bg-red-500/5 p-4"
-                  >
-                    <AlertCircle
-                      size={19}
-                      className="shrink-0 text-red-500"
-                    />
-
-                    <p className="text-sm text-red-500">
+                  {localError && (
+                    <StatusMessage
+                      title="Request unsuccessful"
+                      error
+                    >
                       {localError}
-                    </p>
+                    </StatusMessage>
+                  )}
+                </div>
 
-                  </div>
-                )}
+                <AnimatePresence mode="wait" initial={false}>
 
-                {/* ==========================
-                    EXISTING SESSION
-                ========================== */}
+                  {/* EXISTING ACCOUNT SESSION */}
 
-                {auth.hasVerifiedIdentity ? (
-
-                  <div className="space-y-5 text-center">
-
-                    <div className="mx-auto flex size-20 items-center justify-center rounded-3xl border border-gold/25 bg-gold/10 text-gold">
-                      <ShieldCheck size={36} />
-                    </div>
-
-                    <h2 className="text-2xl font-semibold">
-                      Active account session
-                    </h2>
-
-                    <p className="app-muted text-sm leading-relaxed">
-                      An account session is already
-                      active. Return to login to
-                      continue account verification.
-                    </p>
-
-                    <Link
-                      href="/login"
-                      className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
-                    >
-                      Return to login
-
-                      <ArrowRight size={18} />
-                    </Link>
-
-                  </div>
-
-                ) : submitted ? (
-
-                  /* ========================
-                     RECOVERY REQUEST STATE
-                  ======================== */
-
-                  <motion.div
-                    initial={
-                      animationsEnabled
-                        ? { opacity: 0, y: 10 }
-                        : false
-                    }
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                    }}
-                    className="space-y-6 text-center"
-                  >
-
-                    <div className="mx-auto flex size-24 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-gold">
-
-                      <MailCheck size={42} />
-
-                    </div>
-
-                    <div role="status">
-
-                      <h2 className="text-3xl font-semibold">
-                        Check your email
-                      </h2>
-
-                      <p className="app-muted mt-3 text-sm leading-relaxed">
-                        If an eligible account exists,
-                        password recovery instructions
-                        will be sent to:
-                      </p>
-
-                      <p className="mt-3 break-all text-sm font-semibold text-gold">
-                        {displayedEmail}
-                      </p>
-
-                    </div>
-
-                    <div className="space-y-3 rounded-2xl border border-gold/15 bg-gold/5 p-4 text-left">
-
-                      <p className="text-sm font-semibold">
-                        What happens next?
-                      </p>
-
-                      <div className="app-muted flex items-start gap-3 text-xs leading-relaxed">
-
-                        <Mail
-                          size={16}
-                          className="shrink-0 text-gold"
-                        />
-
-                        Check your inbox and spam folder.
-
-                      </div>
-
-                      <div className="app-muted flex items-start gap-3 text-xs leading-relaxed">
-
-                        <ShieldCheck
-                          size={16}
-                          className="shrink-0 text-gold"
-                        />
-
-                        Follow the official password recovery link.
-
-                      </div>
-
-                      <div className="app-muted flex items-start gap-3 text-xs leading-relaxed">
-
-                        <KeyRound
-                          size={16}
-                          className="shrink-0 text-gold"
-                        />
-
-                        Create a new unique password.
-
-                      </div>
-
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        cooldownActive ||
-                        formDisabled ||
-                        !recoveryReady
+                  {auth.hasVerifiedIdentity ? (
+                    <motion.div
+                      key="active-session"
+                      initial={
+                        animationsEnabled
+                          ? { opacity: 0, y: 8 }
+                          : false
                       }
-                      onClick={handleResend}
-                      className="glass-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl disabled:cursor-not-allowed disabled:opacity-50"
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        duration: animationsEnabled ? 0.2 : 0,
+                      }}
+                      className="mt-7 space-y-5 text-center"
                     >
-
-                      {busy ? (
-                        <>
-                          <LoaderCircle
-                            size={19}
-                            className="motion-safe:animate-spin"
-                          />
-
-                          Processing...
-                        </>
-                      ) : cooldownActive ? (
-                        <>
-                          <Clock3 size={19} />
-
-                          Resend in {remainingSeconds}s
-                        </>
-                      ) : (
-                        <>
-                          <RefreshCw size={19} />
-
-                          Resend recovery email
-                        </>
-                      )}
-
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleChangeEmail}
-                      className="text-sm font-medium text-gold hover:underline"
-                    >
-                      Use a different email
-                    </button>
-
-                  </motion.div>
-
-                ) : (
-
-                  /* ========================
-                     RECOVERY EMAIL FORM
-                  ======================== */
-
-                  <>
-
-                    <div className="mb-7">
-
-                      <div className="mb-5 flex size-14 items-center justify-center rounded-2xl border border-gold/25 bg-gold/10 text-gold">
-
-                        <KeyRound size={28} />
-
+                      <div className="flex justify-center">
+                        <RecoveryIcon
+                          icon={ShieldCheck}
+                          large
+                        />
                       </div>
 
-                      <h2 className="text-3xl font-semibold tracking-tight">
-                        Forgot password?
+                      <h2 className="text-2xl font-semibold">
+                        Active account session
                       </h2>
 
-                      <p className="app-muted mt-3 text-sm leading-relaxed">
-                        Enter your registered email
-                        address to request password
-                        recovery instructions.
+                      <p className="app-muted text-sm leading-relaxed">
+                        Return to sign in to manage your
+                        existing account session.
                       </p>
 
-                    </div>
+                      <Link
+                        href="/login"
+                        className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                      >
+                        Continue to login
+                        <ArrowRight size={18} />
+                      </Link>
+                    </motion.div>
 
-                    <form
-                      onSubmit={handleSubmit}
-                      noValidate
-                      className="space-y-5"
+                  ) : submitted ? (
+
+                    /* RECOVERY REQUEST ACCEPTED */
+
+                    <motion.div
+                      key="request-accepted"
+                      initial={
+                        animationsEnabled
+                          ? { opacity: 0, y: 10 }
+                          : false
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        duration: animationsEnabled ? 0.25 : 0,
+                      }}
+                      className="mt-7 space-y-6 text-center"
                     >
+                      <div className="flex justify-center">
+                        <RecoveryIcon
+                          icon={MailCheck}
+                          large
+                        />
+                      </div>
 
-                      <div className="space-y-2">
-
-                        <label
-                          htmlFor="recovery-email"
-                          className="app-label text-sm font-medium"
+                      <div role="status">
+                        <h2
+                          ref={successHeadingRef}
+                          tabIndex={-1}
+                          className="text-3xl font-semibold outline-none"
                         >
-                          Email address
-                        </label>
+                          Check your email
+                        </h2>
 
-                        <div className="relative flex items-center">
+                        <p className="app-muted mt-3 text-sm leading-relaxed">
+                          If an eligible account exists,
+                          recovery instructions will be
+                          sent to the requested address.
+                        </p>
 
-                          <Mail
-                            size={19}
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-4 text-gold"
-                          />
+                        <p
+                          className="mt-3 break-all text-sm font-semibold"
+                          style={{
+                            color: "var(--app-accent)",
+                          }}
+                        >
+                          {displayedEmail}
+                        </p>
+                      </div>
 
-                          <input
-                            id="recovery-email"
-                            name="email"
-                            type="email"
-                            inputMode="email"
-                            autoComplete="email"
-                            autoCapitalize="none"
-                            spellCheck={false}
-                            placeholder="Enter your registered email"
-                            maxLength={
-                              RECOVERY_CONFIG.maximumEmailLength
-                            }
-                            value={email}
-                            onChange={handleEmailChange}
-                            disabled={formDisabled}
-                            required
-                            aria-invalid={Boolean(emailError)}
-                            aria-describedby={
-                              emailError
-                                ? "recovery-email-error"
-                                : undefined
-                            }
-                            className={`app-input min-h-[58px] w-full rounded-2xl pl-12 pr-4 ${
-                              emailError
-                                ? "!border-red-500"
-                                : ""
-                            }`}
-                          />
+                      <div
+                        className="space-y-4 rounded-2xl border p-4 text-left"
+                        style={{
+                          background: "var(--app-highlight)",
+                          borderColor: "var(--app-gold-border)",
+                        }}
+                      >
+                        <p className="text-sm font-semibold">
+                          What happens next?
+                        </p>
 
+                        <div className="app-muted flex items-start gap-3 text-xs leading-relaxed">
+                          <Mail size={17} className="shrink-0 text-gold" />
+                          Check your inbox and spam folder.
                         </div>
 
-                        {emailError && (
-                          <p
-                            id="recovery-email-error"
-                            className="app-field-error text-xs"
-                          >
-                            {emailError}
-                          </p>
-                        )}
+                        <div className="app-muted flex items-start gap-3 text-xs leading-relaxed">
+                          <ShieldCheck size={17} className="shrink-0 text-gold" />
+                          Open the official recovery link.
+                        </div>
 
+                        <div className="app-muted flex items-start gap-3 text-xs leading-relaxed">
+                          <KeyRound size={17} className="shrink-0 text-gold" />
+                          Create a new unique password.
+                        </div>
                       </div>
 
-                      <motion.button
-                        type="submit"
-                        disabled={
-                          formDisabled ||
-                          cooldownActive ||
-                          !recoveryReady
-                        }
-                        whileTap={
-                          animationsEnabled &&
-                          !formDisabled &&
-                          !cooldownActive &&
-                          recoveryReady
-                            ? { scale: 0.98 }
-                            : undefined
-                        }
-                        className="gold-button flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl text-base font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                      <button
+                        type="button"
+                        disabled={!canRequest}
+                        onClick={handleResend}
+                        className="glass-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl disabled:cursor-not-allowed disabled:opacity-50"
                       >
-
                         {busy ? (
                           <>
                             <LoaderCircle
-                              size={21}
+                              size={19}
                               className="motion-safe:animate-spin"
                             />
-
-                            {submitting
-                              ? "Processing request..."
-                              : "Checking session..."}
+                            Processing...
                           </>
                         ) : cooldownActive ? (
                           <>
                             <Clock3 size={19} />
-
-                            Try again in {remainingSeconds}s
+                            Resend in {remainingSeconds}s
                           </>
                         ) : (
                           <>
-                            Send recovery link
-
-                            <ArrowRight size={20} />
+                            <RefreshCw size={19} />
+                            Resend recovery email
                           </>
                         )}
+                      </button>
 
-                      </motion.button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleChangeEmail}
+                        className="text-sm font-medium text-gold hover:underline disabled:opacity-50"
+                      >
+                        Use a different email
+                      </button>
+                    </motion.div>
 
-                    </form>
+                  ) : (
 
-                  </>
+                    /* RECOVERY EMAIL FORM */
 
-                )}
+                    <motion.div
+                      key="recovery-form"
+                      initial={
+                        animationsEnabled
+                          ? { opacity: 0, y: 8 }
+                          : false
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        duration: animationsEnabled ? 0.2 : 0,
+                      }}
+                      className="mt-7"
+                    >
+                      <div className="mb-7 space-y-4">
+                        <RecoveryIcon icon={KeyRound} />
 
-                {/* ==========================
-                    LOGIN NAVIGATION
-                ========================== */}
+                        <h2 className="text-3xl font-semibold tracking-tight">
+                          Forgot password?
+                        </h2>
 
-                <div className="my-7 border-t border-gold/15" />
+                        <p className="app-muted text-sm leading-relaxed">
+                          Enter your registered email
+                          address to request password
+                          recovery instructions.
+                        </p>
+                      </div>
+
+                      <form
+                        onSubmit={handleSubmit}
+                        noValidate
+                        aria-busy={busy}
+                        className="space-y-5"
+                      >
+                        <div className="space-y-2">
+                          <label
+                            htmlFor="recovery-email"
+                            className="app-label text-sm font-medium"
+                          >
+                            Email address
+                          </label>
+
+                          <div className="relative flex items-center">
+                            <Mail
+                              size={19}
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-4 text-gold"
+                            />
+
+                            <input
+                              ref={emailInputRef}
+                              id="recovery-email"
+                              name="email"
+                              type="email"
+                              inputMode="email"
+                              autoComplete="email"
+                              autoCapitalize="none"
+                              spellCheck={false}
+                              placeholder="Enter your email address"
+                              maxLength={
+                                RECOVERY_CONFIG.maximumEmailLength
+                              }
+                              value={email}
+                              onChange={handleEmailChange}
+                              disabled={formDisabled}
+                              required
+                              aria-invalid={Boolean(emailError)}
+                              aria-describedby={
+                                emailError
+                                  ? "recovery-email-error"
+                                  : undefined
+                              }
+                              className={`app-input min-h-[58px] w-full rounded-2xl pl-12 pr-4 ${
+                                emailError
+                                  ? "!border-red-500"
+                                  : ""
+                              }`}
+                            />
+                          </div>
+
+                          {emailError && (
+                            <p
+                              id="recovery-email-error"
+                              role="alert"
+                              className="app-field-error text-xs"
+                            >
+                              {emailError}
+                            </p>
+                          )}
+                        </div>
+
+                        <motion.button
+                          type="submit"
+                          disabled={!canRequest}
+                          whileTap={
+                            animationsEnabled && canRequest
+                              ? { scale: 0.98 }
+                              : undefined
+                          }
+                          className="gold-button flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl text-base font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {busy ? (
+                            <>
+                              <LoaderCircle
+                                size={21}
+                                className="motion-safe:animate-spin"
+                              />
+                              {submitting
+                                ? "Processing request..."
+                                : "Checking session..."}
+                            </>
+                          ) : cooldownActive ? (
+                            <>
+                              <Clock3 size={19} />
+                              Try again in {remainingSeconds}s
+                            </>
+                          ) : (
+                            <>
+                              Send recovery link
+                              <ArrowRight size={20} />
+                            </>
+                          )}
+                        </motion.button>
+                      </form>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* LOGIN NAVIGATION */}
+
+                <div
+                  className="my-7 border-t"
+                  style={{
+                    borderColor: "var(--app-border)",
+                  }}
+                />
 
                 <div className="text-center">
-
                   <p className="app-muted text-sm">
                     Remember your password?
                   </p>
@@ -1150,46 +1146,41 @@ export default function ForgotPasswordPage() {
                     className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-gold hover:underline"
                   >
                     <ArrowLeft size={16} />
-
                     Back to sign in
                   </Link>
-
                 </div>
 
-                {/* ==========================
-                    SECURITY DISCLOSURE
-                ========================== */}
+                {/* SECURITY DISCLOSURE */}
 
-                <div className="mt-7 flex items-start gap-3 rounded-xl border border-gold/15 bg-gold/5 p-4">
-
+                <div
+                  className="mt-7 flex items-start gap-3 rounded-xl border p-4"
+                  style={{
+                    background: "var(--app-highlight)",
+                    borderColor: "var(--app-gold-border)",
+                  }}
+                >
                   <ShieldCheck
                     size={19}
                     className="shrink-0 text-gold"
                   />
 
                   <p className="app-muted text-[11px] leading-relaxed">
-                    Never share your recovery link
-                    or password with anyone.
-                    SPL Tradex Pro will not ask
-                    you to disclose your password.
+                    Never share your recovery link,
+                    verification code or password.
+                    SPL Tradex Pro will not ask you
+                    to disclose your password.
                   </p>
-
                 </div>
-
               </div>
 
-              {/* ============================
-                  PAGE FOOTER
-              ============================ */}
+              {/* PAGE FOOTER */}
 
-              <div className="mt-6 space-y-4 text-center">
-
+              <footer className="mt-6 space-y-4 text-center">
                 <p className="text-xs tracking-[0.2em] text-gold">
                   ACCOUNT SECURITY CENTER
                 </p>
 
                 {RECOVERY_CONFIG.supportPageReady ? (
-
                   <Link
                     href="/support"
                     onClick={() => {
@@ -1198,43 +1189,32 @@ export default function ForgotPasswordPage() {
                     className="app-muted inline-flex items-center gap-2 text-xs"
                   >
                     <Headphones size={15} />
-
                     Need assistance?
                   </Link>
-
                 ) : (
-
                   <button
                     type="button"
                     disabled
                     className="app-muted inline-flex cursor-not-allowed items-center gap-2 text-xs opacity-50"
                   >
                     <Headphones size={15} />
-
-                    Need assistance?
+                    Support coming soon
                   </button>
-
                 )}
 
                 <p className="app-muted text-[10px]">
                   © {new Date().getFullYear()} SPL Tradex Pro
                 </p>
-
-              </div>
-
+              </footer>
             </motion.section>
-
           </div>
-
         </div>
-
       </main>
-
     </MotionConfig>
   );
 }
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM FORGOT PASSWORD PAGE V1
+// PREMIUM PASSWORD RECOVERY CENTER V2
 // ==========================================
