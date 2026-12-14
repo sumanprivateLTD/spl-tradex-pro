@@ -3,14 +3,14 @@
 
 // ==========================================
 // SPL TRADEX PRO
-// ADVANCED PREMIUM RESET PASSWORD PAGE
-// VERSION 1.0
+// PREMIUM PASSWORD RESET CENTER
+// VERSION 2.0
 // ==========================================
 
 import {
-  useState,
   useEffect,
   useRef,
+  useState,
 } from "react";
 
 import Link from "next/link";
@@ -18,6 +18,7 @@ import Link from "next/link";
 import {
   motion,
   MotionConfig,
+  AnimatePresence,
 } from "motion/react";
 
 import {
@@ -41,6 +42,7 @@ import {
   Fingerprint,
   Sparkles,
   LogOut,
+  ShieldAlert,
 } from "lucide-react";
 
 import BrandLogo from "@/components/BrandLogo";
@@ -54,34 +56,30 @@ import {
 } from "@/context/AppPreferencesContext";
 
 // ==========================================
-// 01. RESET PASSWORD CONFIGURATION
+// 01. SECURITY CONFIGURATION
 // ==========================================
 
 const RESET_CONFIG = Object.freeze({
-  callbackReady: false,
+  version: 2,
+
+  callbackReady: true,
+  forgotPasswordReady: true,
+  mfaPageReady: true,
+
+  // Keep disabled until server-side recovery
+  // authorization has been implemented and tested.
+
   recoveryEnabled: false,
-  forgotPasswordReady: false,
-  mfaPageReady: false,
+
+  maximumPasswordLength: 72,
 });
 
-const STRENGTH_LEVELS = [
-  {
-    label: "Weak",
-    color: "#ef4444",
-  },
-  {
-    label: "Fair",
-    color: "#f59e0b",
-  },
-  {
-    label: "Strong",
-    color: "#84cc16",
-  },
-  {
-    label: "Very strong",
-    color: "#10b981",
-  },
-];
+const STRENGTH_LEVELS = Object.freeze([
+  { label: "Weak", color: "#ef4444" },
+  { label: "Fair", color: "#f59e0b" },
+  { label: "Strong", color: "#84cc16" },
+  { label: "Very strong", color: "#10b981" },
+]);
 
 // ==========================================
 // 02. PREMIUM BACKGROUND
@@ -93,27 +91,37 @@ function ResetBackground() {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <div className="absolute -left-32 -top-32 size-96 rounded-full bg-gold/10 blur-[130px]" />
-
-      <div className="absolute -bottom-32 -right-32 size-96 rounded-full bg-gold/10 blur-[130px]" />
+      <div
+        className="absolute -left-40 -top-40 size-[440px] rounded-full blur-[150px]"
+        style={{
+          background: "rgba(212,175,55,0.09)",
+        }}
+      />
 
       <div
-        className="absolute inset-0 opacity-[0.04]"
+        className="absolute -bottom-40 -right-40 size-[440px] rounded-full blur-[150px]"
+        style={{
+          background: "rgba(212,175,55,0.08)",
+        }}
+      />
+
+      <div
+        className="absolute inset-0 opacity-[0.035]"
         style={{
           backgroundImage:
             "linear-gradient(#b99543 1px, transparent 1px), linear-gradient(90deg, #b99543 1px, transparent 1px)",
 
-          backgroundSize: "40px 40px",
+          backgroundSize: "44px 44px",
         }}
       />
 
       <svg
-        viewBox="0 0 600 240"
+        viewBox="0 0 800 260"
         preserveAspectRatio="none"
-        className="absolute bottom-0 left-0 w-full opacity-10"
+        className="absolute bottom-0 w-full opacity-[0.08]"
       >
         <path
-          d="M0 220 L45 195 L80 210 L120 150 L165 175 L210 110 L255 145 L300 85 L345 110 L390 45 L435 80 L480 30 L525 60 L600 5"
+          d="M0 240 L60 215 L110 230 L160 170 L220 195 L280 130 L340 160 L400 90 L460 125 L520 65 L580 95 L640 35 L700 60 L800 5"
           fill="none"
           stroke="#efc872"
           strokeWidth="2"
@@ -124,7 +132,95 @@ function ResetBackground() {
 }
 
 // ==========================================
-// 03. PREMIUM PASSWORD INPUT
+// 03. PREMIUM SECURITY ICON
+// ==========================================
+
+function SecurityIcon({
+  icon: Icon,
+  large = false,
+  success = false,
+}) {
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center border ${
+        large
+          ? "size-24 rounded-[30px]"
+          : "size-12 rounded-2xl"
+      }`}
+      style={{
+        background: success
+          ? "rgba(16,185,129,0.08)"
+          : "var(--app-highlight)",
+
+        borderColor: success
+          ? "rgba(16,185,129,0.25)"
+          : "var(--app-gold-border)",
+
+        color: success
+          ? "#10b981"
+          : "var(--app-accent)",
+
+        boxShadow: large
+          ? "var(--app-gold-shadow)"
+          : "none",
+      }}
+    >
+      <Icon
+        size={large ? 42 : 22}
+        strokeWidth={1.7}
+        aria-hidden="true"
+      />
+    </div>
+  );
+}
+
+// ==========================================
+// 04. STATUS MESSAGE
+// ==========================================
+
+function StatusMessage({
+  icon: Icon = AlertCircle,
+  title,
+  children,
+  error = false,
+}) {
+  const color = error
+    ? "var(--app-fall)"
+    : "var(--app-warning)";
+
+  return (
+    <div
+      role={error ? "alert" : "status"}
+      className="flex items-start gap-3 rounded-2xl border p-4"
+      style={{
+        background:
+          `color-mix(in srgb, ${color} 5%, transparent)`,
+
+        borderColor:
+          `color-mix(in srgb, ${color} 25%, transparent)`,
+      }}
+    >
+      <Icon
+        size={19}
+        className="shrink-0"
+        style={{ color }}
+      />
+
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">
+          {title}
+        </p>
+
+        <p className="app-muted mt-1 text-xs leading-relaxed">
+          {children}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 05. PREMIUM PASSWORD INPUT
 // ==========================================
 
 function PasswordInput({
@@ -139,7 +235,6 @@ function PasswordInput({
 }) {
   return (
     <div className="space-y-2">
-
       <label
         htmlFor={id}
         className="app-label text-sm font-medium"
@@ -148,7 +243,6 @@ function PasswordInput({
       </label>
 
       <div className="relative flex items-center">
-
         <LockKeyhole
           size={19}
           aria-hidden="true"
@@ -160,15 +254,21 @@ function PasswordInput({
           name={id}
           type={visible ? "text" : "password"}
           autoComplete="new-password"
+          autoCapitalize="none"
+          spellCheck={false}
           placeholder={label}
           value={value}
           onChange={onChange}
           disabled={disabled}
-          maxLength={72}
+          maxLength={
+            RESET_CONFIG.maximumPasswordLength
+          }
           required
           aria-invalid={Boolean(error)}
           aria-describedby={
-            error ? `${id}-error` : undefined
+            error
+              ? `${id}-error`
+              : undefined
           }
           className={`app-input min-h-[58px] w-full rounded-2xl pl-12 pr-14 ${
             error ? "!border-red-500" : ""
@@ -185,30 +285,31 @@ function PasswordInput({
           }
           aria-pressed={visible}
           onClick={onToggle}
-          className="absolute right-3 flex size-10 items-center justify-center rounded-lg text-gold"
+          className="absolute right-3 flex size-10 items-center justify-center rounded-lg text-gold disabled:opacity-40"
         >
-          {visible
-            ? <EyeOff size={19} />
-            : <Eye size={19} />}
+          {visible ? (
+            <EyeOff size={19} />
+          ) : (
+            <Eye size={19} />
+          )}
         </button>
-
       </div>
 
       {error && (
         <p
           id={`${id}-error`}
+          role="alert"
           className="app-field-error text-xs"
         >
           {error}
         </p>
       )}
-
     </div>
   );
 }
 
 // ==========================================
-// 04. PASSWORD STRENGTH CHECKLIST
+// 06. PASSWORD REQUIREMENT CHECK
 // ==========================================
 
 function PasswordCheck({
@@ -217,7 +318,6 @@ function PasswordCheck({
 }) {
   return (
     <div className="flex items-center gap-2">
-
       {passed ? (
         <CheckCircle2
           size={15}
@@ -239,20 +339,22 @@ function PasswordCheck({
       >
         {children}
       </span>
-
     </div>
   );
 }
 
+// ==========================================
+// 07. PASSWORD STRENGTH ENGINE UI
+// ==========================================
+
 function PasswordStrength({
   password,
   analysis,
+  animationsEnabled,
 }) {
-  if (!password) {
-    return null;
-  }
+  if (!password) return null;
 
-  const checks = analysis.checks;
+  const checks = analysis?.checks ?? {};
 
   const score = [
     checks.minimumLength,
@@ -280,23 +382,33 @@ function PasswordStrength({
     STRENGTH_LEVELS[level - 1];
 
   return (
-    <div className="space-y-4 rounded-2xl border border-gold/15 bg-gold/5 p-4">
-
-      <div className="flex items-center justify-between">
-
+    <motion.div
+      initial={
+        animationsEnabled
+          ? { opacity: 0, y: 5 }
+          : false
+      }
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: animationsEnabled ? 0.2 : 0,
+      }}
+      className="space-y-4 rounded-2xl border p-4"
+      style={{
+        background: "var(--app-highlight)",
+        borderColor: "var(--app-gold-border)",
+      }}
+    >
+      <div className="flex items-center justify-between gap-3">
         <span className="text-xs font-medium">
           Password strength
         </span>
 
         <span
           className="text-xs font-semibold"
-          style={{
-            color: strength.color,
-          }}
+          style={{ color: strength.color }}
         >
           {strength.label}
         </span>
-
       </div>
 
       <div
@@ -322,70 +434,79 @@ function PasswordStrength({
         ))}
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
-
-        <PasswordCheck passed={checks.minimumLength}>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <PasswordCheck
+          passed={checks.minimumLength}
+        >
           At least 12 characters
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.maximumLength}>
+        <PasswordCheck
+          passed={checks.maximumLength}
+        >
           Within 72-byte limit
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.notCommon}>
-          Not on local common-password list
+        <PasswordCheck
+          passed={checks.notCommon}
+        >
+          Not a listed common password
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.noControlCharacters}>
+        <PasswordCheck
+          passed={checks.noControlCharacters}
+        >
           Supported characters
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.uppercase}>
+        <PasswordCheck
+          passed={checks.uppercase}
+        >
           Uppercase letter
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.lowercase}>
+        <PasswordCheck
+          passed={checks.lowercase}
+        >
           Lowercase letter
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.number}>
+        <PasswordCheck
+          passed={checks.number}
+        >
           Number
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.specialCharacter}>
+        <PasswordCheck
+          passed={checks.specialCharacter}
+        >
           Special character
         </PasswordCheck>
-
       </div>
 
       <p className="app-muted text-[11px] leading-relaxed">
-        Choose a unique password or long passphrase.
-        Character variety can improve strength,
-        but this estimate is not a security guarantee.
+        Use a unique password or long passphrase.
+        Character variety can improve strength.
+        This estimate is not a security guarantee.
       </p>
-
-    </div>
+    </motion.div>
   );
 }
 
 // ==========================================
-// 05. SECURITY INFORMATION
+// 08. SECURITY INFORMATION
 // ==========================================
 
 function SecurityItem({
-  icon: Icon,
+  icon,
   title,
   description,
 }) {
   return (
     <div className="flex items-center gap-4">
-
-      <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-gold/20 bg-gold/5 text-gold">
-        <Icon size={22} />
-      </div>
+      <SecurityIcon icon={icon} />
 
       <div>
-
         <p className="text-sm font-semibold">
           {title}
         </p>
@@ -393,15 +514,13 @@ function SecurityItem({
         <p className="app-muted mt-1 text-xs leading-relaxed">
           {description}
         </p>
-
       </div>
-
     </div>
   );
 }
 
 // ==========================================
-// 06. RECOVERY PROGRESS
+// 09. RECOVERY PROGRESS
 // ==========================================
 
 function RecoveryProgress({
@@ -427,63 +546,81 @@ function RecoveryProgress({
   ];
 
   return (
-    <div className="mb-8 flex items-start justify-between">
-
+    <ol
+      aria-label="Password reset progress"
+      className="mb-8 flex items-start"
+    >
       {steps.map((step, index) => {
         const Icon = step.icon;
 
         return (
-          <div
+          <li
             key={step.label}
             className="flex flex-1 items-start"
           >
-
-            <div className="flex flex-1 flex-col items-center gap-2">
-
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
               <div
-                className={`flex size-11 items-center justify-center rounded-xl border ${
-                  step.done
-                    ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-500"
-                    : "border-gold/25 bg-gold/5 text-gold"
-                }`}
+                className="flex size-11 items-center justify-center rounded-xl border"
+                style={{
+                  color: step.done
+                    ? "#10b981"
+                    : "var(--app-accent)",
+
+                  background:
+                    "var(--app-highlight)",
+
+                  borderColor:
+                    "var(--app-gold-border)",
+                }}
               >
-                {step.done
-                  ? <CheckCircle2 size={20} />
-                  : <Icon size={20} />}
+                {step.done ? (
+                  <CheckCircle2 size={20} />
+                ) : (
+                  <Icon size={20} />
+                )}
               </div>
 
               <span className="app-muted text-center text-[10px]">
                 {step.label}
               </span>
-
             </div>
 
             {index < steps.length - 1 && (
-              <div className="mt-5 h-px w-5 bg-gold/20" />
+              <div
+                className="mt-5 h-px w-5 shrink-0 sm:w-8"
+                style={{
+                  background: step.done
+                    ? "#10b981"
+                    : "var(--app-border)",
+                }}
+              />
             )}
-
-          </div>
+          </li>
         );
       })}
-
-    </div>
+    </ol>
   );
 }
 
 // ==========================================
-// 07. MAIN RESET PASSWORD PAGE
+// 10. MAIN RESET PASSWORD PAGE
 // ==========================================
 
 export default function ResetPasswordPage() {
   const auth = useAuth();
 
   const {
+    ready: preferencesReady,
     preferences,
-    animationsEnabled,
+    capabilities,
     toggleTheme,
     setSound,
     feedback,
   } = useAppPreferences();
+
+  const animationsEnabled =
+    preferencesReady &&
+    preferences.animations === true;
 
   const [password, setPassword] =
     useState("");
@@ -501,13 +638,13 @@ export default function ResetPasswordPage() {
     useState({});
 
   const [localError, setLocalError] =
-    useState(null);
+    useState("");
 
   const [submitting, setSubmitting] =
     useState(false);
 
-  const [completed, setCompleted] =
-    useState(false);
+  const [completedUserId, setCompletedUserId] =
+    useState(null);
 
   const [signingOut, setSigningOut] =
     useState(false);
@@ -515,12 +652,16 @@ export default function ResetPasswordPage() {
   const [signedOut, setSignedOut] =
     useState(false);
 
-  const submitLock = useRef(false);
+  const [refreshing, setRefreshing] =
+    useState(false);
 
   const mounted = useRef(false);
+  const submitLock = useRef(false);
+  const accountRef = useRef(auth.userId);
+  const successHeadingRef = useRef(null);
 
   // ========================================
-  // 08. PAGE LIFECYCLE
+  // 11. PAGE LIFECYCLE AND PRIVACY
   // ========================================
 
   useEffect(() => {
@@ -535,9 +676,21 @@ export default function ResetPasswordPage() {
       }
     }
 
+    function clearOnPageHide() {
+      setPassword("");
+      setConfirmPassword("");
+      setShowPassword(false);
+      setShowConfirmation(false);
+    }
+
     document.addEventListener(
       "visibilitychange",
       hidePasswords
+    );
+
+    window.addEventListener(
+      "pagehide",
+      clearOnPageHide
     );
 
     return () => {
@@ -547,48 +700,83 @@ export default function ResetPasswordPage() {
         "visibilitychange",
         hidePasswords
       );
+
+      window.removeEventListener(
+        "pagehide",
+        clearOnPageHide
+      );
     };
   }, []);
 
   // ========================================
-  // 09. ACCOUNT CHANGE PROTECTION
+  // 12. ACCOUNT CHANGE PROTECTION
   // ========================================
 
   useEffect(() => {
+    accountRef.current = auth.userId;
+
     setPassword("");
     setConfirmPassword("");
     setShowPassword(false);
     setShowConfirmation(false);
     setErrors({});
-  }, [auth.userId]);
+    setLocalError("");
+
+    if (
+      auth.userId &&
+      completedUserId &&
+      auth.userId !== completedUserId
+    ) {
+      setCompletedUserId(null);
+      setSignedOut(false);
+    }
+  }, [auth.userId, completedUserId]);
+
+  useEffect(() => {
+    if (preferences.privacyMode) {
+      setShowPassword(false);
+      setShowConfirmation(false);
+    }
+  }, [preferences.privacyMode]);
 
   // ========================================
-  // 10. DERIVED SECURITY STATE
-  //
-  // A browser recovery flag is not proof
-  // of server-side authorization.
+  // 13. DERIVED SECURITY STATE
   // ========================================
 
   const recoveryReady =
     RESET_CONFIG.callbackReady &&
     RESET_CONFIG.recoveryEnabled;
 
-  const verifiedRecoverySession =
+  // This recognizes the browser recovery
+  // state only. It is not server-side proof.
+
+  const recognizedRecoverySession =
     auth.ready &&
     auth.hasVerifiedIdentity &&
     Boolean(auth.userId) &&
     Boolean(auth.assurance) &&
+    auth.emailVerified === true &&
     auth.recoveryMode === true &&
     !auth.requiresMfa;
+
+  const completed =
+    Boolean(completedUserId) &&
+    (
+      auth.userId === completedUserId ||
+      !auth.userId
+    );
 
   const busy =
     submitting ||
     signingOut ||
-    auth.loading;
+    refreshing ||
+    auth.loading ||
+    auth.isBusy ||
+    auth.isVerifying;
 
   const canReset =
     recoveryReady &&
-    verifiedRecoverySession &&
+    recognizedRecoverySession &&
     auth.configured &&
     auth.online &&
     !busy &&
@@ -601,8 +789,19 @@ export default function ResetPasswordPage() {
     confirmPassword.length > 0 &&
     password === confirmPassword;
 
+  const canSubmit =
+    canReset &&
+    analysis?.valid === true &&
+    passwordsMatch;
+
+  useEffect(() => {
+    if (completed) {
+      successHeadingRef.current?.focus();
+    }
+  }, [completed]);
+
   // ========================================
-  // 11. CLEAR SENSITIVE FORM DATA
+  // 14. CLEAR SENSITIVE DATA
   // ========================================
 
   function clearPasswords() {
@@ -613,32 +812,67 @@ export default function ResetPasswordPage() {
   }
 
   // ========================================
-  // 12. UPDATE PASSWORD FIELD
+  // 15. FORM FIELD MANAGEMENT
   // ========================================
 
   function handlePasswordChange(event) {
     setPassword(event.target.value);
-
     setErrors({});
-
-    setLocalError(null);
+    setLocalError("");
   }
 
   function handleConfirmationChange(event) {
-    setConfirmPassword(
-      event.target.value
-    );
+    setConfirmPassword(event.target.value);
 
     setErrors((previous) => ({
       ...previous,
       confirmPassword: null,
     }));
 
-    setLocalError(null);
+    setLocalError("");
   }
 
   // ========================================
-  // 13. SECURE PASSWORD RESET
+  // 16. SECURE SESSION REFRESH
+  // ========================================
+
+  async function handleRefresh() {
+    if (
+      submitLock.current ||
+      busy ||
+      !auth.configured ||
+      !auth.online
+    ) {
+      return;
+    }
+
+    submitLock.current = true;
+    setRefreshing(true);
+    setLocalError("");
+
+    try {
+      await auth.synchronizeAuth({
+        force: true,
+      });
+
+    } catch {
+      if (mounted.current) {
+        setLocalError(
+          "Unable to verify the recovery session."
+        );
+      }
+
+    } finally {
+      submitLock.current = false;
+
+      if (mounted.current) {
+        setRefreshing(false);
+      }
+    }
+  }
+
+  // ========================================
+  // 17. PASSWORD RESET REQUEST
   // ========================================
 
   async function handleReset(event) {
@@ -651,9 +885,7 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    setLocalError(null);
-
-    auth.clearError();
+    setLocalError("");
 
     const validation =
       auth.validatePassword(password);
@@ -668,17 +900,18 @@ export default function ResetPasswordPage() {
 
     if (!validation.valid) {
       nextErrors.password =
-        validation.errors.join(" ");
+        Array.isArray(validation.errors)
+          ? validation.errors.join(" ")
+          : "Enter a valid new password.";
     }
 
     if (!confirmation.valid) {
       nextErrors.confirmPassword =
-        confirmation.error;
+        confirmation.error ??
+        "Passwords do not match.";
     }
 
-    if (
-      Object.keys(nextErrors).length > 0
-    ) {
+    if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
 
       void feedback("error");
@@ -686,31 +919,33 @@ export default function ResetPasswordPage() {
       return;
     }
 
+    const requestUserId = auth.userId;
+
     submitLock.current = true;
-
     setSubmitting(true);
-
     setErrors({});
-
     setShowPassword(false);
-
     setShowConfirmation(false);
 
     try {
+      auth.clearError();
+
       const result =
         await auth.resetPassword({
           password,
           confirmPassword,
         });
 
-      if (!mounted.current) {
+      if (
+        !mounted.current ||
+        accountRef.current !== requestUserId
+      ) {
         return;
       }
 
-      if (!result.success) {
+      if (!result?.success) {
         setLocalError(
-          result.error?.message ??
-          "Unable to update your password."
+          "Unable to update your password. Verify your recovery session and try again."
         );
 
         return;
@@ -718,16 +953,15 @@ export default function ResetPasswordPage() {
 
       clearPasswords();
 
-      // Only show success after the
-      // authentication provider confirms
-      // the password update.
+      // Success is displayed only after
+      // the provider confirms the update.
 
-      setCompleted(true);
+      setCompletedUserId(requestUserId);
 
     } catch {
       if (mounted.current) {
         setLocalError(
-          "Unable to complete password recovery. Please try again."
+          "Password recovery is temporarily unavailable."
         );
       }
 
@@ -741,41 +975,38 @@ export default function ResetPasswordPage() {
   }
 
   // ========================================
-  // 14. SIGN OUT AFTER PASSWORD RESET
+  // 18. REVOKE SESSIONS AFTER RESET
   // ========================================
 
   async function handleSignOut() {
     if (
       submitLock.current ||
-      busy
+      busy ||
+      !completed ||
+      auth.userId !== completedUserId
     ) {
       return;
     }
 
     submitLock.current = true;
-
     setSigningOut(true);
-
-    setLocalError(null);
+    setLocalError("");
 
     try {
       const result =
         await auth.logoutAllSessions();
 
-      if (!mounted.current) {
-        return;
-      }
+      if (!mounted.current) return;
 
-      if (!result.success) {
+      if (!result?.success) {
         setLocalError(
-          "Unable to sign out all sessions. Please try again."
+          "Unable to complete global sign out. Please try again."
         );
 
         return;
       }
 
       clearPasswords();
-
       setSignedOut(true);
 
     } catch {
@@ -795,7 +1026,7 @@ export default function ResetPasswordPage() {
   }
 
   // ========================================
-  // 15. PREMIUM PAGE INTERFACE
+  // 19. PREMIUM PAGE INTERFACE
   // ========================================
 
   return (
@@ -806,17 +1037,20 @@ export default function ResetPasswordPage() {
           : "always"
       }
     >
-
-      <main className="relative isolate min-h-[80dvh] overflow-hidden px-4 py-5 sm:px-8 sm:py-8">
-
+      <main
+        className="relative isolate min-h-dvh overflow-hidden px-4 py-5 sm:px-8 sm:py-8"
+        style={{
+          background: "var(--app-background)",
+          color: "var(--app-text)",
+        }}
+      >
         <ResetBackground />
 
         <div className="relative z-10 mx-auto max-w-6xl">
 
           {/* TOP NAVIGATION */}
 
-          <div className="mb-8 flex items-center justify-between gap-3">
-
+          <header className="mb-8 flex items-center justify-between gap-3">
             <Link
               href="/login"
               onClick={() => {
@@ -825,124 +1059,120 @@ export default function ResetPasswordPage() {
               className="glass-button inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm"
             >
               <ArrowLeft size={17} />
-
               Back
             </Link>
 
             <div className="flex items-center gap-2">
-
               <button
                 type="button"
+                disabled={!preferencesReady}
                 aria-label={
                   preferences.theme === "dark"
                     ? "Switch to light theme"
                     : "Switch to dark theme"
                 }
-                className="icon-button size-11 rounded-xl"
                 onClick={() => {
-                  toggleTheme();
-
                   void feedback("click");
+                  toggleTheme();
                 }}
+                className="icon-button size-11 rounded-xl"
               >
-                {preferences.theme === "dark"
-                  ? <Sun size={19} />
-                  : <Moon size={19} />}
+                {preferences.theme === "dark" ? (
+                  <Sun size={19} />
+                ) : (
+                  <Moon size={19} />
+                )}
               </button>
 
               <button
                 type="button"
+                disabled={
+                  !preferencesReady ||
+                  !capabilities?.audio
+                }
                 aria-label={
                   preferences.sound
                     ? "Disable sound"
                     : "Enable sound"
                 }
                 aria-pressed={preferences.sound}
-                className="icon-button size-11 rounded-xl"
                 onClick={() => {
                   setSound(!preferences.sound);
                 }}
+                className="icon-button size-11 rounded-xl disabled:opacity-40"
               >
-                {preferences.sound
-                  ? <Volume2 size={19} />
-                  : <VolumeX size={19} />}
+                {preferences.sound ? (
+                  <Volume2 size={19} />
+                ) : (
+                  <VolumeX size={19} />
+                )}
               </button>
-
             </div>
+          </header>
 
-          </div>
-
-          <div className="grid items-center gap-10 lg:grid-cols-2">
+          <div className="grid items-center gap-12 lg:grid-cols-2">
 
             {/* DESKTOP BRAND EXPERIENCE */}
 
             <motion.section
               initial={
                 animationsEnabled
-                  ? { opacity: 0, x: -20 }
+                  ? { opacity: 0, x: -16 }
                   : false
               }
-              animate={{
-                opacity: 1,
-                x: 0,
-              }}
+              animate={{ opacity: 1, x: 0 }}
               transition={{
-                duration: 0.4,
+                duration: animationsEnabled ? 0.35 : 0,
               }}
               className="hidden space-y-8 px-6 lg:block"
             >
-
               <BrandLogo />
 
               <div className="space-y-4 text-center">
-
-                <div className="inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/5 px-4 py-2 text-xs font-medium text-gold">
-
+                <div
+                  className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium"
+                  style={{
+                    background: "var(--app-highlight)",
+                    borderColor: "var(--app-gold-border)",
+                    color: "var(--app-accent)",
+                  }}
+                >
                   <Sparkles size={14} />
-
                   ACCOUNT SECURITY CENTER
-
                 </div>
 
                 <h1 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
-
                   Restore your{" "}
-
                   <span className="gold-text">
                     account security.
                   </span>
-
                 </h1>
 
                 <p className="app-muted mx-auto max-w-md text-sm leading-7">
-                  Create a new password to protect
-                  your SPL Tradex Pro account.
+                  Create a strong and unique password
+                  to protect your SPL Tradex Pro account.
                 </p>
-
               </div>
 
               <div className="premium-card space-y-6 rounded-3xl p-6">
-
                 <SecurityItem
                   icon={ShieldCheck}
                   title="Verified recovery"
-                  description="Password updates require a valid authenticated recovery session."
+                  description="Password recovery requires a valid recovery session and appropriate authorization."
                 />
 
                 <SecurityItem
                   icon={Fingerprint}
                   title="Multi-factor protection"
-                  description="Complete additional verification when required."
+                  description="Complete additional authentication when required."
                 />
 
                 <SecurityItem
                   icon={LockKeyhole}
                   title="Password privacy"
-                  description="Passwords are not stored in local application preferences."
+                  description="Password form values are not saved in local application preferences."
                 />
-
               </div>
-
             </motion.section>
 
             {/* PREMIUM RESET CARD */}
@@ -950,25 +1180,27 @@ export default function ResetPasswordPage() {
             <motion.section
               initial={
                 animationsEnabled
-                  ? { opacity: 0, y: 20 }
+                  ? { opacity: 0, y: 16 }
                   : false
               }
-              animate={{
-                opacity: 1,
-                y: 0,
-              }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{
-                duration: 0.4,
+                duration: animationsEnabled ? 0.35 : 0,
               }}
               className="mx-auto w-full max-w-[500px]"
             >
-
               <div className="mb-8 lg:hidden">
                 <BrandLogo />
               </div>
 
-              <div className="premium-card relative overflow-hidden rounded-[30px] border border-gold/20 p-6 backdrop-blur-xl sm:p-9">
-
+              <div
+                className="premium-card relative overflow-hidden rounded-[30px] border p-6 backdrop-blur-2xl sm:p-9"
+                style={{
+                  borderColor: "var(--app-gold-border)",
+                  boxShadow:
+                    "var(--app-shadow), var(--app-gold-shadow)",
+                }}
+              >
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-8 top-0 h-px"
@@ -979,464 +1211,443 @@ export default function ResetPasswordPage() {
                 />
 
                 <RecoveryProgress
-                  verified={verifiedRecoverySession}
+                  verified={
+                    recoveryReady &&
+                    recognizedRecoverySession
+                  }
                   completed={completed}
                 />
 
-                {/* CONFIGURATION WARNING */}
+                {/* SERVICE STATUS */}
 
-                {!recoveryReady && (
-                  <div
-                    role="status"
-                    className="mb-5 flex gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4"
-                  >
-                    <AlertCircle
-                      size={19}
-                      className="shrink-0 text-amber-500"
-                    />
+                <div className="space-y-3">
+                  {!recoveryReady && (
+                    <StatusMessage
+                      icon={ShieldAlert}
+                      title="Recovery integration pending"
+                    >
+                      Password reset is not enabled yet.
+                      Secure recovery authorization must
+                      be completed before activation.
+                    </StatusMessage>
+                  )}
 
-                    <div>
+                  {auth.ready && !auth.configured && (
+                    <StatusMessage title="Authentication unavailable">
+                      Supabase authentication is not
+                      configured for this deployment.
+                    </StatusMessage>
+                  )}
 
-                      <p className="text-sm font-medium">
-                        Recovery integration pending
-                      </p>
+                  {!auth.online && (
+                    <StatusMessage
+                      icon={WifiOff}
+                      title="You are offline"
+                    >
+                      Check your internet connection.
+                    </StatusMessage>
+                  )}
 
-                      <p className="app-muted mt-1 text-xs leading-relaxed">
-                        Password reset will be enabled
-                        after the secure authentication
-                        callback is configured.
-                      </p>
-
-                    </div>
-                  </div>
-                )}
-
-                {auth.ready && !auth.configured && (
-                  <p
-                    role="status"
-                    className="mb-5 rounded-xl border border-amber-500/25 p-4 text-xs"
-                  >
-                    Supabase authentication is not configured.
-                  </p>
-                )}
-
-                {!auth.online && (
-                  <div
-                    role="status"
-                    className="mb-5 flex items-center gap-3 rounded-xl border border-amber-500/25 p-4"
-                  >
-                    <WifiOff
-                      size={19}
-                      className="text-amber-500"
-                    />
-
-                    <span className="text-sm">
-                      No internet connection.
-                    </span>
-
-                  </div>
-                )}
-
-                {localError && (
-                  <div
-                    role="alert"
-                    className="mb-5 flex gap-3 rounded-xl border border-red-500/25 bg-red-500/5 p-4"
-                  >
-
-                    <AlertCircle
-                      size={19}
-                      className="shrink-0 text-red-500"
-                    />
-
-                    <p className="text-sm text-red-500">
+                  {localError && (
+                    <StatusMessage
+                      title="Action unsuccessful"
+                      error
+                    >
                       {localError}
-                    </p>
+                    </StatusMessage>
+                  )}
+                </div>
 
-                  </div>
-                )}
+                <AnimatePresence
+                  mode="wait"
+                  initial={false}
+                >
 
-                {/* PASSWORD UPDATE SUCCESS */}
+                  {/* PASSWORD UPDATE SUCCESS */}
 
-                {completed ? (
+                  {completed ? (
+                    <motion.div
+                      key="reset-success"
+                      initial={
+                        animationsEnabled
+                          ? { opacity: 0, scale: 0.96 }
+                          : false
+                      }
+                      animate={{
+                        opacity: 1,
+                        scale: 1,
+                      }}
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        duration: animationsEnabled ? 0.3 : 0,
+                      }}
+                      className="mt-7 space-y-6 text-center"
+                    >
+                      <div className="flex justify-center">
+                        <SecurityIcon
+                          icon={CheckCircle2}
+                          large
+                          success
+                        />
+                      </div>
 
-                  <motion.div
-                    initial={
-                      animationsEnabled
-                        ? { opacity: 0, scale: 0.96 }
-                        : false
-                    }
-                    animate={{
-                      opacity: 1,
-                      scale: 1,
-                    }}
-                    className="space-y-6 text-center"
-                  >
+                      <div role="status">
+                        <h2
+                          ref={successHeadingRef}
+                          tabIndex={-1}
+                          className="text-3xl font-semibold outline-none"
+                        >
+                          Password updated
+                        </h2>
 
-                    <div className="mx-auto flex size-24 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10">
+                        <p className="app-muted mt-3 text-sm leading-relaxed">
+                          Your authentication provider
+                          has confirmed the password update.
+                        </p>
+                      </div>
 
-                      <CheckCircle2
-                        size={48}
-                        className="text-emerald-500"
+                      <div
+                        className="rounded-2xl border p-4"
+                        style={{
+                          background: "var(--app-highlight)",
+                          borderColor: "var(--app-gold-border)",
+                        }}
+                      >
+                        <ShieldCheck
+                          size={25}
+                          className="mx-auto mb-3 text-gold"
+                        />
+
+                        <p className="app-muted text-xs leading-relaxed">
+                          For additional protection,
+                          sign out all sessions and sign
+                          in using your new password.
+                          Existing access tokens may remain
+                          valid until they expire.
+                        </p>
+                      </div>
+
+                      {!signedOut && auth.userId ? (
+                        <button
+                          type="button"
+                          disabled={
+                            busy ||
+                            auth.userId !== completedUserId
+                          }
+                          onClick={handleSignOut}
+                          className="gold-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl disabled:opacity-50"
+                        >
+                          {signingOut ? (
+                            <LoaderCircle
+                              size={20}
+                              className="motion-safe:animate-spin"
+                            />
+                          ) : (
+                            <LogOut size={19} />
+                          )}
+
+                          {signingOut
+                            ? "Signing out..."
+                            : "Sign out all sessions"}
+                        </button>
+                      ) : (
+                        <Link
+                          href="/login"
+                          className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                        >
+                          Sign in with new password
+                          <ArrowRight size={19} />
+                        </Link>
+                      )}
+                    </motion.div>
+
+                  ) : !auth.ready || auth.isVerifying ? (
+
+                    /* SESSION VERIFICATION */
+
+                    <motion.div
+                      key="checking-session"
+                      role="status"
+                      className="mt-7 space-y-5 py-8 text-center"
+                    >
+                      <LoaderCircle
+                        size={40}
+                        className="mx-auto text-gold motion-safe:animate-spin"
                       />
 
-                    </div>
-
-                    <div role="status">
-
-                      <h2 className="text-3xl font-semibold">
-                        Password updated
+                      <h2 className="text-xl font-semibold">
+                        Checking recovery session
                       </h2>
 
-                      <p className="app-muted mt-3 text-sm leading-relaxed">
-                        Your authentication provider
-                        has confirmed the password update.
+                      <p className="app-muted text-sm">
+                        Verifying authentication status...
+                      </p>
+                    </motion.div>
+
+                  ) : auth.requiresMfa ? (
+
+                    /* ADDITIONAL VERIFICATION */
+
+                    <motion.div
+                      key="mfa-required"
+                      className="mt-7 space-y-5 text-center"
+                    >
+                      <div className="flex justify-center">
+                        <SecurityIcon
+                          icon={Fingerprint}
+                          large
+                        />
+                      </div>
+
+                      <h2 className="text-2xl font-semibold">
+                        Additional verification required
+                      </h2>
+
+                      <p className="app-muted text-sm leading-relaxed">
+                        Complete multi-factor authentication
+                        before continuing account recovery.
                       </p>
 
-                    </div>
+                      <Link
+                        href={
+                          RESET_CONFIG.mfaPageReady
+                            ? "/auth/mfa"
+                            : "/login"
+                        }
+                        className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                      >
+                        Continue verification
+                        <ArrowRight size={18} />
+                      </Link>
+                    </motion.div>
 
-                    <div className="rounded-2xl border border-gold/20 bg-gold/5 p-4">
+                  ) : !recognizedRecoverySession ? (
 
-                      <ShieldCheck
-                        size={24}
-                        className="mx-auto mb-3 text-gold"
-                      />
+                    /* MISSING RECOVERY SESSION */
 
-                      <p className="app-muted text-xs leading-relaxed">
-                        For additional protection,
-                        sign out all sessions and
-                        sign in using your new password.
+                    <motion.div
+                      key="missing-recovery"
+                      className="mt-7 space-y-5 text-center"
+                    >
+                      <div className="flex justify-center">
+                        <SecurityIcon
+                          icon={ShieldAlert}
+                          large
+                        />
+                      </div>
+
+                      <h2 className="text-2xl font-semibold">
+                        Recovery session required
+                      </h2>
+
+                      <p className="app-muted text-sm leading-relaxed">
+                        A valid password recovery session
+                        is required. Your current recovery
+                        session is missing or unavailable.
                       </p>
-
-                    </div>
-
-                    {!signedOut ? (
 
                       <button
                         type="button"
-                        disabled={busy}
-                        onClick={handleSignOut}
-                        className="gold-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl disabled:opacity-50"
+                        disabled={
+                          busy ||
+                          !auth.configured ||
+                          !auth.online
+                        }
+                        onClick={handleRefresh}
+                        className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:opacity-50"
                       >
-
-                        {signingOut ? (
+                        {refreshing ? (
                           <LoaderCircle
-                            size={20}
+                            size={17}
                             className="motion-safe:animate-spin"
                           />
                         ) : (
-                          <LogOut size={19} />
+                          <RefreshCw size={17} />
                         )}
 
-                        {signingOut
-                          ? "Signing out..."
-                          : "Sign out all sessions"}
-
+                        {refreshing
+                          ? "Checking session..."
+                          : "Check session again"}
                       </button>
 
-                    ) : (
-
                       <Link
-                        href="/login"
+                        href={
+                          RESET_CONFIG.forgotPasswordReady
+                            ? "/forgot-password"
+                            : "/login"
+                        }
                         className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
                       >
-                        Sign in with new password
-
-                        <ArrowRight size={19} />
+                        Request new recovery link
+                        <ArrowRight size={18} />
                       </Link>
+                    </motion.div>
 
-                    )}
+                  ) : (
 
-                  </motion.div>
+                    /* NEW PASSWORD FORM */
 
-                ) : !auth.ready || auth.isVerifying ? (
-
-                  /* SESSION VERIFICATION */
-
-                  <div
-                    role="status"
-                    className="space-y-5 py-8 text-center"
-                  >
-
-                    <LoaderCircle
-                      size={40}
-                      className="mx-auto text-gold motion-safe:animate-spin"
-                    />
-
-                    <h2 className="text-xl font-semibold">
-                      Checking recovery session
-                    </h2>
-
-                    <p className="app-muted text-sm">
-                      Verifying authentication status...
-                    </p>
-
-                  </div>
-
-                ) : auth.requiresMfa ? (
-
-                  /* MFA REQUIRED */
-
-                  <div className="space-y-5 text-center">
-
-                    <Fingerprint
-                      size={44}
-                      className="mx-auto text-gold"
-                    />
-
-                    <h2 className="text-2xl font-semibold">
-                      Additional verification required
-                    </h2>
-
-                    <p className="app-muted text-sm leading-relaxed">
-                      Complete multi-factor authentication
-                      before updating your password.
-                    </p>
-
-                    <Link
-                      href={
-                        RESET_CONFIG.mfaPageReady
-                          ? "/auth/mfa"
-                          : "/login"
+                    <motion.div
+                      key="password-form"
+                      initial={
+                        animationsEnabled
+                          ? { opacity: 0, y: 8 }
+                          : false
                       }
-                      className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
-                    >
-                      Continue verification
-
-                      <ArrowRight size={18} />
-                    </Link>
-
-                  </div>
-
-                ) : !verifiedRecoverySession ? (
-
-                  /* INVALID OR MISSING RECOVERY SESSION */
-
-                  <div className="space-y-5 text-center">
-
-                    <div className="mx-auto flex size-20 items-center justify-center rounded-3xl border border-amber-500/25 bg-amber-500/10">
-
-                      <ShieldCheck
-                        size={36}
-                        className="text-amber-500"
-                      />
-
-                    </div>
-
-                    <h2 className="text-2xl font-semibold">
-                      Recovery session required
-                    </h2>
-
-                    <p className="app-muted text-sm leading-relaxed">
-                      Open a valid password recovery
-                      link from your email. Your
-                      current recovery session is
-                      missing or unavailable.
-                    </p>
-
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        !auth.configured ||
-                        !auth.online
-                      }
-                      onClick={() => {
-                        void auth.synchronizeAuth({
-                          force: true,
-                        });
+                      animate={{
+                        opacity: 1,
+                        y: 0,
                       }}
-                      className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:opacity-50"
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        duration: animationsEnabled ? 0.2 : 0,
+                      }}
+                      className="mt-7"
                     >
-                      <RefreshCw size={17} />
+                      <div className="mb-7 space-y-4">
+                        <SecurityIcon icon={KeyRound} />
 
-                      Check session again
-                    </button>
+                        <h2 className="text-3xl font-semibold tracking-tight">
+                          Reset password
+                        </h2>
 
-                    <Link
-                      href={
-                        RESET_CONFIG.forgotPasswordReady
-                          ? "/forgot-password"
-                          : "/login"
-                      }
-                      className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
-                    >
-                      {RESET_CONFIG.forgotPasswordReady
-                        ? "Request new recovery link"
-                        : "Return to login"}
-
-                      <ArrowRight size={18} />
-                    </Link>
-
-                  </div>
-
-                ) : (
-
-                  /* NEW PASSWORD FORM */
-
-                  <>
-
-                    <div className="mb-7">
-
-                      <div className="mb-5 flex size-14 items-center justify-center rounded-2xl border border-gold/25 bg-gold/10 text-gold">
-
-                        <KeyRound size={28} />
-
+                        <p className="app-muted text-sm leading-relaxed">
+                          Create a strong and unique
+                          password for your account.
+                        </p>
                       </div>
 
-                      <h2 className="text-3xl font-semibold tracking-tight">
-                        Reset password
-                      </h2>
-
-                      <p className="app-muted mt-3 text-sm leading-relaxed">
-                        Create a strong and unique
-                        password for your account.
-                      </p>
-
-                    </div>
-
-                    <div className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
-
-                      <ShieldCheck
-                        size={18}
-                        className="text-emerald-500"
-                      />
-
-                      <span className="text-xs text-emerald-500">
-                        Recovery session recognized
-                      </span>
-
-                    </div>
-
-                    <form
-                      onSubmit={handleReset}
-                      noValidate
-                      className="space-y-5"
-                    >
-
-                      <PasswordInput
-                        id="new-password"
-                        label="New password"
-                        value={password}
-                        visible={showPassword}
-                        disabled={!canReset}
-                        error={errors.password}
-                        onChange={handlePasswordChange}
-                        onToggle={() => {
-                          setShowPassword(
-                            (previous) => !previous
-                          );
-
-                          void feedback("click");
-                        }}
-                      />
-
-                      <PasswordStrength
-                        password={password}
-                        analysis={analysis}
-                      />
-
-                      <PasswordInput
-                        id="confirm-password"
-                        label="Confirm password"
-                        value={confirmPassword}
-                        visible={showConfirmation}
-                        disabled={!canReset}
-                        error={errors.confirmPassword}
-                        onChange={handleConfirmationChange}
-                        onToggle={() => {
-                          setShowConfirmation(
-                            (previous) => !previous
-                          );
-
-                          void feedback("click");
-                        }}
-                      />
-
-                      {confirmPassword && (
-                        <div
-                          aria-live="polite"
-                          className={`flex items-center gap-2 text-xs ${
-                            passwordsMatch
-                              ? "text-emerald-500"
-                              : "text-red-500"
-                          }`}
-                        >
-
-                          {passwordsMatch
-                            ? <CheckCircle2 size={15} />
-                            : <AlertCircle size={15} />}
-
-                          {passwordsMatch
-                            ? "Passwords match"
-                            : "Passwords do not match"}
-
-                        </div>
-                      )}
-
-                      <motion.button
-                        type="submit"
-                        disabled={!canReset}
-                        whileTap={
-                          animationsEnabled && canReset
-                            ? { scale: 0.98 }
-                            : undefined
-                        }
-                        className="gold-button flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl text-base font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                      <form
+                        onSubmit={handleReset}
+                        noValidate
+                        aria-busy={busy}
+                        className="space-y-5"
                       >
+                        <PasswordInput
+                          id="new-password"
+                          label="New password"
+                          value={password}
+                          visible={showPassword}
+                          disabled={!canReset}
+                          error={errors.password}
+                          onChange={handlePasswordChange}
+                          onToggle={() => {
+                            setShowPassword(
+                              (previous) => !previous
+                            );
 
-                        {submitting ? (
+                            void feedback("click");
+                          }}
+                        />
 
-                          <>
-                            <LoaderCircle
-                              size={21}
-                              className="motion-safe:animate-spin"
-                            />
+                        <PasswordStrength
+                          password={password}
+                          analysis={analysis}
+                          animationsEnabled={animationsEnabled}
+                        />
 
-                            Updating password...
-                          </>
+                        <PasswordInput
+                          id="confirm-password"
+                          label="Confirm password"
+                          value={confirmPassword}
+                          visible={showConfirmation}
+                          disabled={!canReset}
+                          error={errors.confirmPassword}
+                          onChange={handleConfirmationChange}
+                          onToggle={() => {
+                            setShowConfirmation(
+                              (previous) => !previous
+                            );
 
-                        ) : (
+                            void feedback("click");
+                          }}
+                        />
 
-                          <>
-                            Update password
+                        {confirmPassword && (
+                          <div
+                            aria-live="polite"
+                            className={`flex items-center gap-2 text-xs ${
+                              passwordsMatch
+                                ? "text-emerald-500"
+                                : "text-red-500"
+                            }`}
+                          >
+                            {passwordsMatch ? (
+                              <CheckCircle2 size={15} />
+                            ) : (
+                              <AlertCircle size={15} />
+                            )}
 
-                            <ArrowRight size={20} />
-                          </>
-
+                            {passwordsMatch
+                              ? "Passwords match"
+                              : "Passwords do not match"}
+                          </div>
                         )}
 
-                      </motion.button>
+                        <motion.button
+                          type="submit"
+                          disabled={!canSubmit}
+                          whileTap={
+                            animationsEnabled && canSubmit
+                              ? { scale: 0.98 }
+                              : undefined
+                          }
+                          className="gold-button flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl text-base font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {submitting ? (
+                            <>
+                              <LoaderCircle
+                                size={21}
+                                className="motion-safe:animate-spin"
+                              />
 
-                    </form>
-
-                  </>
-
-                )}
+                              Updating password...
+                            </>
+                          ) : (
+                            <>
+                              Update password
+                              <ArrowRight size={20} />
+                            </>
+                          )}
+                        </motion.button>
+                      </form>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 {/* LOGIN NAVIGATION */}
 
-                <div className="my-7 border-t border-gold/15" />
+                <div
+                  className="my-7 border-t"
+                  style={{
+                    borderColor: "var(--app-border)",
+                  }}
+                />
 
                 <div className="text-center">
-
                   <Link
                     href="/login"
                     onClick={() => {
+                      clearPasswords();
+
                       void feedback("navigation");
                     }}
                     className="inline-flex items-center gap-2 text-sm font-semibold text-gold hover:underline"
                   >
                     <ArrowLeft size={16} />
-
                     Back to sign in
                   </Link>
-
                 </div>
 
                 {/* SECURITY DISCLOSURE */}
 
-                <div className="mt-7 flex items-start gap-3 rounded-xl border border-gold/15 bg-gold/5 p-4">
-
+                <div
+                  className="mt-7 flex items-start gap-3 rounded-xl border p-4"
+                  style={{
+                    background: "var(--app-highlight)",
+                    borderColor: "var(--app-gold-border)",
+                  }}
+                >
                   <ShieldCheck
                     size={19}
                     className="shrink-0 text-gold"
@@ -1444,16 +1655,16 @@ export default function ResetPasswordPage() {
 
                   <p className="app-muted text-[11px] leading-relaxed">
                     Never share your password,
-                    verification code or recovery
-                    link with anyone.
+                    verification code or recovery link.
+                    SPL Tradex Pro will not ask you
+                    to disclose your password.
                   </p>
-
                 </div>
-
               </div>
 
-              <div className="mt-6 space-y-3 text-center">
+              {/* PAGE FOOTER */}
 
+              <footer className="mt-6 space-y-3 text-center">
                 <p className="text-xs tracking-[0.2em] text-gold">
                   ACCOUNT SECURITY CENTER
                 </p>
@@ -1461,22 +1672,16 @@ export default function ResetPasswordPage() {
                 <p className="app-muted text-[10px]">
                   © {new Date().getFullYear()} SPL Tradex Pro
                 </p>
-
-              </div>
-
+              </footer>
             </motion.section>
-
           </div>
-
         </div>
-
       </main>
-
     </MotionConfig>
   );
 }
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM RESET PASSWORD PAGE V1
+// PREMIUM PASSWORD RESET CENTER V2
 // ==========================================
