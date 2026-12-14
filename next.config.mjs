@@ -1,5 +1,3 @@
-import type { NextConfig } from "next";
-
 // ==========================================
 // SPL TRADEX PRO
 // Next.js Application Configuration
@@ -28,46 +26,35 @@ const securityHeaders = [
   },
 ];
 
-const nextConfig: NextConfig = {
-  // React development checks
+const nextConfig = {
   reactStrictMode: true,
 
-  // Hide framework identification header
   poweredByHeader: false,
 
-  // Hide Next.js development indicator
   devIndicators: false,
 
-  // Enable response compression
   compress: true,
 
-  // Keep application URLs consistent
   trailingSlash: false,
 
-  // Image optimization
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75, 85, 90],
     dangerouslyAllowSVG: false,
   },
 
-  // Enforce TypeScript build validation
   typescript: {
     ignoreBuildErrors: false,
   },
 
-  // Disable public production source maps
   productionBrowserSourceMaps: false,
 
-  // Application security headers
   async headers() {
     return [
       {
         source: "/:path*",
         headers: securityHeaders,
       },
-
-      // PWA service worker update policy
       {
         source: "/sw.js",
         headers: [
