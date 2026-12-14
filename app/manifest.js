@@ -1,12 +1,9 @@
-import type { MetadataRoute } from "next";
-
 // ==========================================
 // SPL TRADEX PRO
 // WEB APPLICATION MANIFEST
 // ==========================================
 
-export default function manifest():
-  MetadataRoute.Manifest {
+export default function manifest() {
 
   const icon = `
     <svg
