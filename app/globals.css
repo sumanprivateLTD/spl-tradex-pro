@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+/* ==========================================
+   SPL TRADEX PRO
+   PREMIUM BLACK & GOLD DESIGN SYSTEM
+========================================== */
+
+@theme {
+  --color-gold: #efc872;
+  --color-rise: #56dcb0;
+  --color-fall: #ff7b85;
+}
+
+/* Global Application Design */
+
+body {
+  min-height: 100svh;
+
+  background:
+    radial-gradient(
+      ellipse at 18% 0%,
+      #34271388,
+      transparent 55%
+    ),
+    #08090b;
+
+  color: #f6f4ef;
+
+  font-family:
+    Inter,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+
+  font-variant-numeric: tabular-nums;
+
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Premium Text Selection */
+
+::selection {
+  background: #efc872;
+  color: #08090b;
+}
+
+/* Interactive Buttons */
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 2px solid #efc872;
+  outline-offset: 3px;
+}
+
+/* Application Container */
+
+.shell {
+  width: min(1120px, 92%);
+  margin: auto;
+
+  padding-top: max(
+    20px,
+    env(safe-area-inset-top)
+  );
+
+  padding-bottom: max(
+    24px,
+    env(safe-area-inset-bottom)
+  );
+}
+
+/* Premium Dark Cards */
+
+.panel {
+  min-width: 0;
+
+  background: linear-gradient(
+    135deg,
+    #191a1d,
+    #101114 75%
+  );
+
+  border: 1px solid #ffffff17;
+
+  border-radius: 24px;
+
+  box-shadow: 0 20px 60px #0003;
+}
+
+/* Golden Brand Logo */
+
+.mark {
+  background: linear-gradient(
+    135deg,
+    #fff1bc,
+    #edc36a 45%,
+    #ac742c
+  );
+
+  box-shadow: 0 0 26px #efc87225;
+
+  border-radius: 12px;
+}
+
+/* Trading Chart */
+
+.chart {
+  width: 100%;
+
+  height: clamp(
+    150px,
+    24vw,
+    245px
+  );
+
+  background: repeating-linear-gradient(
+    to bottom,
+    #ffffff0d 0 1px,
+    transparent 1px 25%
+  );
+}
+
+/* Premium Motion Effects */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .panel {
+    animation: enter 480ms ease-out both;
+  }
+
+  .trace {
+    animation: draw 850ms ease-out both;
+    stroke-dasharray: 1;
+  }
+
+  button {
+    transition:
+      background-color 180ms,
+      transform 180ms;
+  }
+
+  button:active {
+    transform: scale(.98);
+  }
+}
+
+/* Page Entrance Animation */
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Chart Drawing Animation */
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
