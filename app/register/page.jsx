@@ -4,7 +4,7 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED PREMIUM REGISTRATION PAGE
-// VERSION 1.0
+// VERSION 2.0
 // ==========================================
 
 import {
@@ -43,6 +43,7 @@ import {
   Sparkles,
   WifiOff,
   TrendingUp,
+  Fingerprint,
 } from "lucide-react";
 
 import BrandLogo from "@/components/BrandLogo";
@@ -60,24 +61,65 @@ import {
 // ==========================================
 
 const REGISTER_CONFIG = Object.freeze({
-  verificationPageReady: false,
-  callbackReady: false,
+  version: 2,
+
+  loginPageReady: true,
+
+  verificationPageReady: true,
+
+  callbackReady: true,
+
+  mfaPageReady: true,
+
+  resetPasswordReady: true,
+
   termsPageReady: false,
+
   privacyPageReady: false,
-  mfaPageReady: false,
+
   productionRegistrationEnabled: false,
 });
 
-const INITIAL_FORM = {
+const INITIAL_FORM = Object.freeze({
   fullName: "",
   email: "",
   password: "",
   confirmPassword: "",
   acceptTerms: false,
-};
+});
 
 // ==========================================
-// 02. PREMIUM BACKGROUND
+// 02. PASSWORD STRENGTH CONFIGURATION
+// ==========================================
+
+const STRENGTH_CONFIG = Object.freeze({
+  weak: {
+    label: "Weak",
+    color: "#ef4444",
+    level: 1,
+  },
+
+  fair: {
+    label: "Fair",
+    color: "#f59e0b",
+    level: 2,
+  },
+
+  strong: {
+    label: "Strong",
+    color: "#84cc16",
+    level: 3,
+  },
+
+  very_strong: {
+    label: "Very strong",
+    color: "#10b981",
+    level: 4,
+  },
+});
+
+// ==========================================
+// 03. PREMIUM MARKET BACKGROUND
 // ==========================================
 
 function RegisterBackground() {
@@ -86,15 +128,26 @@ function RegisterBackground() {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <div className="absolute -left-32 -top-32 size-96 rounded-full bg-gold/10 blur-[130px]" />
+      <div
+        className="absolute -left-32 -top-32 size-96 rounded-full blur-[130px]"
+        style={{
+          background: "#efc87215",
+        }}
+      />
 
-      <div className="absolute -bottom-32 -right-32 size-96 rounded-full bg-gold/10 blur-[130px]" />
+      <div
+        className="absolute -bottom-32 -right-32 size-96 rounded-full blur-[130px]"
+        style={{
+          background: "#b9954315",
+        }}
+      />
 
       <div
         className="absolute inset-0 opacity-[0.04]"
         style={{
           backgroundImage:
             "linear-gradient(#b99543 1px, transparent 1px), linear-gradient(90deg, #b99543 1px, transparent 1px)",
+
           backgroundSize: "40px 40px",
         }}
       />
@@ -104,6 +157,33 @@ function RegisterBackground() {
         preserveAspectRatio="none"
         className="absolute bottom-0 left-0 w-full opacity-10"
       >
+        <defs>
+          <linearGradient
+            id="register-chart-gradient"
+            x1="0"
+            y1="0"
+            x2="0"
+            y2="1"
+          >
+            <stop
+              offset="0%"
+              stopColor="#efc872"
+              stopOpacity="0.4"
+            />
+
+            <stop
+              offset="100%"
+              stopColor="#efc872"
+              stopOpacity="0"
+            />
+          </linearGradient>
+        </defs>
+
+        <path
+          d="M0 220 L45 195 L80 210 L120 150 L165 175 L210 110 L255 145 L300 85 L345 110 L390 45 L435 80 L480 30 L525 60 L600 5 V240 H0 Z"
+          fill="url(#register-chart-gradient)"
+        />
+
         <path
           d="M0 220 L45 195 L80 210 L120 150 L165 175 L210 110 L255 145 L300 85 L345 110 L390 45 L435 80 L480 30 L525 60 L600 5"
           fill="none"
@@ -116,7 +196,7 @@ function RegisterBackground() {
 }
 
 // ==========================================
-// 03. PREMIUM REGISTRATION INPUT
+// 04. PREMIUM INPUT COMPONENT
 // ==========================================
 
 function RegisterInput({
@@ -129,6 +209,7 @@ function RegisterInput({
 }) {
   return (
     <div className="space-y-2">
+
       <label
         htmlFor={id}
         className="app-label text-sm font-medium"
@@ -137,6 +218,7 @@ function RegisterInput({
       </label>
 
       <div className="relative flex items-center">
+
         <Icon
           size={19}
           aria-hidden="true"
@@ -148,7 +230,9 @@ function RegisterInput({
           id={id}
           aria-invalid={Boolean(error)}
           aria-describedby={
-            error ? `${id}-error` : undefined
+            error
+              ? `${id}-error`
+              : undefined
           }
           className={`app-input min-h-[56px] w-full rounded-2xl pl-12 ${
             trailing ? "pr-14" : "pr-4"
@@ -162,22 +246,25 @@ function RegisterInput({
             {trailing}
           </div>
         )}
+
       </div>
 
       {error && (
         <p
           id={`${id}-error`}
+          role="alert"
           className="app-field-error text-xs"
         >
           {error}
         </p>
       )}
+
     </div>
   );
 }
 
 // ==========================================
-// 04. PASSWORD VISIBILITY BUTTON
+// 05. PASSWORD VISIBILITY
 // ==========================================
 
 function PasswordVisibility({
@@ -197,7 +284,7 @@ function PasswordVisibility({
       }
       aria-pressed={visible}
       onClick={onToggle}
-      className="flex size-10 items-center justify-center rounded-lg text-gold"
+      className="flex size-10 items-center justify-center rounded-lg text-gold disabled:opacity-50"
     >
       {visible
         ? <EyeOff size={19} />
@@ -207,31 +294,8 @@ function PasswordVisibility({
 }
 
 // ==========================================
-// 05. PASSWORD STRENGTH INDICATOR
+// 06. PASSWORD REQUIREMENT COMPONENT
 // ==========================================
-
-const STRENGTH_CONFIG = {
-  weak: {
-    label: "Weak",
-    color: "#ef4444",
-    level: 1,
-  },
-  fair: {
-    label: "Fair",
-    color: "#f59e0b",
-    level: 2,
-  },
-  strong: {
-    label: "Strong",
-    color: "#84cc16",
-    level: 3,
-  },
-  very_strong: {
-    label: "Very strong",
-    color: "#10b981",
-    level: 4,
-  },
-};
 
 function PasswordCheck({
   passed,
@@ -239,6 +303,7 @@ function PasswordCheck({
 }) {
   return (
     <div className="flex items-center gap-2">
+
       {passed ? (
         <CheckCircle2
           size={14}
@@ -260,15 +325,21 @@ function PasswordCheck({
       >
         {children}
       </span>
+
     </div>
   );
 }
 
+// ==========================================
+// 07. ADVANCED PASSWORD STRENGTH METER
+// ==========================================
+
 function PasswordStrength({
   password,
   analysis,
+  animationsEnabled,
 }) {
-  if (!password) {
+  if (!password || !analysis) {
     return null;
   }
 
@@ -276,25 +347,38 @@ function PasswordStrength({
     STRENGTH_CONFIG[analysis.strength] ??
     STRENGTH_CONFIG.weak;
 
-  const checks = analysis.checks;
+  const checks =
+    analysis.checks ?? {};
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
+      initial={
+        animationsEnabled
+          ? { opacity: 0, y: 5 }
+          : false
+      }
+      animate={{
+        opacity: 1,
+        y: 0,
+      }}
       className="space-y-4 rounded-2xl border border-gold/15 bg-gold/5 p-4"
     >
+
       <div className="flex items-center justify-between">
+
         <span className="text-xs font-medium">
           Password strength
         </span>
 
         <span
           className="text-xs font-semibold"
-          style={{ color: strength.color }}
+          style={{
+            color: strength.color,
+          }}
         >
           {strength.label}
         </span>
+
       </div>
 
       <div
@@ -306,6 +390,7 @@ function PasswordStrength({
         aria-valuetext={strength.label}
         className="grid grid-cols-4 gap-1.5"
       >
+
         {[1, 2, 3, 4].map((level) => (
           <motion.div
             key={level}
@@ -316,55 +401,81 @@ function PasswordStrength({
                   ? strength.color
                   : "#88888825",
             }}
+            transition={{
+              duration:
+                animationsEnabled ? 0.2 : 0,
+            }}
           />
         ))}
+
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <PasswordCheck passed={checks.minimumLength}>
+
+        <PasswordCheck
+          passed={checks.minimumLength}
+        >
           At least 12 characters
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.maximumLength}>
+        <PasswordCheck
+          passed={checks.maximumLength}
+        >
           Within 72-byte limit
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.uppercase}>
+        <PasswordCheck
+          passed={checks.uppercase}
+        >
           Uppercase letter
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.lowercase}>
+        <PasswordCheck
+          passed={checks.lowercase}
+        >
           Lowercase letter
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.number}>
+        <PasswordCheck
+          passed={checks.number}
+        >
           Number
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.specialCharacter}>
+        <PasswordCheck
+          passed={checks.specialCharacter}
+        >
           Special character
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.notCommon}>
+        <PasswordCheck
+          passed={checks.notCommon}
+        >
           Not a known common password
         </PasswordCheck>
 
-        <PasswordCheck passed={checks.noControlCharacters}>
+        <PasswordCheck
+          passed={checks.noControlCharacters}
+        >
           Supported characters
         </PasswordCheck>
+
       </div>
 
       <p className="app-muted text-[11px] leading-relaxed">
-        Use a unique password or a long passphrase.
-        The strength indicator is an estimate,
-        not a security guarantee.
+
+        Use a unique password or a long
+        passphrase. Password strength is
+        an estimate, not a security guarantee.
+
       </p>
+
     </motion.div>
   );
 }
 
 // ==========================================
-// 06. FEATURE INFORMATION
+// 08. PREMIUM FEATURE ITEM
 // ==========================================
 
 function FeatureItem({
@@ -374,11 +485,15 @@ function FeatureItem({
 }) {
   return (
     <div className="flex items-center gap-4">
+
       <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-gold/20 bg-gold/5 text-gold">
+
         <Icon size={22} />
+
       </div>
 
       <div>
+
         <p className="text-sm font-semibold">
           {title}
         </p>
@@ -386,17 +501,130 @@ function FeatureItem({
         <p className="app-muted mt-1 text-xs leading-relaxed">
           {description}
         </p>
+
       </div>
+
     </div>
   );
 }
 
 // ==========================================
-// 07. MAIN REGISTRATION PAGE
+// 09. REGISTRATION PROGRESS INDICATOR
+// ==========================================
+
+function RegistrationProgress({
+  submitted,
+  authenticated,
+}) {
+  const steps = [
+    {
+      id: 1,
+      title: "Account",
+    },
+    {
+      id: 2,
+      title: "Verification",
+    },
+    {
+      id: 3,
+      title: "Access",
+    },
+  ];
+
+  const currentStep =
+    authenticated
+      ? 3
+      : submitted
+        ? 2
+        : 1;
+
+  return (
+    <div className="mb-7 grid grid-cols-3 gap-2">
+
+      {steps.map((step) => {
+        const completed =
+          step.id < currentStep;
+
+        const active =
+          step.id === currentStep;
+
+        return (
+          <div
+            key={step.id}
+            aria-current={
+              active ? "step" : undefined
+            }
+            className="space-y-2 text-center"
+          >
+
+            <div
+              className={`h-1 rounded-full ${
+                active || completed
+                  ? "bg-[#b99543]"
+                  : "bg-gold/10"
+              }`}
+            />
+
+            <div
+              className={`flex items-center justify-center gap-1 text-[10px] ${
+                active || completed
+                  ? "text-gold"
+                  : "app-muted"
+              }`}
+            >
+
+              {completed && (
+                <CheckCircle2 size={12} />
+              )}
+
+              {step.title}
+
+            </div>
+
+          </div>
+        );
+      })}
+
+    </div>
+  );
+}
+
+// ==========================================
+// 10. SAFE VERIFICATION DESTINATION
+// ==========================================
+
+function getVerificationDestination(auth) {
+  if (
+    auth.requiresMfa &&
+    REGISTER_CONFIG.mfaPageReady
+  ) {
+    return "/auth/mfa";
+  }
+
+  if (
+    auth.recoveryMode &&
+    REGISTER_CONFIG.resetPasswordReady
+  ) {
+    return "/reset-password";
+  }
+
+  if (
+    auth.requiresEmailVerification &&
+    REGISTER_CONFIG.verificationPageReady
+  ) {
+    return "/verify-email";
+  }
+
+  return null;
+}
+
+// ==========================================
+// 11. MAIN REGISTRATION PAGE
 // ==========================================
 
 export default function RegisterPage() {
   const router = useRouter();
+
   const auth = useAuth();
 
   const {
@@ -408,7 +636,7 @@ export default function RegisterPage() {
   } = useAppPreferences();
 
   const [form, setForm] =
-    useState(INITIAL_FORM);
+    useState({ ...INITIAL_FORM });
 
   const [errors, setErrors] =
     useState({});
@@ -419,20 +647,28 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] =
     useState(false);
 
-  const [showConfirmation, setShowConfirmation] =
-    useState(false);
+  const [
+    showConfirmation,
+    setShowConfirmation,
+  ] = useState(false);
 
   const [submitting, setSubmitting] =
     useState(false);
 
-  const [registrationSubmitted, setRegistrationSubmitted] =
+  const [signingOut, setSigningOut] =
     useState(false);
 
+  const [
+    registrationSubmitted,
+    setRegistrationSubmitted,
+  ] = useState(false);
+
   const submitLock = useRef(false);
+
   const mounted = useRef(false);
 
   // ========================================
-  // 08. PAGE LIFECYCLE
+  // 12. PAGE LIFECYCLE AND PASSWORD PRIVACY
   // ========================================
 
   useEffect(() => {
@@ -443,13 +679,33 @@ export default function RegisterPage() {
         document.visibilityState === "hidden"
       ) {
         setShowPassword(false);
+
         setShowConfirmation(false);
       }
+    }
+
+    function clearSensitiveFields() {
+      setShowPassword(false);
+
+      setShowConfirmation(false);
+
+      setForm((previous) => ({
+        ...previous,
+
+        password: "",
+
+        confirmPassword: "",
+      }));
     }
 
     document.addEventListener(
       "visibilitychange",
       hidePasswords
+    );
+
+    window.addEventListener(
+      "pagehide",
+      clearSensitiveFields
     );
 
     return () => {
@@ -459,64 +715,77 @@ export default function RegisterPage() {
         "visibilitychange",
         hidePasswords
       );
+
+      window.removeEventListener(
+        "pagehide",
+        clearSensitiveFields
+      );
     };
   }, []);
 
   // ========================================
-  // 09. VERIFIED SESSION REDIRECT
+  // 13. DERIVED AUTHENTICATION STATE
+  // ========================================
+
+  const verificationDestination =
+    getVerificationDestination(auth);
+
+  const requiresAction =
+    auth.requiresMfa ||
+    auth.requiresEmailVerification ||
+    auth.recoveryMode;
+
+  const accountAccessConfirmed =
+    auth.isAuthenticated &&
+    auth.hasVerifiedIdentity &&
+    auth.canAccessAccount &&
+    !requiresAction;
+
+  // ========================================
+  // 14. VERIFIED SESSION NAVIGATION
   // ========================================
 
   useEffect(() => {
     if (
       !auth.ready ||
       auth.isBusy ||
-      auth.isVerifying
+      auth.isVerifying ||
+      submitting ||
+      signingOut
     ) {
       return;
     }
 
-    if (auth.requiresMfa) {
-      if (REGISTER_CONFIG.mfaPageReady) {
-        router.replace("/auth/mfa");
-      }
+    if (verificationDestination) {
+      router.replace(
+        verificationDestination
+      );
 
       return;
     }
 
-    if (auth.recoveryMode) {
+    if (requiresAction) {
       return;
     }
 
-    if (auth.requiresEmailVerification) {
-      if (
-        REGISTER_CONFIG.verificationPageReady
-      ) {
-        router.replace("/verify-email");
-      }
-
-      return;
-    }
-
-    if (
-      auth.isAuthenticated &&
-      auth.canAccessAccount
-    ) {
+    if (accountAccessConfirmed) {
       router.replace("/");
     }
+
   }, [
     auth.ready,
     auth.isBusy,
     auth.isVerifying,
-    auth.requiresMfa,
-    auth.recoveryMode,
-    auth.requiresEmailVerification,
-    auth.isAuthenticated,
-    auth.canAccessAccount,
+    submitting,
+    signingOut,
+    verificationDestination,
+    requiresAction,
+    accountAccessConfirmed,
     router,
   ]);
 
   // ========================================
-  // 10. FORM STATE MANAGEMENT
+  // 15. FORM STATE MANAGEMENT
   // ========================================
 
   function updateField(field, value) {
@@ -526,9 +795,13 @@ export default function RegisterPage() {
     }));
 
     setErrors((previous) => {
-      const next = { ...previous };
+      const next = {
+        ...previous,
+      };
 
       delete next[field];
+
+      delete next.form;
 
       if (field === "password") {
         delete next.confirmPassword;
@@ -545,18 +818,22 @@ export default function RegisterPage() {
   }
 
   // ========================================
-  // 11. DERIVED FORM STATE
+  // 16. REGISTRATION READINESS
   // ========================================
 
   const analysis =
-    auth.analyzePassword(form.password);
+    auth.analyzePassword(
+      form.password
+    );
 
   const passwordsMatch =
     form.confirmPassword.length > 0 &&
     form.password === form.confirmPassword;
 
   const busy =
-    submitting || auth.loading;
+    submitting ||
+    signingOut ||
+    auth.loading;
 
   const legalReady =
     REGISTER_CONFIG.termsPageReady &&
@@ -568,27 +845,24 @@ export default function RegisterPage() {
     REGISTER_CONFIG.verificationPageReady &&
     legalReady;
 
-  const requiresAction =
-    auth.requiresMfa ||
-    auth.requiresEmailVerification ||
-    auth.recoveryMode;
-
   const formDisabled =
     busy ||
     !auth.ready ||
     !auth.configured ||
     !auth.online ||
     auth.hasVerifiedIdentity ||
-    registrationSubmitted;
+    registrationSubmitted ||
+    !registrationReady;
 
   const errorMessage =
     localError ||
     auth.operationError?.message ||
     auth.verificationError?.message ||
+    errors.form ||
     null;
 
   // ========================================
-  // 12. ACCOUNT REGISTRATION
+  // 17. SECURE ACCOUNT REGISTRATION
   // ========================================
 
   async function handleRegister(event) {
@@ -603,48 +877,59 @@ export default function RegisterPage() {
     }
 
     setLocalError(null);
+
     auth.clearError();
 
     const validation =
       auth.validateRegistrationForm(form);
 
     if (!validation.valid) {
-      setErrors(validation.errors ?? {});
+      setErrors(
+        validation.errors ?? {}
+      );
+
       void feedback("error");
+
       return;
     }
 
     submitLock.current = true;
 
     setSubmitting(true);
+
     setErrors({});
+
     setShowPassword(false);
+
     setShowConfirmation(false);
 
     try {
-      const result = await auth.register({
-        fullName:
-          validation.normalized.fullName,
+      const result =
+        await auth.register({
+          fullName:
+            validation.normalized.fullName,
 
-        email:
-          validation.normalized.email,
+          email:
+            validation.normalized.email,
 
-        password:
-          form.password,
+          password:
+            form.password,
 
-        confirmPassword:
-          form.confirmPassword,
+          confirmPassword:
+            form.confirmPassword,
 
-        acceptTerms:
-          form.acceptTerms,
-      });
+          acceptTerms:
+            form.acceptTerms,
+        });
 
       if (!mounted.current) {
         return;
       }
 
       if (!result.success) {
-        setErrors(result.fieldErrors ?? {});
+        setErrors(
+          result.fieldErrors ?? {}
+        );
 
         setLocalError(
           result.error?.message ??
@@ -654,17 +939,15 @@ export default function RegisterPage() {
         return;
       }
 
-      setForm((previous) => ({
-        ...previous,
-        password: "",
-        confirmPassword: "",
-      }));
+      // Clear sensitive credentials.
+      // A successful signup response alone
+      // does not prove account creation.
+
+      setForm({
+        ...INITIAL_FORM,
+      });
 
       setRegistrationSubmitted(true);
-
-      // A successful signup response does not
-      // prove that a new account was created.
-      // Wait for verified authentication.
 
     } catch {
       if (mounted.current) {
@@ -672,6 +955,7 @@ export default function RegisterPage() {
           "Unable to complete registration. Please try again."
         );
       }
+
     } finally {
       submitLock.current = false;
 
@@ -682,14 +966,35 @@ export default function RegisterPage() {
   }
 
   // ========================================
-  // 13. SIGN OUT EXISTING SESSION
+  // 18. SECURE SIGN OUT
   // ========================================
 
   async function handleSignOut() {
+    if (
+      submitLock.current ||
+      auth.loading ||
+      signingOut
+    ) {
+      return;
+    }
+
+    submitLock.current = true;
+
+    setSigningOut(true);
+
     setLocalError(null);
 
+    setShowPassword(false);
+
+    setShowConfirmation(false);
+
+    setForm({
+      ...INITIAL_FORM,
+    });
+
     try {
-      const result = await auth.logout();
+      const result =
+        await auth.logout();
 
       if (!mounted.current) {
         return;
@@ -704,35 +1009,46 @@ export default function RegisterPage() {
         return;
       }
 
-      setForm(INITIAL_FORM);
       setRegistrationSubmitted(false);
-      setShowPassword(false);
-      setShowConfirmation(false);
 
     } catch {
       if (mounted.current) {
-        setLocalError("Unable to sign out.");
+        setLocalError(
+          "Unable to sign out."
+        );
+      }
+
+    } finally {
+      submitLock.current = false;
+
+      if (mounted.current) {
+        setSigningOut(false);
       }
     }
   }
 
   // ========================================
-  // 14. PREMIUM REGISTRATION INTERFACE
+  // 19. REGISTRATION PAGE INTERFACE
   // ========================================
 
   return (
     <MotionConfig
       reducedMotion={
-        animationsEnabled ? "user" : "always"
+        animationsEnabled
+          ? "user"
+          : "always"
       }
     >
+
       <main className="relative isolate min-h-[80dvh] overflow-hidden px-4 py-5 sm:px-8 sm:py-8">
 
         <RegisterBackground />
 
         <div className="relative z-10 mx-auto max-w-6xl">
 
-          {/* Top navigation */}
+          {/* ==========================
+              PREMIUM TOP NAVIGATION
+          ========================== */}
 
           <div className="mb-8 flex items-center justify-between gap-3">
 
@@ -743,11 +1059,16 @@ export default function RegisterPage() {
               }}
               className="glass-button inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm"
             >
+
               <ArrowLeft size={17} />
+
               Back
+
             </Link>
 
             <div className="flex items-center gap-2">
+
+              {/* THEME SWITCH */}
 
               <button
                 type="button"
@@ -759,13 +1080,18 @@ export default function RegisterPage() {
                 className="icon-button size-11 rounded-xl"
                 onClick={() => {
                   toggleTheme();
+
                   void feedback("click");
                 }}
               >
+
                 {preferences.theme === "dark"
                   ? <Sun size={19} />
                   : <Moon size={19} />}
+
               </button>
+
+              {/* SOUND SWITCH */}
 
               <button
                 type="button"
@@ -774,32 +1100,49 @@ export default function RegisterPage() {
                     ? "Disable sound"
                     : "Enable sound"
                 }
-                aria-pressed={preferences.sound}
+                aria-pressed={
+                  preferences.sound
+                }
                 className="icon-button size-11 rounded-xl"
                 onClick={() => {
-                  setSound(!preferences.sound);
+                  setSound(
+                    !preferences.sound
+                  );
                 }}
               >
+
                 {preferences.sound
                   ? <Volume2 size={19} />
                   : <VolumeX size={19} />}
+
               </button>
 
             </div>
+
           </div>
 
           <div className="grid items-center gap-10 lg:grid-cols-2">
 
-            {/* Desktop branding */}
+            {/* ==========================
+                DESKTOP BRAND EXPERIENCE
+            ========================== */}
 
             <motion.section
               initial={
                 animationsEnabled
-                  ? { opacity: 0, x: -20 }
+                  ? {
+                      opacity: 0,
+                      x: -20,
+                    }
                   : false
               }
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.4 }}
+              animate={{
+                opacity: 1,
+                x: 0,
+              }}
+              transition={{
+                duration: 0.4,
+              }}
               className="hidden space-y-8 px-6 lg:block"
             >
 
@@ -808,21 +1151,32 @@ export default function RegisterPage() {
               <div className="space-y-4 text-center">
 
                 <div className="inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/5 px-4 py-2 text-xs font-medium text-gold">
+
                   <Sparkles size={14} />
+
                   PREMIUM MARKET EXPERIENCE
+
                 </div>
 
                 <h1 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
+
                   Begin your{" "}
+
                   <span className="gold-text">
+
                     trading journey.
+
                   </span>
+
                 </h1>
 
                 <p className="app-muted mx-auto max-w-md text-sm leading-7">
-                  Create your personal account and
-                  explore professional cryptocurrency
-                  and forex market tools.
+
+                  Create your personal account
+                  and explore professional
+                  cryptocurrency and forex
+                  market tools.
+
                 </p>
 
               </div>
@@ -844,31 +1198,51 @@ export default function RegisterPage() {
                 <FeatureItem
                   icon={ShieldCheck}
                   title="Account protection"
-                  description="Email verification and multi-factor authentication support."
+                  description="Verified account identity and session management."
+                />
+
+                <FeatureItem
+                  icon={Fingerprint}
+                  title="Multi-factor authentication"
+                  description="Additional account verification when configured."
                 />
 
               </div>
 
             </motion.section>
 
-            {/* Registration card */}
+            {/* ==========================
+                REGISTRATION CARD
+            ========================== */}
 
             <motion.section
               initial={
                 animationsEnabled
-                  ? { opacity: 0, y: 20 }
+                  ? {
+                      opacity: 0,
+                      y: 20,
+                    }
                   : false
               }
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
+              animate={{
+                opacity: 1,
+                y: 0,
+              }}
+              transition={{
+                duration: 0.4,
+              }}
               className="mx-auto w-full max-w-[520px]"
             >
 
               <div className="mb-8 lg:hidden">
+
                 <BrandLogo />
+
               </div>
 
               <div className="premium-card relative overflow-hidden rounded-[30px] border border-gold/20 p-6 backdrop-blur-xl sm:p-9">
+
+                {/* GOLD BORDER EFFECT */}
 
                 <div
                   aria-hidden="true"
@@ -879,89 +1253,145 @@ export default function RegisterPage() {
                   }}
                 />
 
-                {/* Heading */}
+                {/* REGISTRATION HEADING */}
 
                 <div className="mb-7">
 
                   <div className="mb-5 flex size-14 items-center justify-center rounded-2xl border border-gold/25 bg-gold/10 text-gold">
+
                     <UserPlus size={26} />
+
                   </div>
 
                   <h2 className="text-3xl font-semibold tracking-tight">
+
                     Create account
+
                   </h2>
 
                   <p className="app-muted mt-2 text-sm leading-relaxed">
+
                     Join the SPL Tradex Pro experience.
+
                   </p>
 
                 </div>
 
-                {/* Service readiness */}
+                {/* REGISTRATION PROGRESS */}
+
+                <RegistrationProgress
+                  submitted={
+                    registrationSubmitted ||
+                    auth.requiresEmailVerification ||
+                    auth.requiresMfa
+                  }
+                  authenticated={
+                    accountAccessConfirmed
+                  }
+                />
+
+                {/* ==========================
+                    SERVICE STATUS
+                ========================== */}
 
                 {!registrationReady && (
                   <div
                     role="status"
                     className="mb-5 flex gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4"
                   >
+
                     <AlertCircle
                       size={19}
                       className="shrink-0 text-amber-500"
                     />
 
                     <div>
+
                       <p className="text-sm font-medium">
+
                         Registration preview
+
                       </p>
 
                       <p className="app-muted mt-1 text-xs leading-relaxed">
-                        Account creation will be enabled
-                        after verification, callback and
-                        legal pages are configured.
-                        Do not enter real credentials yet.
+
+                        Account registration will be
+                        enabled after legal documents,
+                        authentication configuration
+                        and verification testing
+                        are completed.
+
                       </p>
+
                     </div>
+
                   </div>
                 )}
 
-                {auth.ready && !auth.configured && (
-                  <div className="mb-5 rounded-xl border border-amber-500/25 p-4 text-xs">
-                    Supabase authentication is not configured.
+                {auth.ready &&
+                  !auth.configured && (
+
+                  <div
+                    role="status"
+                    className="mb-5 rounded-xl border border-amber-500/25 p-4 text-xs"
+                  >
+
+                    Supabase authentication
+                    is not configured.
+
                   </div>
+
                 )}
 
                 {!auth.online && (
+
                   <div
                     role="status"
                     className="mb-5 flex items-center gap-3 rounded-xl border border-amber-500/25 p-4"
                   >
+
                     <WifiOff
                       size={19}
-                      className="text-amber-500"
+                      className="shrink-0 text-amber-500"
                     />
+
                     <span className="text-sm">
+
                       No internet connection.
+
                     </span>
+
                   </div>
+
                 )}
 
+                {/* REGISTRATION ERRORS */}
+
                 {errorMessage && (
+
                   <div
                     role="alert"
                     className="mb-5 flex gap-3 rounded-xl border border-red-500/25 bg-red-500/5 p-4"
                   >
+
                     <AlertCircle
                       size={19}
                       className="shrink-0 text-red-500"
                     />
 
-                    <p className="text-sm text-red-500">
+                    <p className="text-sm leading-relaxed text-red-500">
+
                       {errorMessage}
+
                     </p>
+
                   </div>
+
                 )}
 
-                {/* Existing account verification */}
+                {/* ==========================
+                    ADDITIONAL VERIFICATION
+                ========================== */}
 
                 {requiresAction ? (
 
@@ -975,12 +1405,137 @@ export default function RegisterPage() {
                       />
 
                       <h3 className="font-semibold">
-                        Account verification required
+
+                        {auth.requiresMfa
+                          ? "Two-factor authentication required"
+                          : auth.recoveryMode
+                            ? "Password recovery required"
+                            : "Email verification required"}
+
                       </h3>
 
-                      <p className="app-muted mt-2 text-sm">
+                      <p className="app-muted mt-2 text-sm leading-relaxed">
+
                         Complete the required account
                         verification before continuing.
+
+                      </p>
+
+                    </div>
+
+                    <Link
+                      href={
+                        verificationDestination ??
+                        "/login"
+                      }
+                      onClick={() => {
+                        void feedback("navigation");
+                      }}
+                      className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                    >
+
+                      {auth.requiresMfa
+                        ? "Verify security code"
+                        : auth.recoveryMode
+                          ? "Reset password"
+                          : "Verify email"}
+
+                      <ArrowRight size={18} />
+
+                    </Link>
+
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleSignOut}
+                      className="glass-button min-h-12 w-full rounded-xl disabled:opacity-50"
+                    >
+
+                      {signingOut
+                        ? "Signing out..."
+                        : "Sign out"}
+
+                    </button>
+
+                  </div>
+
+                ) : accountAccessConfirmed ? (
+
+                  /* ==========================
+                      VERIFIED ACCOUNT SUCCESS
+                  ========================== */
+
+                  <motion.div
+                    initial={
+                      animationsEnabled
+                        ? {
+                            opacity: 0,
+                            scale: 0.96,
+                          }
+                        : false
+                    }
+                    animate={{
+                      opacity: 1,
+                      scale: 1,
+                    }}
+                    role="status"
+                    className="space-y-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 text-center"
+                  >
+
+                    <CheckCircle2
+                      size={40}
+                      className="mx-auto text-emerald-500"
+                    />
+
+                    <p className="font-semibold">
+
+                      Account authenticated
+
+                    </p>
+
+                    <p className="app-muted text-sm">
+
+                      Opening your dashboard...
+
+                    </p>
+
+                    <Link
+                      href="/"
+                      className="gold-button flex min-h-12 items-center justify-center gap-2 rounded-xl"
+                    >
+
+                      Continue to dashboard
+
+                      <ArrowRight size={18} />
+
+                    </Link>
+
+                  </motion.div>
+
+                ) : auth.hasVerifiedIdentity ? (
+
+                  /* EXISTING SESSION FALLBACK */
+
+                  <div className="space-y-4">
+
+                    <div className="rounded-2xl border border-gold/20 bg-gold/5 p-5 text-center">
+
+                      <ShieldCheck
+                        size={32}
+                        className="mx-auto mb-3 text-gold"
+                      />
+
+                      <p className="font-medium">
+
+                        Account session detected
+
+                      </p>
+
+                      <p className="app-muted mt-2 text-sm">
+
+                        Return to login to complete
+                        account verification.
+
                       </p>
 
                     </div>
@@ -989,73 +1544,144 @@ export default function RegisterPage() {
                       href="/login"
                       className="gold-button flex min-h-12 items-center justify-center rounded-xl"
                     >
+
                       Return to login
+
                     </Link>
 
                     <button
                       type="button"
                       disabled={busy}
                       onClick={handleSignOut}
-                      className="glass-button min-h-12 w-full rounded-xl"
+                      className="glass-button min-h-12 w-full rounded-xl disabled:opacity-50"
                     >
-                      Sign out
+
+                      {signingOut
+                        ? "Signing out..."
+                        : "Sign out"}
+
                     </button>
 
                   </div>
 
-                ) : auth.isAuthenticated ? (
-
-                  <div
-                    role="status"
-                    className="space-y-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 text-center"
-                  >
-                    <CheckCircle2
-                      size={36}
-                      className="mx-auto text-emerald-500"
-                    />
-
-                    <p className="font-semibold">
-                      Account authenticated
-                    </p>
-
-                    <p className="app-muted text-sm">
-                      Opening your dashboard...
-                    </p>
-                  </div>
-
                 ) : registrationSubmitted ? (
 
-                  <div
+                  /* ==========================
+                      EMAIL VERIFICATION SUCCESS
+                  ========================== */
+
+                  <motion.div
+                    initial={
+                      animationsEnabled
+                        ? {
+                            opacity: 0,
+                            y: 10,
+                          }
+                        : false
+                    }
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                    }}
                     role="status"
                     className="space-y-5 text-center"
                   >
 
-                    <div className="mx-auto flex size-20 items-center justify-center rounded-full border border-gold/25 bg-gold/10 text-gold">
+                    <motion.div
+                      initial={
+                        animationsEnabled
+                          ? { scale: 0.85 }
+                          : false
+                      }
+                      animate={{
+                        scale: 1,
+                      }}
+                      className="mx-auto flex size-20 items-center justify-center rounded-full border border-gold/25 bg-gold/10 text-gold"
+                    >
+
                       <Mail size={36} />
-                    </div>
+
+                    </motion.div>
 
                     <h3 className="text-2xl font-semibold">
+
                       Check your email
+
                     </h3>
 
                     <p className="app-muted text-sm leading-relaxed">
-                      If registration is available for
-                      your email address, follow the
-                      verification instructions sent
-                      to your inbox.
+
+                      If registration is available
+                      for your email address,
+                      follow the verification
+                      instructions sent to your inbox.
+
                     </p>
+
+                    <div className="rounded-2xl border border-gold/15 bg-gold/5 p-4 text-left">
+
+                      <p className="text-sm font-medium">
+
+                        Next steps
+
+                      </p>
+
+                      <div className="app-muted mt-3 space-y-3 text-xs leading-relaxed">
+
+                        <p>
+                          1. Open your email inbox.
+                        </p>
+
+                        <p>
+                          2. Follow the verification link.
+                        </p>
+
+                        <p>
+                          3. Complete any additional
+                          security verification.
+                        </p>
+
+                      </div>
+
+                    </div>
+
+                    {REGISTER_CONFIG.verificationPageReady && (
+
+                      <Link
+                        href="/verify-email"
+                        onClick={() => {
+                          void feedback("navigation");
+                        }}
+                        className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                      >
+
+                        Email verification
+
+                        <ArrowRight size={18} />
+
+                      </Link>
+
+                    )}
 
                     <Link
                       href="/login"
-                      className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+                      onClick={() => {
+                        void feedback("navigation");
+                      }}
+                      className="glass-button flex min-h-12 items-center justify-center rounded-xl"
                     >
+
                       Continue to login
-                      <ArrowRight size={18} />
+
                     </Link>
 
-                  </div>
+                  </motion.div>
 
                 ) : (
+
+                  /* ==========================
+                      PREMIUM REGISTRATION FORM
+                  ========================== */
 
                   <form
                     onSubmit={handleRegister}
@@ -1063,7 +1689,7 @@ export default function RegisterPage() {
                     className="space-y-5"
                   >
 
-                    {/* Full name */}
+                    {/* FULL NAME */}
 
                     <RegisterInput
                       id="register-name"
@@ -1086,7 +1712,7 @@ export default function RegisterPage() {
                       }}
                     />
 
-                    {/* Email address */}
+                    {/* EMAIL ADDRESS */}
 
                     <RegisterInput
                       id="register-email"
@@ -1111,7 +1737,7 @@ export default function RegisterPage() {
                       }}
                     />
 
-                    {/* Password */}
+                    {/* CREATE PASSWORD */}
 
                     <RegisterInput
                       id="register-password"
@@ -1136,6 +1762,7 @@ export default function RegisterPage() {
                         );
                       }}
                       trailing={
+
                         <PasswordVisibility
                           label="password"
                           visible={showPassword}
@@ -1148,15 +1775,21 @@ export default function RegisterPage() {
                             void feedback("click");
                           }}
                         />
+
                       }
                     />
+
+                    {/* LIVE PASSWORD STRENGTH */}
 
                     <PasswordStrength
                       password={form.password}
                       analysis={analysis}
+                      animationsEnabled={
+                        animationsEnabled
+                      }
                     />
 
-                    {/* Confirm password */}
+                    {/* CONFIRM PASSWORD */}
 
                     <RegisterInput
                       id="register-confirm-password"
@@ -1181,6 +1814,7 @@ export default function RegisterPage() {
                         );
                       }}
                       trailing={
+
                         <PasswordVisibility
                           label="password confirmation"
                           visible={showConfirmation}
@@ -1193,10 +1827,14 @@ export default function RegisterPage() {
                             void feedback("click");
                           }}
                         />
+
                       }
                     />
 
+                    {/* PASSWORD MATCH STATUS */}
+
                     {form.confirmPassword && (
+
                       <div
                         aria-live="polite"
                         className={`flex items-center gap-2 text-xs ${
@@ -1205,19 +1843,22 @@ export default function RegisterPage() {
                             : "text-red-500"
                         }`}
                       >
-                        {passwordsMatch ? (
-                          <CheckCircle2 size={15} />
-                        ) : (
-                          <AlertCircle size={15} />
-                        )}
+
+                        {passwordsMatch
+                          ? <CheckCircle2 size={15} />
+                          : <AlertCircle size={15} />}
 
                         {passwordsMatch
                           ? "Passwords match"
                           : "Passwords do not match"}
+
                       </div>
+
                     )}
 
-                    {/* Legal acceptance */}
+                    {/* ==========================
+                        LEGAL ACCEPTANCE
+                    ========================== */}
 
                     <div className="rounded-2xl border border-gold/15 bg-gold/5 p-4">
 
@@ -1228,7 +1869,8 @@ export default function RegisterPage() {
                           type="checkbox"
                           checked={form.acceptTerms}
                           disabled={
-                            formDisabled || !legalReady
+                            formDisabled ||
+                            !legalReady
                           }
                           onChange={(event) => {
                             updateField(
@@ -1244,59 +1886,92 @@ export default function RegisterPage() {
                         <div className="text-xs leading-6">
 
                           <label htmlFor="register-terms">
+
                             I agree to the{" "}
+
                           </label>
 
                           {REGISTER_CONFIG.termsPageReady ? (
+
                             <Link
                               href="/terms"
                               target="_blank"
                               rel="noopener noreferrer"
                               className="font-medium text-gold underline"
                             >
+
                               Terms & Conditions
+
                             </Link>
+
                           ) : (
+
                             <span className="text-gold">
+
                               Terms & Conditions
+
                             </span>
+
                           )}
 
                           {" "}and{" "}
 
                           {REGISTER_CONFIG.privacyPageReady ? (
+
                             <Link
                               href="/privacy"
                               target="_blank"
                               rel="noopener noreferrer"
                               className="font-medium text-gold underline"
                             >
+
                               Privacy Policy
+
                             </Link>
+
                           ) : (
+
                             <span className="text-gold">
+
                               Privacy Policy
+
                             </span>
+
                           )}
 
                           {!legalReady && (
+
                             <p className="app-muted mt-2">
-                              Legal documents are not yet available.
+
+                              Legal documents are not
+                              yet available.
+
                             </p>
+
                           )}
 
                         </div>
+
                       </div>
 
                       {errors.acceptTerms && (
-                        <p className="app-field-error mt-2 text-xs">
+
+                        <p
+                          role="alert"
+                          className="app-field-error mt-2 text-xs"
+                        >
+
                           {errors.acceptTerms}
+
                         </p>
+
                       )}
 
                     </div>
 
-                    {/* Create account button */}
+                    {/* ==========================
+                        CREATE ACCOUNT BUTTON
+                    ========================== */}
 
                     <motion.button
                       type="submit"
@@ -1315,7 +1990,9 @@ export default function RegisterPage() {
                     >
 
                       {busy ? (
+
                         <>
+
                           <LoaderCircle
                             size={21}
                             className="motion-safe:animate-spin"
@@ -1324,12 +2001,19 @@ export default function RegisterPage() {
                           {submitting
                             ? "Creating account..."
                             : "Checking session..."}
+
                         </>
+
                       ) : (
+
                         <>
+
                           Create account
+
                           <ArrowRight size={20} />
+
                         </>
+
                       )}
 
                     </motion.button>
@@ -1338,14 +2022,18 @@ export default function RegisterPage() {
 
                 )}
 
-                {/* Existing account login */}
+                {/* ==========================
+                    EXISTING ACCOUNT LOGIN
+                ========================== */}
 
                 <div className="my-7 border-t border-gold/15" />
 
                 <div className="text-center">
 
                   <p className="app-muted text-sm">
+
                     Already have an account?
+
                   </p>
 
                   <Link
@@ -1355,12 +2043,14 @@ export default function RegisterPage() {
                     }}
                     className="mt-3 inline-block text-sm font-semibold text-gold hover:underline"
                   >
+
                     Sign in to your account
+
                   </Link>
 
                 </div>
 
-                {/* Security footer */}
+                {/* SECURITY FOOTER */}
 
                 <div className="mt-7 flex items-center justify-center gap-2 rounded-xl border border-gold/15 bg-gold/5 p-3">
 
@@ -1370,26 +2060,44 @@ export default function RegisterPage() {
                   />
 
                   <span className="app-muted text-center text-[11px]">
+
                     Account registration · Development edition
+
                   </span>
 
                 </div>
 
               </div>
 
+              {/* ==========================
+                  PREMIUM PAGE FOOTER
+              ========================== */}
+
               <div className="mt-6 space-y-3 text-center">
 
-                <p className="text-xs tracking-[0.2em] text-gold">
-                  CRYPTO · FOREX
-                </p>
+                <div className="flex items-center justify-center gap-2 text-gold">
+
+                  <TrendingUp size={15} />
+
+                  <span className="text-[11px] tracking-[0.2em]">
+
+                    CRYPTO · FOREX
+
+                  </span>
+
+                </div>
 
                 <p className="app-muted text-xs leading-relaxed">
+
                   Sample market data and paper trading.
                   Real-money operations are disabled.
+
                 </p>
 
                 <p className="app-muted text-[10px]">
+
                   © {new Date().getFullYear()} SPL Tradex Pro
+
                 </p>
 
               </div>
@@ -1397,13 +2105,16 @@ export default function RegisterPage() {
             </motion.section>
 
           </div>
+
         </div>
+
       </main>
+
     </MotionConfig>
   );
 }
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM REGISTRATION PAGE V1
+// ADVANCED PREMIUM REGISTRATION PAGE V2
 // ==========================================
