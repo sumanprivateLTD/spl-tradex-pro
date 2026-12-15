@@ -2,7 +2,7 @@
 "use client";
 
 // SPL TRADEX PRO
-// ADVANCED PREMIUM PROFILE CENTER V1.3
+// ADVANCED PREMIUM PROFILE V1.4
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -59,11 +59,11 @@ import { useAppPreferences } from "@/context/AppPreferencesContext";
 // ==========================================
 
 const CONFIG = Object.freeze({
-  version: "1.3",
+  version: "1.4",
   personalInformationReady: true,
   identityVerificationReady: true,
   securityCenterReady: true,
-  devicesReady: false,
+  devicesReady: true,
   paymentMethodsReady: false,
   walletReady: false,
   portfolioReady: false,
@@ -90,130 +90,130 @@ const SECTIONS = [
     title: "Account Management",
     description: "Manage your identity and account protection.",
     items: [
-      {
-        icon: UserRoundPen,
-        title: "Personal Information",
-        description: "Manage your registered name and account details",
-        href: "/profile/personal-information",
-        ready: CONFIG.personalInformationReady,
-      },
-      {
-        icon: Fingerprint,
-        title: "Identity Verification",
-        description: "KYC and identity document verification",
-        href: "/profile/verification",
-        ready: CONFIG.identityVerificationReady,
-      },
-      {
-        icon: ShieldCheck,
-        title: "Security Center",
-        description: "Password, MFA and account protection",
-        href: "/profile/security",
-        ready: CONFIG.securityCenterReady,
-      },
-      {
-        icon: Smartphone,
-        title: "Devices & Sessions",
-        description: "Manage devices and account sessions",
-        href: "/profile/devices",
-        ready: CONFIG.devicesReady,
-      },
-      {
-        icon: Landmark,
-        title: "Bank & Payment Methods",
-        description: "Manage verified payment accounts",
-        href: "/profile/payment-methods",
-        ready: CONFIG.paymentMethodsReady,
-      },
+      [
+        UserRoundPen,
+        "Personal Information",
+        "Manage your registered name and account details",
+        "/profile/personal-information",
+        CONFIG.personalInformationReady,
+      ],
+      [
+        Fingerprint,
+        "Identity Verification",
+        "KYC and identity verification requirements",
+        "/profile/verification",
+        CONFIG.identityVerificationReady,
+      ],
+      [
+        ShieldCheck,
+        "Security Center",
+        "Account protection and security assessment",
+        "/profile/security",
+        CONFIG.securityCenterReady,
+      ],
+      [
+        Smartphone,
+        "Devices & Sessions",
+        "Manage browser information and account sessions",
+        "/profile/devices",
+        CONFIG.devicesReady,
+      ],
+      [
+        Landmark,
+        "Bank & Payment Methods",
+        "Manage verified payment accounts",
+        "/profile/payment-methods",
+        CONFIG.paymentMethodsReady,
+      ],
     ],
   },
   {
     title: "Trading & Finance",
     description: "Manage your financial and trading workspace.",
     items: [
-      {
-        icon: Wallet,
-        title: "My Wallet",
-        description: "Balances, deposits and withdrawals",
-        href: "/wallet",
-        ready: CONFIG.walletReady,
-      },
-      {
-        icon: ChartPie,
-        title: "My Portfolio",
-        description: "Assets, exposure and performance",
-        href: "/portfolio",
-        ready: CONFIG.portfolioReady,
-      },
-      {
-        icon: ClipboardList,
-        title: "Orders & Positions",
-        description: "Manage your trading activity",
-        href: "/trade/orders",
-        ready: CONFIG.ordersReady,
-      },
-      {
-        icon: Receipt,
-        title: "Transaction History",
-        description: "Deposits, withdrawals and transfers",
-        href: "/wallet/transactions",
-        ready: CONFIG.transactionsReady,
-      },
-      {
-        icon: FileText,
-        title: "Account Statements",
-        description: "Financial records and account reports",
-        href: "/profile/statements",
-        ready: CONFIG.statementsReady,
-      },
-      {
-        icon: BellRing,
-        title: "Price Alerts",
-        description: "Personalized market notifications",
-        href: "/notifications/alerts",
-        ready: CONFIG.priceAlertsReady,
-      },
+      [
+        Wallet,
+        "My Wallet",
+        "Balances, deposits and withdrawals",
+        "/wallet",
+        CONFIG.walletReady,
+      ],
+      [
+        ChartPie,
+        "My Portfolio",
+        "Assets, exposure and performance",
+        "/portfolio",
+        CONFIG.portfolioReady,
+      ],
+      [
+        ClipboardList,
+        "Orders & Positions",
+        "Manage your trading activity",
+        "/trade/orders",
+        CONFIG.ordersReady,
+      ],
+      [
+        Receipt,
+        "Transaction History",
+        "Deposits, withdrawals and transfers",
+        "/wallet/transactions",
+        CONFIG.transactionsReady,
+      ],
+      [
+        FileText,
+        "Account Statements",
+        "Financial records and account reports",
+        "/profile/statements",
+        CONFIG.statementsReady,
+      ],
+      [
+        BellRing,
+        "Price Alerts",
+        "Personalized market notifications",
+        "/notifications/alerts",
+        CONFIG.priceAlertsReady,
+      ],
     ],
   },
   {
     title: "Rewards & Services",
     description: "Explore additional account services.",
     items: [
-      {
-        icon: Users,
-        title: "Refer & Earn",
-        description: "Referral links and referral activity",
-        href: "/profile/referrals",
-        ready: CONFIG.referralReady,
-      },
-      {
-        icon: Gift,
-        title: "Rewards Center",
-        description: "Eligible benefits and reward history",
-        href: "/profile/rewards",
-        ready: CONFIG.rewardsReady,
-      },
-      {
-        icon: Headphones,
-        title: "Help & Support",
-        description: "Support tickets and assistance",
-        href: "/support",
-        ready: CONFIG.supportReady,
-      },
-      {
-        icon: Scale,
-        title: "Terms & Conditions",
-        description: "Platform terms and legal information",
-        href: "/terms",
-        ready: CONFIG.legalPagesReady,
-      },
-      {
-        icon: LockKeyhole,
-        title: "Privacy Policy",
-        description: "Personal information and data protection",
-        href: "/privacy",
-        ready: CONFIG.legalPagesReady,
-      },
+      [
+        Users,
+        "Refer & Earn",
+        "Referral links and referral activity",
+        "/profile/referrals",
+        CONFIG.referralReady,
+      ],
+      [
+        Gift,
+        "Rewards Center",
+        "Eligible benefits and reward history",
+        "/profile/rewards",
+        CONFIG.rewardsReady,
+      ],
+      [
+        Headphones,
+        "Help & Support",
+        "Support tickets and assistance",
+        "/support",
+        CONFIG.supportReady,
+      ],
+      [
+        Scale,
+        "Terms & Conditions",
+        "Platform terms and legal information",
+        "/terms",
+        CONFIG.legalPagesReady,
+      ],
+      [
+        LockKeyhole,
+        "Privacy Policy",
+        "Personal information and data protection",
+        "/privacy",
+        CONFIG.legalPagesReady,
+      ],
     ],
   },
 ];
@@ -269,7 +269,7 @@ function FeatureCard({
   animationsEnabled,
   feedback,
 }) {
-  const Icon = item.icon;
+  const [Icon, title, description, href, ready] = item;
 
   const content = (
     <>
@@ -286,14 +286,14 @@ function FeatureCard({
 
       <div className="min-w-0 flex-1 space-y-1">
         <h3 className="text-sm font-semibold">
-          {item.title}
+          {title}
         </h3>
 
         <p className="app-muted text-[11px] leading-relaxed">
-          {item.description}
+          {description}
         </p>
 
-        {!item.ready && (
+        {!ready && (
           <span className="app-muted inline-flex items-center gap-1 text-[10px]">
             <Clock3 size={11} />
             Coming soon
@@ -301,7 +301,7 @@ function FeatureCard({
         )}
       </div>
 
-      {item.ready ? (
+      {ready ? (
         <ChevronRight
           size={19}
           className="shrink-0"
@@ -319,7 +319,7 @@ function FeatureCard({
   const className =
     "flex min-h-[88px] items-center gap-3 rounded-2xl border p-4";
 
-  if (!item.ready) {
+  if (!ready) {
     return (
       <div
         aria-disabled="true"
@@ -340,7 +340,7 @@ function FeatureCard({
       }
     >
       <Link
-        href={item.href}
+        href={href}
         className={`${className} transition-shadow hover:shadow-lg`}
         style={cardStyle}
         onClick={() => void feedback("navigation")}
@@ -412,17 +412,107 @@ function OverviewCard({
       {content}
     </Link>
   ) : (
-    <div
-      className={className}
-      style={cardStyle}
-    >
+    <div className={className} style={cardStyle}>
       {content}
     </div>
   );
 }
 
 // ==========================================
-// 06. QUICK PREFERENCE BUTTON
+// 06. PREMIUM SHORTCUT CARD
+// ==========================================
+
+function ShortcutCard({
+  icon: Icon,
+  eyebrow,
+  title,
+  description,
+  notice,
+  buttonLabel,
+  href,
+  gold,
+  dark,
+  cardStyle,
+  feedback,
+  children,
+}) {
+  return (
+    <section
+      className="relative space-y-4 overflow-hidden rounded-[26px] border p-5"
+      style={{
+        ...cardStyle,
+        background: dark
+          ? "linear-gradient(145deg,#292218,#191a1d 70%)"
+          : "linear-gradient(145deg,#fff7e3,#ffffff 70%)",
+      }}
+    >
+      <div className="flex items-start gap-4">
+        <div
+          className="flex size-14 shrink-0 items-center justify-center rounded-2xl border"
+          style={{
+            background: `${gold}12`,
+            borderColor: `${gold}30`,
+            color: gold,
+          }}
+        >
+          <Icon size={30} strokeWidth={1.7} />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p
+            className="text-[10px] font-semibold uppercase tracking-widest"
+            style={{ color: gold }}
+          >
+            {eyebrow}
+          </p>
+
+          <h2 className="mt-2 text-base font-bold">
+            {title}
+          </h2>
+
+          <p className="app-muted mt-2 text-xs leading-relaxed">
+            {description}
+          </p>
+        </div>
+      </div>
+
+      {children}
+
+      {notice && (
+        <div
+          className="flex items-start gap-2 rounded-xl border p-3"
+          style={{
+            background: `${gold}08`,
+            borderColor: `${gold}20`,
+          }}
+        >
+          <LockKeyhole
+            size={16}
+            className="shrink-0"
+            style={{ color: gold }}
+          />
+
+          <p className="app-muted text-[11px] leading-relaxed">
+            {notice}
+          </p>
+        </div>
+      )}
+
+      <Link
+        href={href}
+        onClick={() => void feedback("navigation")}
+        className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold"
+      >
+        <Icon size={18} />
+        {buttonLabel}
+        <ChevronRight size={17} />
+      </Link>
+    </section>
+  );
+}
+
+// ==========================================
+// 07. QUICK PREFERENCE BUTTON
 // ==========================================
 
 function PreferenceButton({
@@ -451,98 +541,6 @@ function PreferenceButton({
         {label}
       </span>
     </motion.button>
-  );
-}
-
-// ==========================================
-// 07. PREMIUM SHORTCUT CARD
-// ==========================================
-
-function ShortcutCard({
-  icon: Icon,
-  eyebrow,
-  title,
-  description,
-  notice,
-  buttonLabel,
-  href,
-  gold,
-  dark,
-  cardStyle,
-  feedback,
-}) {
-  return (
-    <section
-      className="relative overflow-hidden rounded-[26px] border p-5"
-      style={{
-        ...cardStyle,
-        background: dark
-          ? "linear-gradient(145deg,#292218,#191a1d 70%)"
-          : "linear-gradient(145deg,#fff7e3,#ffffff 70%)",
-      }}
-    >
-      <div className="space-y-4">
-        <div className="flex items-start gap-4">
-          <div
-            className="flex size-14 shrink-0 items-center justify-center rounded-2xl border"
-            style={{
-              background: `${gold}12`,
-              borderColor: `${gold}30`,
-              color: gold,
-            }}
-          >
-            <Icon size={30} strokeWidth={1.7} />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <p
-              className="text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: gold }}
-            >
-              {eyebrow}
-            </p>
-
-            <h2 className="mt-2 text-base font-bold">
-              {title}
-            </h2>
-
-            <p className="app-muted mt-2 text-xs leading-relaxed">
-              {description}
-            </p>
-          </div>
-        </div>
-
-        <div
-          className="flex items-start gap-2 rounded-xl border p-3"
-          style={{
-            background: `${gold}08`,
-            borderColor: `${gold}20`,
-          }}
-        >
-          <LockKeyhole
-            size={16}
-            className="shrink-0"
-            style={{ color: gold }}
-          />
-
-          <p className="app-muted text-[11px] leading-relaxed">
-            {notice}
-          </p>
-        </div>
-
-        <Link
-          href={href}
-          onClick={() => void feedback("navigation")}
-          className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold"
-        >
-          <Icon size={18} />
-
-          {buttonLabel}
-
-          <ChevronRight size={17} />
-        </Link>
-      </div>
-    </section>
   );
 }
 
@@ -607,7 +605,7 @@ function LogoutDialog({
           id="logout-description"
           className="app-muted text-sm leading-relaxed"
         >
-          You will be signed out of your account session.
+          You will be signed out of your account.
           You can sign in again using your registered
           credentials.
         </p>
@@ -731,7 +729,7 @@ export default function ProfilePage() {
   ).slice(0, 3);
 
   // ========================================
-  // 10. REAL SECURITY STATUS
+  // 10. ACCOUNT SECURITY STATUS
   // ========================================
 
   const securityComplete =
@@ -743,7 +741,10 @@ export default function ProfilePage() {
     Number.isFinite(security.securityScore)
       ? Math.min(
           100,
-          Math.max(0, Math.round(security.securityScore))
+          Math.max(
+            0,
+            Math.round(security.securityScore)
+          )
         )
       : null;
 
@@ -768,7 +769,28 @@ export default function ProfilePage() {
         : "Unavailable";
 
   // ========================================
-  // 11. LIFECYCLE & ACCOUNT PROTECTION
+  // 11. CURRENT DEVICE INFORMATION
+  // ========================================
+
+  const device = security.device;
+
+  const deviceAvailable =
+    device?.available === true;
+
+  const browser = privacyMode
+    ? "Hidden"
+    : deviceAvailable
+      ? device.browser || "Unavailable"
+      : "Unavailable";
+
+  const operatingSystem = privacyMode
+    ? "Hidden"
+    : deviceAvailable
+      ? device.operatingSystem || "Unavailable"
+      : "Unavailable";
+
+  // ========================================
+  // 12. ACCOUNT LIFECYCLE
   // ========================================
 
   useEffect(() => {
@@ -781,6 +803,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     accountRef.current = auth.userId;
+
     setMessage(null);
     setLogoutOpen(false);
     setLogoutError("");
@@ -840,7 +863,7 @@ export default function ProfilePage() {
   ]);
 
   // ========================================
-  // 12. REFRESH ACCOUNT
+  // 13. ACCOUNT REFRESH
   // ========================================
 
   async function handleRefresh() {
@@ -875,6 +898,7 @@ export default function ProfilePage() {
       if (result?.success === false) {
         throw new Error("Account refresh failed");
       }
+
     } catch {
       if (
         mounted.current &&
@@ -887,6 +911,7 @@ export default function ProfilePage() {
 
         void feedback("error");
       }
+
     } finally {
       operationLock.current = false;
 
@@ -897,7 +922,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 13. COPY ACCOUNT ID
+  // 14. COPY ACCOUNT ID
   // ========================================
 
   async function handleCopy() {
@@ -927,6 +952,7 @@ export default function ProfilePage() {
 
         void feedback("success");
       }
+
     } catch {
       if (
         mounted.current &&
@@ -941,14 +967,15 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 14. SECURE LOGOUT
+  // 15. SECURE LOGOUT
   // ========================================
 
   async function handleLogout() {
     if (
       busy ||
       operationLock.current ||
-      !verified
+      !verified ||
+      !logoutOpen
     ) {
       return;
     }
@@ -981,14 +1008,19 @@ export default function ProfilePage() {
       void feedback("success");
 
       router.replace("/login");
+
     } catch {
-      if (mounted.current) {
+      if (
+        mounted.current &&
+        accountRef.current === requestedUserId
+      ) {
         setLogoutError(
           "Unable to sign out. Please try again."
         );
 
         void feedback("error");
       }
+
     } finally {
       operationLock.current = false;
 
@@ -999,7 +1031,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 15. LOADING SCREEN
+  // 16. LOADING SCREEN
   // ========================================
 
   if (
@@ -1039,7 +1071,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 16. PROTECTED ACCOUNT FALLBACK
+  // 17. ACCOUNT PROTECTION
   // ========================================
 
   if (!verified) {
@@ -1085,7 +1117,11 @@ export default function ProfilePage() {
           </Link>
 
           {message && (
-            <p role="alert" className="text-xs" style={{ color: red }}>
+            <p
+              role="alert"
+              className="text-xs"
+              style={{ color: red }}
+            >
               {message.text}
             </p>
           )}
@@ -1095,8 +1131,22 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 17. MAIN PREMIUM INTERFACE
+  // 18. MAIN PREMIUM INTERFACE
   // ========================================
+
+  const featureProps = {
+    gold,
+    cardStyle,
+    animationsEnabled,
+    feedback,
+  };
+
+  const shortcutProps = {
+    gold,
+    dark,
+    cardStyle,
+    feedback,
+  };
 
   return (
     <MotionConfig
@@ -1105,6 +1155,8 @@ export default function ProfilePage() {
       }
     >
       <main className="app-page relative isolate min-h-[75vh] overflow-hidden px-4 pb-12 pt-5 sm:px-6">
+
+        {/* PREMIUM BACKGROUND */}
 
         <div
           aria-hidden="true"
@@ -1372,8 +1424,7 @@ export default function ProfilePage() {
                 value="Verified"
                 description="Registered email confirmed"
                 color={green}
-                gold={gold}
-                cardStyle={cardStyle}
+                {...shortcutProps}
               />
 
               <OverviewCard
@@ -1382,9 +1433,7 @@ export default function ProfilePage() {
                 value="Unavailable"
                 description="Open KYC & Compliance Center"
                 href="/profile/verification"
-                gold={gold}
-                cardStyle={cardStyle}
-                feedback={feedback}
+                {...shortcutProps}
               />
 
               <OverviewCard
@@ -1393,9 +1442,7 @@ export default function ProfilePage() {
                 value={assurance}
                 description="Open Security Center"
                 href="/profile/security"
-                gold={gold}
-                cardStyle={cardStyle}
-                feedback={feedback}
+                {...shortcutProps}
               />
 
               <OverviewCard
@@ -1403,13 +1450,12 @@ export default function ProfilePage() {
                 title="Display currency"
                 value={preferences.currency || "USD"}
                 description="Application preference"
-                gold={gold}
-                cardStyle={cardStyle}
+                {...shortcutProps}
               />
             </div>
           </section>
 
-          {/* IDENTITY VERIFICATION SHORTCUT */}
+          {/* IDENTITY VERIFICATION */}
 
           {CONFIG.identityVerificationReady && (
             <ShortcutCard
@@ -1420,56 +1466,23 @@ export default function ProfilePage() {
               notice="Verification provider integration pending. Document collection is unavailable."
               buttonLabel="Open Verification Center"
               href="/profile/verification"
-              gold={gold}
-              dark={dark}
-              cardStyle={cardStyle}
-              feedback={feedback}
+              {...shortcutProps}
             />
           )}
 
-          {/* NEW ADVANCED SECURITY SHORTCUT */}
+          {/* SECURITY CENTER */}
 
           {CONFIG.securityCenterReady && (
-            <section
-              className="space-y-4 rounded-[26px] border p-5"
-              style={{
-                ...cardStyle,
-                background: dark
-                  ? "linear-gradient(145deg,#282218,#191a1d 70%)"
-                  : "linear-gradient(145deg,#fff7e3,#ffffff 70%)",
-              }}
+            <ShortcutCard
+              icon={ShieldCheck}
+              eyebrow="Advanced Account Protection"
+              title="Security Center"
+              description="Review authentication protection, security assessment and account activity."
+              notice="Security assessment is informational. Password and authenticator management require additional pages."
+              buttonLabel="Open Security Center"
+              href="/profile/security"
+              {...shortcutProps}
             >
-              <div className="flex items-start gap-4">
-                <div
-                  className="flex size-14 shrink-0 items-center justify-center rounded-2xl border"
-                  style={{
-                    background: `${gold}12`,
-                    borderColor: `${gold}30`,
-                    color: gold,
-                  }}
-                >
-                  <ShieldCheck size={30} />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p
-                    className="text-[10px] font-semibold uppercase tracking-widest"
-                    style={{ color: gold }}
-                  >
-                    Advanced Account Protection
-                  </p>
-
-                  <h2 className="mt-2 text-base font-bold">
-                    Security Center
-                  </h2>
-
-                  <p className="app-muted mt-2 text-xs leading-relaxed">
-                    Review authentication protection,
-                    security assessment and account activity.
-                  </p>
-                </div>
-              </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div
                   className="space-y-2 rounded-xl border p-3"
@@ -1510,23 +1523,69 @@ export default function ProfilePage() {
                   </p>
                 </div>
               </div>
+            </ShortcutCard>
+          )}
 
-              <p className="app-muted text-[10px] leading-relaxed">
-                Assessment is informational.
-                Password and authenticator management
-                require additional pages.
-              </p>
+          {/* NEW DEVICES & SESSIONS V1.4 */}
 
-              <Link
-                href="/profile/security"
-                onClick={() => void feedback("navigation")}
-                className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
+          {CONFIG.devicesReady && (
+            <ShortcutCard
+              icon={Smartphone}
+              eyebrow="Session Management"
+              title="Devices & Sessions"
+              description="Review your current browser, authentication session and available session management controls."
+              notice="Device information is detected locally. Verified device tracking and individual device history are not yet available."
+              buttonLabel="Manage Devices & Sessions"
+              href="/profile/devices"
+              {...shortcutProps}
+            >
+              <div className="grid grid-cols-2 gap-3">
+                <div
+                  className="space-y-2 rounded-xl border p-3"
+                  style={{ borderColor: `${gold}25` }}
+                >
+                  <p className="app-muted text-[10px]">
+                    Current browser
+                  </p>
+
+                  <p
+                    className="break-words text-sm font-semibold"
+                    style={{ color: gold }}
+                  >
+                    {browser}
+                  </p>
+                </div>
+
+                <div
+                  className="space-y-2 rounded-xl border p-3"
+                  style={{ borderColor: `${gold}25` }}
+                >
+                  <p className="app-muted text-[10px]">
+                    Operating system
+                  </p>
+
+                  <p className="break-words text-sm font-semibold">
+                    {operatingSystem}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="flex items-center justify-between gap-3 rounded-xl border p-3"
+                style={{ borderColor: `${gold}25` }}
               >
-                <ShieldCheck size={18} />
-                Open Security Center
-                <ChevronRight size={17} />
-              </Link>
-            </section>
+                <span className="app-muted text-xs">
+                  Current account session
+                </span>
+
+                <span
+                  className="text-xs font-semibold"
+                  style={{ color: green }}
+                >
+                  Authenticated
+                </span>
+              </div>
+            </ShortcutCard>
           )}
 
           {/* QUICK PREFERENCES */}
@@ -1601,12 +1660,9 @@ export default function ProfilePage() {
               <div className="grid gap-3 md:grid-cols-2">
                 {section.items.map((item) => (
                   <FeatureCard
-                    key={item.href}
+                    key={item[3]}
                     item={item}
-                    gold={gold}
-                    cardStyle={cardStyle}
-                    animationsEnabled={animationsEnabled}
-                    feedback={feedback}
+                    {...featureProps}
                   />
                 ))}
               </div>
@@ -1624,33 +1680,25 @@ export default function ProfilePage() {
             </h2>
 
             <FeatureCard
-              item={{
-                icon: Settings,
-                title: "Settings",
-                description:
-                  "Theme, currency, sound and application preferences",
-                href: "/settings",
-                ready: CONFIG.settingsReady,
-              }}
-              gold={gold}
-              cardStyle={cardStyle}
-              animationsEnabled={animationsEnabled}
-              feedback={feedback}
+              item={[
+                Settings,
+                "Settings",
+                "Theme, currency, sound and application preferences",
+                "/settings",
+                CONFIG.settingsReady,
+              ]}
+              {...featureProps}
             />
 
             <FeatureCard
-              item={{
-                icon: Handshake,
-                title: "Partner Login",
-                description:
-                  "Authorized partner workspace and commissions",
-                href: "/partner/login",
-                ready: CONFIG.partnerPortalReady,
-              }}
-              gold={gold}
-              cardStyle={cardStyle}
-              animationsEnabled={animationsEnabled}
-              feedback={feedback}
+              item={[
+                Handshake,
+                "Partner Login",
+                "Authorized partner workspace and commissions",
+                "/partner/login",
+                CONFIG.partnerPortalReady,
+              ]}
+              {...featureProps}
             />
 
             <motion.button
@@ -1669,7 +1717,10 @@ export default function ProfilePage() {
               className="flex min-h-[88px] w-full items-center gap-4 rounded-2xl border border-red-500/25 bg-red-500/5 p-4 text-left disabled:opacity-50"
             >
               <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10">
-                <LogOut size={23} style={{ color: red }} />
+                <LogOut
+                  size={23}
+                  style={{ color: red }}
+                />
               </div>
 
               <div className="min-w-0 flex-1 space-y-1">
@@ -1685,11 +1736,14 @@ export default function ProfilePage() {
                 </p>
               </div>
 
-              <ChevronRight size={19} style={{ color: red }} />
+              <ChevronRight
+                size={19}
+                style={{ color: red }}
+              />
             </motion.button>
           </section>
 
-          {/* PLATFORM NOTICE */}
+          {/* PLATFORM PROTECTION NOTICE */}
 
           <div
             className="flex items-start gap-3 rounded-2xl border p-4"
@@ -1738,6 +1792,8 @@ export default function ProfilePage() {
           </footer>
         </motion.div>
 
+        {/* SECURE LOGOUT CONFIRMATION */}
+
         <LogoutDialog
           open={logoutOpen}
           busy={signingOut}
@@ -1745,7 +1801,7 @@ export default function ProfilePage() {
           gold={gold}
           dark={dark}
           onCancel={() => {
-            if (!signingOut) {
+            if (!operationLock.current) {
               setLogoutOpen(false);
               setLogoutError("");
             }
@@ -1757,4 +1813,7 @@ export default function ProfilePage() {
   );
 }
 
-// END — SPL TRADEX PRO PROFILE V1.3
+// ==========================================
+// END — SPL TRADEX PRO
+// ADVANCED PREMIUM PROFILE V1.4
+// ==========================================
