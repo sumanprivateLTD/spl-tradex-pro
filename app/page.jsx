@@ -3,24 +3,28 @@
 
 // ==========================================
 // SPL TRADEX PRO
-// ADVANCED PREMIUM DASHBOARD
-// VERSION 2.0
+// ULTRA PREMIUM HOME DASHBOARD
+// VERSION 3.0
 // ==========================================
 
 import {
   useState,
   useMemo,
-  useId,
 } from "react";
 
 import Link from "next/link";
 
 import {
-  LayoutDashboard,
-  Wallet,
+  motion,
+  MotionConfig,
+} from "motion/react";
+
+import {
   ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
+  ArrowRight,
+  Wallet,
   History,
   TrendingUp,
   TrendingDown,
@@ -38,6 +42,13 @@ import {
   VolumeX,
   LockKeyhole,
   RefreshCw,
+  Eye,
+  EyeOff,
+  Search,
+  Sparkles,
+  AlertCircle,
+  LoaderCircle,
+  X,
 } from "lucide-react";
 
 import {
@@ -45,234 +56,168 @@ import {
 } from "@/context/AppPreferencesContext";
 
 import {
-  CHART_TYPES,
-  formatForexQuote,
-} from "@/lib/app-config";
+  useAuth,
+} from "@/context/AuthContext";
 
 import {
-  PremiumButton,
-  PremiumIconButton,
-  PremiumCard,
-  PremiumPageHeader,
-  PremiumSectionHeader,
-  PremiumStatus,
-  PremiumBalanceCard,
-  PremiumMarketRow,
-  PremiumSearch,
-  PremiumSegmentedControl,
-  PremiumEmptyState,
-  PremiumBanner,
-  PremiumLoading,
-  MarketConnectionStatus,
-  PriceChange,
-} from "@/components/ui/PremiumUI";
+  useMarket,
+} from "@/context/MarketContext";
+
+import {
+  useWallet,
+} from "@/context/WalletContext";
+
+import {
+  useCurrency,
+} from "@/context/CurrencyContext";
+
+import ProfessionalChart from
+  "@/components/charts/ProfessionalChart";
 
 // ==========================================
-// 01. ILLUSTRATIVE MARKET DATA
-// NOT LIVE MARKET PRICES
+// 01. DASHBOARD CONFIGURATION
 // ==========================================
 
-const SAMPLE_MARKETS = [
-  {
-    id: "btc-usd",
-    symbol: "BTC",
-    name: "Bitcoin",
-    pair: "BTC/USD",
-    category: "crypto",
-    currency: "USD",
-    icon: "₿",
-    values: [
-      94210, 94460, 94050, 94900,
-      94650, 95400, 95710, 95300,
-      96120, 95890, 96820, 97250,
-    ],
-  },
+const DASHBOARD_CONFIG = Object.freeze({
+  version: 3,
 
-  {
-    id: "eth-usd",
-    symbol: "ETH",
-    name: "Ethereum",
-    pair: "ETH/USD",
-    category: "crypto",
-    currency: "USD",
-    icon: "Ξ",
-    values: [
-      3510, 3540, 3490, 3505,
-      3450, 3472, 3430, 3460,
-      3405, 3440, 3420, 3462.5,
-    ],
-  },
+  initialMarketLimit: 6,
 
-  {
-    id: "sol-usd",
-    symbol: "SOL",
-    name: "Solana",
-    pair: "SOL/USD",
-    category: "crypto",
-    currency: "USD",
-    icon: "S",
-    values: [
-      176.87, 177.4, 176.2, 179.5,
-      180.1, 179.8, 182.4, 181.9,
-      183.5, 184.2, 183.8, 185.4,
-    ],
-  },
+  expandedMarketLimit: 30,
 
-  {
-    id: "bnb-usd",
-    symbol: "BNB",
-    name: "BNB",
-    pair: "BNB/USD",
-    category: "crypto",
-    currency: "USD",
-    icon: "B",
-    values: [
-      676.8, 678.2, 677.1, 679.4,
-      681.2, 680.1, 682.5, 681.9,
-      683.4, 684.8, 683.9, 685.2,
-    ],
-  },
+  walletPageReady: false,
 
-  {
-    id: "xrp-usd",
-    symbol: "XRP",
-    name: "XRP",
-    pair: "XRP/USD",
-    category: "crypto",
-    currency: "USD",
-    icon: "X",
-    values: [
-      2.45, 2.48, 2.42, 2.46,
-      2.40, 2.43, 2.39, 2.41,
-      2.37, 2.40, 2.36, 2.38,
-    ],
-  },
+  depositPageReady: false,
 
-  {
-    id: "eur-usd",
-    symbol: "EUR",
-    name: "Euro / Dollar",
-    pair: "EUR/USD",
-    category: "forex",
-    currency: "USD",
-    icon: "€",
-    values: [
-      1.081, 1.082, 1.0802, 1.083,
-      1.085, 1.084, 1.086, 1.087,
-      1.085, 1.086, 1.087, 1.0884,
-    ],
-  },
+  withdrawalPageReady: false,
 
-  {
-    id: "gbp-usd",
-    symbol: "GBP",
-    name: "Pound / Dollar",
-    pair: "GBP/USD",
-    category: "forex",
-    currency: "USD",
-    icon: "£",
-    values: [
-      1.274, 1.273, 1.276, 1.275,
-      1.272, 1.271, 1.273, 1.272,
-      1.268, 1.271, 1.268, 1.2705,
-    ],
-  },
+  tradePageReady: false,
 
-  {
-    id: "usd-jpy",
-    symbol: "USD",
-    name: "Dollar / Yen",
-    pair: "USD/JPY",
-    category: "forex",
-    currency: "JPY",
-    icon: "¥",
-    values: [
-      149.46, 149.52, 149.41, 149.60,
-      149.57, 149.68, 149.63, 149.72,
-      149.68, 149.79, 149.75, 149.825,
-    ],
-  },
+  transactionPageReady: false,
 
-  {
-    id: "aud-usd",
-    symbol: "AUD",
-    name: "Australian Dollar / USD",
-    pair: "AUD/USD",
-    category: "forex",
-    currency: "USD",
-    icon: "A$",
-    values: [
-      0.6412, 0.6420, 0.6415, 0.6431,
-      0.6428, 0.6438, 0.6432, 0.6441,
-      0.6437, 0.6445, 0.6440, 0.6451,
-    ],
-  },
+  portfolioPageReady: false,
+
+  realTradingEnabled: false,
+
+  realDepositsEnabled: false,
+
+  realWithdrawalsEnabled: false,
+});
+
+const MARKET_TABS = [
+  { id: "all", label: "All markets" },
+  { id: "crypto", label: "Crypto" },
+  { id: "forex", label: "Forex" },
+  { id: "favorites", label: "Watchlist" },
 ];
 
 // ==========================================
-// 02. DEMONSTRATION PORTFOLIO
+// 02. SHARED DESIGN TOKENS
 // ==========================================
 
-const SAMPLE_PORTFOLIO = Object.freeze({
-  balance: 128450.80,
-  available: 98450.80,
-  locked: 30000,
-  changeAmount: 2845.60,
-  currency: "USD",
-});
+const CARD_STYLE = {
+  background: "var(--app-surface)",
 
-// ==========================================
-// 03. MARKET DATA CALCULATIONS
-// ==========================================
+  borderColor: "var(--app-border)",
+};
 
-function prepareMarket(asset) {
-  const values = asset.values;
+const GOLD_BORDER = {
+  borderColor:
+    "color-mix(in srgb, var(--app-accent) 24%, var(--app-border))",
+};
 
-  const first = values[0];
+function getChangeColor(value) {
+  const number = Number(value);
 
-  const price =
-    values[values.length - 1];
+  if (!Number.isFinite(number)) {
+    return "var(--app-text)";
+  }
 
-  const changePercent =
-    ((price - first) / first) * 100;
-
-  return {
-    ...asset,
-
-    price,
-
-    changePercent,
-
-    high: Math.max(...values),
-
-    low: Math.min(...values),
-  };
+  return number > 0
+    ? "#10b981"
+    : number < 0
+      ? "#ef4444"
+      : "var(--app-text)";
 }
 
-const MARKETS =
-  SAMPLE_MARKETS.map(prepareMarket);
+function formatChange(value) {
+  const number = Number(value);
 
-const PORTFOLIO_CHANGE =
-  (
-    SAMPLE_PORTFOLIO.changeAmount /
-    (
-      SAMPLE_PORTFOLIO.balance -
-      SAMPLE_PORTFOLIO.changeAmount
-    )
-  ) * 100;
+  if (
+    value === null ||
+    value === undefined ||
+    !Number.isFinite(number)
+  ) {
+    return "—";
+  }
+
+  return `${number > 0 ? "+" : ""}${number.toFixed(2)}%`;
+}
 
 // ==========================================
-// 04. TEMPORARY DASHBOARD HEADER
-// Remove after enabling AppShell header
+// 03. REUSABLE PREMIUM CARD
+// ==========================================
+
+function DashboardCard({
+  children,
+  className = "",
+  gold = false,
+}) {
+  return (
+    <section
+      className={`premium-card min-w-0 rounded-[26px] border ${className}`}
+      style={{
+        ...CARD_STYLE,
+        ...(gold ? GOLD_BORDER : {}),
+      }}
+    >
+      {children}
+    </section>
+  );
+}
+
+// ==========================================
+// 04. PREMIUM ICON BUTTON
+// ==========================================
+
+function IconButton({
+  icon: Icon,
+  label,
+  onClick,
+  disabled = false,
+  active = false,
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="icon-button flex size-10 shrink-0 items-center justify-center rounded-xl border disabled:opacity-40"
+      style={{
+        color: active
+          ? "var(--app-accent)"
+          : "var(--app-text)",
+
+        borderColor: "var(--app-border)",
+      }}
+    >
+      <Icon size={18} strokeWidth={1.8} />
+    </button>
+  );
+}
+
+// ==========================================
+// 05. DASHBOARD HEADER
 // ==========================================
 
 function DashboardHeader() {
   const {
-    preferences,
     ready,
+    preferences,
     capabilities,
     toggleTheme,
-    togglePrivacyMode,
     setSound,
     feedback,
   } = useAppPreferences();
@@ -286,26 +231,35 @@ function DashboardHeader() {
     >
       <Link
         href="/"
+        aria-label="SPL Tradex Pro home"
         className="flex min-w-0 items-center gap-3"
       >
-        <svg
-          viewBox="0 0 40 40"
-          className="mark h-11 w-11 shrink-0"
-          aria-hidden="true"
+        <div
+          className="flex size-11 shrink-0 items-center justify-center rounded-2xl"
+          style={{
+            background:
+              "linear-gradient(145deg,#fff0b5,#d4af37,#9e6e22)",
+
+            boxShadow:
+              "0 6px 20px rgba(212,175,55,0.18)",
+          }}
         >
-          <path
-            fill="#08090b"
-            d="M13 7H35L30 13H15L12 17H31L35 22L27 33H5L10 27H25L28 23H9L5 18Z"
-          />
-        </svg>
+          <svg
+            viewBox="0 0 40 40"
+            className="size-8"
+            aria-hidden="true"
+          >
+            <path
+              fill="#08090b"
+              d="M13 7H35L30 13H15L12 17H31L35 22L27 33H5L10 27H25L28 23H9L5 18Z"
+            />
+          </svg>
+        </div>
 
         <div className="min-w-0">
           <p className="truncate text-base font-bold">
             SPL Tradex{" "}
-
-            <span className="gold-text">
-              Pro
-            </span>
+            <span className="gold-text">Pro</span>
           </p>
 
           <p className="gold-text text-[9px] tracking-widest">
@@ -314,8 +268,8 @@ function DashboardHeader() {
         </div>
       </Link>
 
-      <div className="flex items-center gap-1">
-        <PremiumIconButton
+      <div className="flex items-center gap-1.5">
+        <IconButton
           icon={
             preferences.sound
               ? Volume2
@@ -326,18 +280,15 @@ function DashboardHeader() {
               ? "Disable sound"
               : "Enable sound"
           }
-          aria-pressed={preferences.sound}
           disabled={
-            !ready ||
-            !capabilities.audio
+            !ready || !capabilities?.audio
           }
-          feedbackEvent={null}
-          onClick={() =>
-            setSound(!preferences.sound)
-          }
+          onClick={() => {
+            setSound(!preferences.sound);
+          }}
         />
 
-        <PremiumIconButton
+        <IconButton
           icon={
             preferences.theme === "dark"
               ? Sun
@@ -345,13 +296,16 @@ function DashboardHeader() {
           }
           label="Switch application theme"
           disabled={!ready}
-          onClick={toggleTheme}
+          onClick={() => {
+            toggleTheme();
+            void feedback("click");
+          }}
         />
 
         <Link
           href="/settings"
           aria-label="Open settings"
-          className="icon-button"
+          className="icon-button flex size-10 items-center justify-center rounded-xl"
           onClick={() => {
             void feedback("navigation");
           }}
@@ -364,133 +318,508 @@ function DashboardHeader() {
 }
 
 // ==========================================
-// 05. REUSABLE STATISTICS CARD
+// 06. MARKET STATUS BADGE
 // ==========================================
 
-function StatisticCard({
-  icon: Icon,
-  title,
-  value,
-  description,
-}) {
+function SampleStatus() {
   return (
-    <PremiumCard className="p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="app-muted text-xs">
-          {title}
-        </span>
+    <div
+      className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-semibold"
+      style={{
+        color: "var(--app-accent)",
+        ...GOLD_BORDER,
+      }}
+    >
+      <span
+        className="size-1.5 rounded-full"
+        style={{
+          background: "var(--app-accent)",
+        }}
+      />
 
-        <Icon
-          size={18}
-          className="gold-text"
-          aria-hidden="true"
-        />
-      </div>
-
-      <p className="text-xl font-bold">
-        {value}
-      </p>
-
-      <p className="app-muted mt-2 text-[11px]">
-        {description}
-      </p>
-    </PremiumCard>
+      DEMO MODE
+    </div>
   );
 }
 
 // ==========================================
-// 06. PORTFOLIO MINI CHART
+// 07. WELCOME SECTION
 // ==========================================
 
-function PortfolioChart() {
-  const gradientId = useId();
+function WelcomeSection() {
+  const auth = useAuth();
 
   const { preferences } =
     useAppPreferences();
 
-  if (preferences.privacyMode) {
-    return (
-      <div className="app-muted py-8 text-center text-xs">
-        Portfolio chart hidden by privacy mode
-      </div>
-    );
-  }
+  const name =
+    !preferences.privacyMode &&
+    auth.hasVerifiedIdentity &&
+    auth.displayName
+      ? auth.displayName
+      : null;
 
   return (
-    <svg
-      viewBox="0 0 600 130"
-      className="h-28 w-full"
-      role="img"
-      aria-label="Illustrative portfolio performance chart"
-    >
-      <defs>
-        <linearGradient
-          id={gradientId}
-          x1="0"
-          y1="0"
-          x2="0"
-          y2="1"
-        >
-          <stop
-            offset="0%"
-            stopColor="var(--app-accent)"
-            stopOpacity="0.28"
-          />
+    <section className="mb-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="gold-text flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em]">
+          <Sparkles size={13} />
+          PREMIUM TRADING TERMINAL
+        </p>
 
-          <stop
-            offset="100%"
-            stopColor="var(--app-accent)"
-            stopOpacity="0"
-          />
-        </linearGradient>
-      </defs>
+        <SampleStatus />
+      </div>
 
-      <path
-        d="M0 110 L35 94 L70 102 L105 72 L140 85 L175 60 L210 70 L245 45 L280 55 L315 32 L350 45 L385 20 L420 30 L455 14 L490 25 L525 8 L560 16 L600 2 V130 H0 Z"
-        fill={`url(#${gradientId})`}
-      />
+      <h1 className="break-words text-2xl font-semibold tracking-tight sm:text-3xl">
+        {name
+          ? `Welcome, ${name}`
+          : "Trading Dashboard"}
+      </h1>
 
-      <path
-        d="M0 110 L35 94 L70 102 L105 72 L140 85 L175 60 L210 70 L245 45 L280 55 L315 32 L350 45 L385 20 L420 30 L455 14 L490 25 L525 8 L560 16 L600 2"
-        fill="none"
-        stroke="var(--app-accent)"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={
-          preferences.animations
-            ? "trace"
-            : ""
-        }
-      />
-    </svg>
+      <p className="app-muted mt-2 text-xs leading-relaxed sm:text-sm">
+        Explore crypto and forex markets in
+        your professional trading workspace.
+      </p>
+    </section>
   );
 }
 
 // ==========================================
-// 07. ADVANCED MARKET CHART
-// Supports line, area, candle and bar previews
+// 08. DEMO WALLET BALANCE
 // ==========================================
 
-function DashboardMarketChart({
-  asset,
-  chartType,
-  showGrid,
-  showVolume,
+function BalanceCard({
+  wallet,
+  currency,
 }) {
-  const gradientId = useId();
-
   const {
-    animationsEnabled,
+    preferences,
+    togglePrivacyMode,
+    feedback,
   } = useAppPreferences();
 
-  const values = asset.values;
+  const privacy =
+    preferences.privacyMode;
 
-  const width = 600;
+  const summary =
+    wallet.walletSummary;
 
-  const height = 220;
+  const sourceCurrency =
+    summary?.currency ||
+    wallet.baseCurrency ||
+    "USD";
 
-  const padding = 18;
+  function displayMoney(value) {
+    if (privacy) return "••••••";
+
+    if (
+      value === undefined ||
+      value === null ||
+      value === ""
+    ) {
+      return "—";
+    }
+
+    try {
+      const formatted =
+        currency.formatDisplayAmount(
+          value,
+          sourceCurrency
+        );
+
+      return typeof formatted === "string"
+        ? formatted
+        : formatted?.formatted || "—";
+    } catch {
+      return "—";
+    }
+  }
+
+  const total =
+    summary?.totalBalance ??
+    summary?.total ??
+    summary?.balance;
+
+  const available =
+    summary?.availableBalance ??
+    summary?.available;
+
+  const locked =
+    summary?.lockedBalance ??
+    summary?.locked;
+
+  return (
+    <section
+      className="relative isolate overflow-hidden rounded-[30px] border p-6 sm:p-8"
+      style={{
+        background:
+          preferences.theme === "dark"
+            ? "linear-gradient(135deg,#29251a 0%,#151515 48%,#0d0e10 100%)"
+            : "linear-gradient(135deg,#fffdf6 0%,#f6ecd6 48%,#ffffff 100%)",
+
+        ...GOLD_BORDER,
+
+        boxShadow:
+          "0 14px 40px rgba(0,0,0,0.08)",
+      }}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full blur-[90px]"
+        style={{
+          background:
+            "rgba(212,175,55,0.15)",
+        }}
+      />
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-5 top-20 opacity-[0.045]"
+      >
+        <Wallet size={160} strokeWidth={1} />
+      </div>
+
+      <div className="relative z-10">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="mb-2 flex items-center gap-2">
+              <Wallet
+                size={17}
+                className="gold-text"
+              />
+
+              <span className="app-muted text-xs">
+                Total demo wallet balance
+              </span>
+            </div>
+
+            <p className="break-all text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+              {displayMoney(total)}
+            </p>
+          </div>
+
+          <IconButton
+            icon={privacy ? EyeOff : Eye}
+            label={
+              privacy
+                ? "Show balances"
+                : "Hide balances"
+            }
+            onClick={() => {
+              togglePrivacyMode();
+              void feedback("click");
+            }}
+          />
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span
+            className="rounded-lg border px-2.5 py-1 text-[10px] font-semibold"
+            style={{
+              color: "var(--app-accent)",
+              ...GOLD_BORDER,
+            }}
+          >
+            DEMONSTRATION FUNDS
+          </span>
+
+          <span className="app-muted text-[10px]">
+            Display preference:{" "}
+            {preferences.currency}
+          </span>
+        </div>
+
+        <div
+          className="my-6 border-t"
+          style={{
+            borderColor: "var(--app-border)",
+          }}
+        />
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <p className="app-muted mb-2 text-xs">
+              Available balance
+            </p>
+
+            <p className="break-all text-lg font-semibold tabular-nums">
+              {displayMoney(available)}
+            </p>
+          </div>
+
+          <div className="min-w-0">
+            <p className="app-muted mb-2 flex items-center gap-1 text-xs">
+              <LockKeyhole size={12} />
+              Locked balance
+            </p>
+
+            <p className="break-all text-lg font-semibold tabular-nums">
+              {displayMoney(locked)}
+            </p>
+          </div>
+        </div>
+
+        <p className="app-muted mt-5 text-[10px] leading-relaxed">
+          Illustrative wallet funds. Currency
+          conversion may use sample rates.
+          No real money is held in this wallet.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+// ==========================================
+// 09. QUICK ACTIONS
+// ==========================================
+
+function QuickActions() {
+  const { feedback } =
+    useAppPreferences();
+
+  const actions = [
+    {
+      id: "deposit",
+      label: "Deposit",
+      icon: ArrowDownLeft,
+      href: "/wallet/deposit",
+      enabled:
+        DASHBOARD_CONFIG.depositPageReady,
+    },
+    {
+      id: "withdraw",
+      label: "Withdraw",
+      icon: ArrowUpRight,
+      href: "/wallet/withdraw",
+      enabled:
+        DASHBOARD_CONFIG.withdrawalPageReady,
+    },
+    {
+      id: "trade",
+      label: "Trade",
+      icon: ArrowLeftRight,
+      href: "/trade",
+      enabled:
+        DASHBOARD_CONFIG.tradePageReady,
+    },
+    {
+      id: "history",
+      label: "History",
+      icon: History,
+      href: "/transactions",
+      enabled:
+        DASHBOARD_CONFIG.transactionPageReady,
+    },
+  ];
+
+  return (
+    <DashboardCard className="p-4 sm:p-5">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-sm font-semibold">
+          Quick actions
+        </h2>
+
+        <span className="app-muted text-[10px]">
+          Coming soon
+        </span>
+      </div>
+
+      <div className="grid grid-cols-4 gap-2 sm:gap-4">
+        {actions.map((action) => {
+          const Icon = action.icon;
+
+          const content = (
+            <>
+              <div
+                className="relative flex size-12 items-center justify-center rounded-2xl border sm:size-14"
+                style={{
+                  background:
+                    "color-mix(in srgb, var(--app-accent) 8%, transparent)",
+
+                  color: "var(--app-accent)",
+
+                  ...GOLD_BORDER,
+                }}
+              >
+                <Icon
+                  size={23}
+                  strokeWidth={1.8}
+                />
+
+                {!action.enabled && (
+                  <LockKeyhole
+                    size={10}
+                    className="absolute right-1 top-1"
+                  />
+                )}
+              </div>
+
+              <span className="text-[10px] font-medium sm:text-xs">
+                {action.label}
+              </span>
+            </>
+          );
+
+          const className =
+            "flex min-w-0 flex-col items-center gap-2 rounded-xl py-2";
+
+          return action.enabled ? (
+            <Link
+              key={action.id}
+              href={action.href}
+              className={className}
+              onClick={() => {
+                void feedback("navigation");
+              }}
+            >
+              {content}
+            </Link>
+          ) : (
+            <button
+              key={action.id}
+              type="button"
+              disabled
+              title={`${action.label} page coming soon`}
+              className={`${className} cursor-not-allowed opacity-60`}
+            >
+              {content}
+            </button>
+          );
+        })}
+      </div>
+    </DashboardCard>
+  );
+}
+
+// ==========================================
+// 10. MARKET STATISTICS CARD
+// ==========================================
+
+function StatisticCard({
+  icon: Icon,
+  label,
+  value,
+  description,
+  color,
+}) {
+  return (
+    <DashboardCard className="p-4">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <span className="app-muted text-[11px]">
+          {label}
+        </span>
+
+        <Icon
+          size={18}
+          style={{
+            color:
+              color || "var(--app-accent)",
+          }}
+        />
+      </div>
+
+      <p
+        className="text-2xl font-semibold tabular-nums"
+        style={{ color }}
+      >
+        {value}
+      </p>
+
+      <p className="app-muted mt-2 text-[10px]">
+        {description}
+      </p>
+    </DashboardCard>
+  );
+}
+
+// ==========================================
+// 11. MARKET OVERVIEW
+// ==========================================
+
+function MarketOverview({ markets }) {
+  const cryptoCount =
+    markets.filter(
+      (item) => item.category === "crypto"
+    ).length;
+
+  const forexCount =
+    markets.filter(
+      (item) => item.category === "forex"
+    ).length;
+
+  const risingCount =
+    markets.filter(
+      (item) =>
+        Number(item.changePercent) > 0
+    ).length;
+
+  const fallingCount =
+    markets.filter(
+      (item) =>
+        Number(item.changePercent) < 0
+    ).length;
+
+  return (
+    <section>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-lg font-semibold">
+          Market overview
+        </h2>
+
+        <span className="app-muted text-[10px]">
+          Sample data
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatisticCard
+          icon={Coins}
+          label="Crypto assets"
+          value={cryptoCount}
+          description="Digital assets"
+        />
+
+        <StatisticCard
+          icon={Globe}
+          label="Forex pairs"
+          value={forexCount}
+          description="Currency markets"
+        />
+
+        <StatisticCard
+          icon={TrendingUp}
+          label="Gainers"
+          value={risingCount}
+          description="Sample price movement"
+          color="#10b981"
+        />
+
+        <StatisticCard
+          icon={TrendingDown}
+          label="Losers"
+          value={fallingCount}
+          description="Sample price movement"
+          color="#ef4444"
+        />
+      </div>
+    </section>
+  );
+}
+
+// ==========================================
+// 12. MINI MARKET SPARKLINE
+// ==========================================
+
+function MarketSparkline({ market }) {
+  const values = Array.isArray(market.values)
+    ? market.values
+        .map(Number)
+        .filter(Number.isFinite)
+    : [];
+
+  if (values.length < 2) {
+    return null;
+  }
 
   const min = Math.min(...values);
 
@@ -498,1192 +827,916 @@ function DashboardMarketChart({
 
   const range = max - min || 1;
 
-  function getX(index) {
-    return (
-      padding +
-      (
-        index /
-        (values.length - 1)
-      ) *
-      (width - padding * 2)
-    );
-  }
-
-  function getY(value) {
-    return (
-      190 -
-      ((value - min) / range) * 155
-    );
-  }
-
   const points = values.map(
-    (value, index) => ({
-      x: getX(index),
-      y: getY(value),
-    })
-  );
+    (value, index) => {
+      const x =
+        index / (values.length - 1) * 100;
 
-  const linePath = points
-    .map(
-      (point, index) =>
-        `${index === 0 ? "M" : "L"}${point.x} ${point.y}`
-    )
-    .join(" ");
+      const y =
+        32 - ((value - min) / range) * 28;
 
-  const areaPath =
-    `${linePath} L${points.at(-1).x} 200 L${points[0].x} 200 Z`;
+      return `${x},${y}`;
+    }
+  ).join(" ");
 
   return (
-    <div className="chart-container mt-5">
-      <svg
-        key={`${asset.id}-${chartType}`}
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full"
-        role="img"
-        aria-label={`${asset.pair} illustrative ${chartType} chart`}
+    <svg
+      viewBox="0 0 100 36"
+      className="h-9 w-16 sm:w-24"
+      aria-hidden="true"
+    >
+      <polyline
+        points={points}
+        fill="none"
+        stroke={getChangeColor(
+          market.changePercent
+        )}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// ==========================================
+// 13. MARKET ASSET ROW
+// ==========================================
+
+function MarketRow({
+  market,
+  selected,
+  favorite,
+  onSelect,
+  onFavorite,
+  ready,
+  formattedPrice,
+}) {
+  return (
+    <div
+      className="flex items-center gap-2 rounded-2xl border p-3 transition-colors sm:gap-4"
+      style={{
+        background: selected
+          ? "color-mix(in srgb, var(--app-accent) 6%, transparent)"
+          : "transparent",
+
+        borderColor: selected
+          ? "var(--app-accent)"
+          : "var(--app-border)",
+      }}
+    >
+      <button
+        type="button"
+        disabled={!ready}
+        onClick={onSelect}
+        aria-pressed={selected}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <defs>
-          <linearGradient
-            id={gradientId}
-            x1="0"
-            y1="0"
-            x2="0"
-            y2="1"
+        <div
+          className="flex size-11 shrink-0 items-center justify-center rounded-2xl border text-lg font-semibold"
+          style={{
+            color: "var(--app-accent)",
+
+            background:
+              "color-mix(in srgb, var(--app-accent) 8%, transparent)",
+
+            ...GOLD_BORDER,
+          }}
+        >
+          {market.icon ||
+            market.symbol?.slice(0, 1) ||
+            "•"}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-semibold sm:text-sm">
+            {market.pair || market.symbol}
+          </p>
+
+          <p className="app-muted mt-1 truncate text-[10px]">
+            {market.name}
+          </p>
+        </div>
+
+        <div className="hidden shrink-0 sm:block">
+          <MarketSparkline market={market} />
+        </div>
+
+        <div className="min-w-0 shrink-0 text-right">
+          <p className="text-xs font-semibold tabular-nums sm:text-sm">
+            {formattedPrice}
+          </p>
+
+          <p
+            className="mt-1 text-[11px] font-medium tabular-nums"
+            style={{
+              color: getChangeColor(
+                market.changePercent
+              ),
+            }}
           >
-            <stop
-              offset="0%"
-              stopColor="var(--app-accent)"
-              stopOpacity="0.25"
-            />
+            {formatChange(
+              market.changePercent
+            )}
+          </p>
+        </div>
+      </button>
 
-            <stop
-              offset="100%"
-              stopColor="var(--app-accent)"
-              stopOpacity="0"
-            />
-          </linearGradient>
-        </defs>
-
-        {/* Chart grid */}
-
-        {showGrid &&
-          [35, 75, 115, 155, 195].map(
-            (y) => (
-              <line
-                key={y}
-                x1="0"
-                y1={y}
-                x2={width}
-                y2={y}
-                stroke="var(--app-border)"
-                strokeDasharray="5 5"
-              />
-            )
-          )}
-
-        {/* Area chart */}
-
-        {chartType === "area" && (
-          <path
-            d={areaPath}
-            fill={`url(#${gradientId})`}
-          />
-        )}
-
-        {/* Line and area chart */}
-
-        {(chartType === "line" ||
-          chartType === "area") && (
-          <path
-            d={linePath}
-            fill="none"
-            stroke="var(--app-accent)"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={
-              animationsEnabled
-                ? "trace"
-                : ""
-            }
-          />
-        )}
-
-        {/* Synthetic candle and bar previews */}
-
-        {(chartType === "candlestick" ||
-          chartType === "bar") &&
-          values.map((close, index) => {
-            const open =
-              values[
-                Math.max(0, index - 1)
-              ];
-
-            const x = getX(index);
-
-            const openY = getY(open);
-
-            const closeY = getY(close);
-
-            const rising = close >= open;
-
-            const color = rising
-              ? "#56dcb0"
-              : "#ff7b85";
-
-            const top = Math.min(
-              openY,
-              closeY
-            );
-
-            const bottom = Math.max(
-              openY,
-              closeY
-            );
-
-            return (
-              <g key={index}>
-                <line
-                  x1={x}
-                  x2={x}
-                  y1={top - 7}
-                  y2={bottom + 7}
-                  stroke={color}
-                  strokeWidth="1.5"
-                />
-
-                {chartType ===
-                "candlestick" ? (
-                  <rect
-                    x={x - 8}
-                    y={top}
-                    width="16"
-                    height={Math.max(
-                      2,
-                      bottom - top
-                    )}
-                    rx="2"
-                    fill={color}
-                  />
-                ) : (
-                  <path
-                    d={`M${x - 9} ${openY} H${x} M${x} ${closeY} H${x + 9}`}
-                    stroke={color}
-                    strokeWidth="2"
-                    fill="none"
-                  />
-                )}
-              </g>
-            );
-          })}
-
-        {/* Synthetic volume bars */}
-
-        {showVolume &&
-          values.map((value, index) => {
-            const previous =
-              values[
-                Math.max(0, index - 1)
-              ];
-
-            const volumeHeight =
-              5 + ((index * 7) % 15);
-
-            return (
-              <rect
-                key={`volume-${index}`}
-                x={getX(index) - 8}
-                y={height - volumeHeight}
-                width="16"
-                height={volumeHeight}
-                rx="1"
-                fill={
-                  value >= previous
-                    ? "#56dcb0"
-                    : "#ff7b85"
-                }
-                opacity="0.35"
-              />
-            );
-          })}
-      </svg>
-
-      <div className="app-muted mt-2 flex justify-between text-[10px]">
-        <span>Sample start</span>
-
-        <span>Sample end</span>
-      </div>
-
-      <p className="app-muted mt-3 text-[10px]">
-        Illustrative chart. Candle ranges
-        and volume are synthetic.
-      </p>
+      <button
+        type="button"
+        disabled={!ready}
+        onClick={onFavorite}
+        aria-label={
+          favorite
+            ? `Remove ${market.pair} from watchlist`
+            : `Add ${market.pair} to watchlist`
+        }
+        aria-pressed={favorite}
+        className="flex size-9 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
+        style={{
+          color: favorite
+            ? "var(--app-accent)"
+            : "var(--app-text)",
+        }}
+      >
+        <Star
+          size={17}
+          fill={
+            favorite
+              ? "currentColor"
+              : "none"
+          }
+        />
+      </button>
     </div>
   );
 }
 
 // ==========================================
-// 08. QUICK ACTIONS
+// 14. MARKET EXPLORER
 // ==========================================
 
-const QUICK_ACTIONS = [
-  {
-    id: "deposit",
-    label: "Deposit",
-    icon: ArrowDownLeft,
-  },
-
-  {
-    id: "withdraw",
-    label: "Withdraw",
-    icon: ArrowUpRight,
-  },
-
-  {
-    id: "trade",
-    label: "Trade",
-    icon: ArrowLeftRight,
-  },
-
-  {
-    id: "history",
-    label: "History",
-    icon: History,
-  },
-];
-
-function QuickActions() {
-  return (
-    <PremiumCard className="p-4">
-      <PremiumSectionHeader
-        title="Quick actions"
-        subtitle="Financial modules coming soon"
-      />
-
-      <div className="grid grid-cols-4 gap-2">
-        {QUICK_ACTIONS.map((action) => {
-          const Icon = action.icon;
-
-          return (
-            <button
-              key={action.id}
-              type="button"
-              disabled
-              aria-label={`${action.label}, coming soon`}
-              className="glass-card flex min-w-0 cursor-not-allowed flex-col items-center gap-2 p-3 opacity-60"
-            >
-              <div className="mark flex h-10 w-10 items-center justify-center">
-                <Icon
-                  size={20}
-                  aria-hidden="true"
-                />
-              </div>
-
-              <span className="text-[10px] font-semibold sm:text-xs">
-                {action.label}
-              </span>
-
-              <LockKeyhole
-                size={11}
-                className="app-muted"
-                aria-hidden="true"
-              />
-            </button>
-          );
-        })}
-      </div>
-    </PremiumCard>
-  );
-}
-
-// ==========================================
-// 09. MARKET MOVER CARD
-// ==========================================
-
-function MarketMoverCard({
-  title,
-  icon: Icon,
-  assets,
-  onSelect,
+function MarketExplorer({
+  marketContext,
 }) {
-  const {
-    formatPrice,
-    feedback,
-  } = useAppPreferences();
+  const { feedback } =
+    useAppPreferences();
 
-  return (
-    <PremiumCard className="p-4">
-      <div className="mb-4 flex items-center gap-2">
-        <Icon
-          size={19}
-          className="gold-text"
-          aria-hidden="true"
-        />
-
-        <h2 className="text-sm font-semibold">
-          {title}
-        </h2>
-      </div>
-
-      <div className="space-y-3">
-        {assets.length === 0 && (
-          <p className="app-muted text-xs">
-            No matching sample assets.
-          </p>
-        )}
-
-        {assets.map((asset) => (
-          <button
-            key={asset.id}
-            type="button"
-            className="glass-card flex w-full items-center justify-between gap-2 p-3 text-left"
-            onClick={() => {
-              void feedback("click");
-              onSelect(asset);
-            }}
-          >
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold">
-                {asset.pair}
-              </p>
-
-              <p className="app-muted mt-1 text-[11px]">
-                {asset.category === "forex"
-                  ? formatForexQuote(
-                      asset.price,
-                      asset.currency
-                    )
-                  : formatPrice(
-                      asset.price,
-                      asset.currency
-                    )}
-              </p>
-            </div>
-
-            <PriceChange
-              value={asset.changePercent}
-              showIcon={false}
-            />
-          </button>
-        ))}
-      </div>
-    </PremiumCard>
-  );
-}
-
-// ==========================================
-// 10. MAIN PREMIUM DASHBOARD
-// ==========================================
-
-export default function HomePage() {
-  const {
-    preferences,
-    ready,
-    formatMoney,
-    formatPrice,
-    formatBalance,
-    setChartType,
-    feedback,
-  } = useAppPreferences();
-
-  const [category, setCategory] =
-    useState("crypto");
-
-  const [selectedId, setSelectedId] =
-    useState("btc-usd");
+  const [tab, setTab] =
+    useState("all");
 
   const [search, setSearch] =
     useState("");
 
-  const [favorites, setFavorites] =
-    useState([
-      "btc-usd",
-      "eth-usd",
-      "eur-usd",
-    ]);
+  const [sort, setSort] =
+    useState("default");
 
-  const [favoritesOnly, setFavoritesOnly] =
+  const [expanded, setExpanded] =
     useState(false);
 
-  // ========================================
-  // 11. SELECTED MARKET
-  // ========================================
+  const {
+    markets,
+    ready,
+    loading,
+    refreshing,
+    error,
+    watchlist,
+    selectedMarketId,
+    selectMarket,
+    isFavorite,
+    toggleFavorite,
+    refreshMarkets,
+    formatPrice,
+  } = marketContext;
 
-  const selectedAsset =
-    MARKETS.find(
-      (asset) => asset.id === selectedId
-    ) || MARKETS[0];
+  const filtered = useMemo(() => {
+    const query =
+      search.trim().toLowerCase();
 
-  // ========================================
-  // 12. MARKET FILTER ENGINE
-  // ========================================
-
-  const categoryMarkets = useMemo(
-    () =>
-      MARKETS.filter(
-        (asset) =>
-          asset.category === category
-      ),
-    [category]
-  );
-
-  const filteredMarkets = useMemo(
-    () => {
-      const query =
-        search.trim().toLowerCase();
-
-      return categoryMarkets.filter(
-        (asset) => {
-          const matchesSearch =
-            !query ||
-            `${asset.name} ${asset.symbol} ${asset.pair}`
-              .toLowerCase()
-              .includes(query);
-
-          const matchesFavorites =
-            !favoritesOnly ||
-            favorites.includes(asset.id);
-
-          return (
-            matchesSearch &&
-            matchesFavorites
-          );
+    let result = markets.filter(
+      (market) => {
+        if (
+          tab === "favorites" &&
+          !watchlist.includes(market.id)
+        ) {
+          return false;
         }
-      );
-    },
-    [
-      categoryMarkets,
-      search,
-      favoritesOnly,
-      favorites,
-    ]
-  );
 
-  // ========================================
-  // 13. MARKET STATISTICS
-  // ========================================
+        if (
+          (tab === "crypto" ||
+            tab === "forex") &&
+          market.category !== tab
+        ) {
+          return false;
+        }
 
-  const gainers = useMemo(
-    () =>
-      categoryMarkets
-        .filter(
-          (asset) =>
-            asset.changePercent > 0
-        )
-        .sort(
-          (a, b) =>
-            b.changePercent -
-            a.changePercent
-        ),
-    [categoryMarkets]
-  );
+        if (!query) return true;
 
-  const losers = useMemo(
-    () =>
-      categoryMarkets
-        .filter(
-          (asset) =>
-            asset.changePercent < 0
-        )
-        .sort(
-          (a, b) =>
-            a.changePercent -
-            b.changePercent
-        ),
-    [categoryMarkets]
-  );
-
-  // ========================================
-  // 14. DASHBOARD INTERACTION HANDLERS
-  // ========================================
-
-  function handleCategoryChange(next) {
-    if (next === category) return;
-
-    setCategory(next);
-
-    setSearch("");
-
-    const first = MARKETS.find(
-      (asset) =>
-        asset.category === next
-    );
-
-    if (first) {
-      setSelectedId(first.id);
-    }
-  }
-
-  function selectAsset(asset) {
-    setSelectedId(asset.id);
-  }
-
-  function toggleFavorite(assetId) {
-    setFavorites((previous) =>
-      previous.includes(assetId)
-        ? previous.filter(
-            (id) => id !== assetId
-          )
-        : [...previous, assetId]
-    );
-  }
-
-  function getAssetPrice(asset, value) {
-    return asset.category === "forex"
-      ? formatForexQuote(
-          value,
-          asset.currency
-        )
-      : formatPrice(
-          value,
-          asset.currency
+        return [
+          market.name,
+          market.symbol,
+          market.pair,
+        ].some(
+          (value) =>
+            String(value || "")
+              .toLowerCase()
+              .includes(query)
         );
-  }
-
-  // ========================================
-  // 15. LOADING STATE
-  // ========================================
-
-  if (!ready) {
-    return (
-      <main className="app-page">
-        <PremiumLoading
-          message="Preparing your dashboard..."
-        />
-      </main>
+      }
     );
-  }
 
-  // ========================================
-  // 16. MAIN DASHBOARD LAYOUT
-  // ========================================
+    if (sort === "gainers") {
+      result.sort(
+        (a, b) =>
+          Number(b.changePercent) -
+          Number(a.changePercent)
+      );
+    }
+
+    if (sort === "losers") {
+      result.sort(
+        (a, b) =>
+          Number(a.changePercent) -
+          Number(b.changePercent)
+      );
+    }
+
+    if (sort === "name") {
+      result.sort(
+        (a, b) =>
+          String(a.name).localeCompare(
+            String(b.name)
+          )
+      );
+    }
+
+    return result;
+  }, [
+    markets,
+    tab,
+    search,
+    sort,
+    watchlist,
+  ]);
+
+  const limit = expanded
+    ? DASHBOARD_CONFIG.expandedMarketLimit
+    : DASHBOARD_CONFIG.initialMarketLimit;
+
+  const visibleMarkets =
+    filtered.slice(0, limit);
 
   return (
-    <main
-      className={`
-        app-page
-        mx-auto
-        w-full
-        max-w-[1440px]
-        px-3
-        py-5
-        sm:px-6
-        lg:px-8
-        ${
-          preferences.compactMode
-            ? "space-y-3"
-            : "space-y-6"
-        }
-      `}
+    <DashboardCard
+      className="scroll-mt-24 p-4 sm:p-6"
     >
-      {/* Temporary dashboard header */}
-
-      <DashboardHeader />
-
-      {/* Dashboard heading */}
-
-      <PremiumPageHeader
-        title="Dashboard"
-        subtitle="Your financial command center"
-        icon={LayoutDashboard}
-        actions={
-          <MarketConnectionStatus
-            status="sample"
-          />
-        }
-      />
-
-      {/* Development environment notice */}
-
-      <PremiumBanner
-        variant="info"
-        title="Demonstration environment"
-        dismissible
-      >
-        Balances, prices and charts are
-        illustrative. Real trading, deposits
-        and withdrawals are disabled.
-      </PremiumBanner>
-
-      {/* ===================================
-          17. PORTFOLIO OVERVIEW
-      =================================== */}
-
-      <div className="grid items-start gap-5 xl:grid-cols-[1.4fr_1fr]">
-        <PremiumBalanceCard
-          title="Total portfolio value"
-          balance={SAMPLE_PORTFOLIO.balance}
-          availableBalance={
-            SAMPLE_PORTFOLIO.available
-          }
-          lockedBalance={
-            SAMPLE_PORTFOLIO.locked
-          }
-          currency="USD"
-          changePercent={PORTFOLIO_CHANGE}
-          depositEnabled={false}
-          withdrawalEnabled={false}
-          sample
-        >
-          <p className="app-muted text-xs">
-            Sample portfolio movement
-          </p>
-
-          <p className="price-positive mt-1 text-sm font-semibold">
-            {preferences.privacyMode
-              ? "••••••"
-              : `+${formatMoney(
-                  SAMPLE_PORTFOLIO.changeAmount,
-                  "USD"
-                )}`}
-          </p>
-
-          <PortfolioChart />
-        </PremiumBalanceCard>
-
-        <div className="space-y-5">
-          <QuickActions />
-
-          <PremiumCard className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="mark flex h-11 w-11 items-center justify-center">
-                <Coins size={21} />
-              </div>
-
-              <div className="flex-1">
-                <p className="text-sm font-semibold">
-                  Preferred currency
-                </p>
-
-                <p className="app-muted mt-1 text-xs">
-                  {preferences.currency}
-                  {" · "}
-                  Sample balances remain USD
-                </p>
-              </div>
-
-              <Link
-                href="/settings"
-                aria-label="Change currency preferences"
-                className="icon-button"
-                onClick={() => {
-                  void feedback("navigation");
-                }}
-              >
-                <ChevronRight size={18} />
-              </Link>
-            </div>
-          </PremiumCard>
-        </div>
-      </div>
-
-      {/* ===================================
-          18. MARKET STATISTICS
-      =================================== */}
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatisticCard
-          icon={Globe}
-          title="Tracked assets"
-          value={MARKETS.length}
-          description="Illustrative instruments"
-        />
-
-        <StatisticCard
-          icon={TrendingUp}
-          title="Sample gainers"
-          value={gainers.length}
-          description={`${category} category`}
-        />
-
-        <StatisticCard
-          icon={TrendingDown}
-          title="Sample losers"
-          value={losers.length}
-          description={`${category} category`}
-        />
-
-        <StatisticCard
-          icon={Star}
-          title="Watchlist"
-          value={favorites.length}
-          description="Session favorites"
-        />
-      </div>
-
-      {/* ===================================
-          19. MARKET OVERVIEW
-      =================================== */}
-
-      <section
-        id="markets"
-        className="scroll-mt-36 space-y-5"
-      >
-        <PremiumSectionHeader
-          title="Market overview"
-          subtitle="Explore crypto and forex instruments"
-        />
-
-        <PremiumSegmentedControl
-          label="Market category"
-          value={category}
-          options={[
-            {
-              label: "Crypto",
-              value: "crypto",
-            },
-
-            {
-              label: "Forex",
-              value: "forex",
-            },
-          ]}
-          onChange={handleCategoryChange}
-        />
-
-        <div className="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
-
-          {/* ===============================
-              20. ADVANCED CHART CARD
-          =============================== */}
-
-          <PremiumCard className="p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="mark flex h-12 w-12 shrink-0 items-center justify-center text-xl font-bold">
-                  {selectedAsset.icon}
-                </div>
-
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">
-                    {selectedAsset.name}
-                  </p>
-
-                  <p className="app-muted mt-1 text-xs">
-                    {selectedAsset.pair}
-                  </p>
-                </div>
-              </div>
-
-              <PremiumIconButton
-                icon={Star}
-                label={
-                  favorites.includes(
-                    selectedAsset.id
-                  )
-                    ? "Remove from watchlist"
-                    : "Add to watchlist"
-                }
-                aria-pressed={
-                  favorites.includes(
-                    selectedAsset.id
-                  )
-                }
-                className={
-                  favorites.includes(
-                    selectedAsset.id
-                  )
-                    ? "gold-text"
-                    : ""
-                }
-                onClick={() =>
-                  toggleFavorite(
-                    selectedAsset.id
-                  )
-                }
-              />
-            </div>
-
-            <div className="mt-5">
-              <p className="gold-text text-3xl font-bold tracking-tight sm:text-4xl">
-                {getAssetPrice(
-                  selectedAsset,
-                  selectedAsset.price
-                )}
-              </p>
-
-              <div className="mt-2 flex items-center gap-2">
-                <PriceChange
-                  value={
-                    selectedAsset.changePercent
-                  }
-                />
-
-                <span className="app-muted text-xs">
-                  Sample period
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-5">
-              <PremiumSegmentedControl
-                label="Market chart type"
-                value={preferences.chartType}
-                options={CHART_TYPES.map(
-                  (type) => ({
-                    value: type,
-
-                    label:
-                      type === "candlestick"
-                        ? "Candle"
-                        : type.charAt(0).toUpperCase() +
-                          type.slice(1),
-                  })
-                )}
-                onChange={setChartType}
-              />
-            </div>
-
-            <DashboardMarketChart
-              asset={selectedAsset}
-              chartType={
-                preferences.chartType
-              }
-              showGrid={
-                preferences.showChartGrid
-              }
-              showVolume={
-                preferences.showVolume
-              }
-            />
-
-            <div
-              className="mt-5 grid grid-cols-2 gap-4 border-t pt-4"
-              style={{
-                borderColor:
-                  "var(--app-border)",
-              }}
-            >
-              <div>
-                <p className="app-muted text-xs">
-                  Sample high
-                </p>
-
-                <p className="price-positive mt-2 font-semibold">
-                  {getAssetPrice(
-                    selectedAsset,
-                    selectedAsset.high
-                  )}
-                </p>
-              </div>
-
-              <div>
-                <p className="app-muted text-xs">
-                  Sample low
-                </p>
-
-                <p className="price-negative mt-2 font-semibold">
-                  {getAssetPrice(
-                    selectedAsset,
-                    selectedAsset.low
-                  )}
-                </p>
-              </div>
-            </div>
-
-            <PremiumButton
-              icon={ArrowLeftRight}
-              fullWidth
-              disabled
-              className="mt-5"
-            >
-              Trading coming soon
-            </PremiumButton>
-          </PremiumCard>
-
-          {/* ===============================
-              21. ADVANCED WATCHLIST
-          =============================== */}
-
-          <PremiumCard className="p-4">
-            <PremiumSectionHeader
-              title="Market watchlist"
-              subtitle={`${filteredMarkets.length} instruments`}
-            />
-
-            <PremiumSearch
-              value={search}
-              onChange={setSearch}
-              placeholder="Search symbol or market..."
-            />
-
-            <div className="my-3">
-              <PremiumSegmentedControl
-                label="Watchlist filter"
-                value={
-                  favoritesOnly
-                    ? "favorites"
-                    : "all"
-                }
-                options={[
-                  {
-                    label: "All assets",
-                    value: "all",
-                  },
-
-                  {
-                    label: "Favorites",
-                    value: "favorites",
-                  },
-                ]}
-                onChange={(value) =>
-                  setFavoritesOnly(
-                    value === "favorites"
-                  )
-                }
-              />
-            </div>
-
-            <div
-              className={
-                preferences.compactMode
-                  ? "space-y-1"
-                  : "space-y-2"
-              }
-            >
-              {filteredMarkets.length === 0 ? (
-                <PremiumEmptyState
-                  title="No markets found"
-                  description="Try another symbol or change your filters."
-                  actionLabel="Clear filters"
-                  onAction={() => {
-                    setSearch("");
-                    setFavoritesOnly(false);
-                  }}
-                />
-              ) : (
-                filteredMarkets.map(
-                  (asset) => (
-                    <div
-                      key={asset.id}
-                      className="flex items-center gap-1"
-                    >
-                      <div
-                        className="min-w-0 flex-1 rounded-2xl border"
-                        style={{
-                          borderColor:
-                            selectedId === asset.id
-                              ? "var(--app-accent)"
-                              : "transparent",
-                        }}
-                      >
-                        <PremiumMarketRow
-                          symbol={asset.symbol}
-                          name={asset.name}
-                          pair={asset.pair}
-                          price={asset.price}
-                          currency={
-                            asset.currency
-                          }
-                          priceLabel={
-                            getAssetPrice(
-                              asset,
-                              asset.price
-                            )
-                          }
-                          changePercent={
-                            asset.changePercent
-                          }
-                          assetIcon={asset.icon}
-                          onClick={() =>
-                            selectAsset(asset)
-                          }
-                        />
-                      </div>
-
-                      <PremiumIconButton
-                        icon={Star}
-                        label={
-                          favorites.includes(
-                            asset.id
-                          )
-                            ? `Remove ${asset.pair} from favorites`
-                            : `Add ${asset.pair} to favorites`
-                        }
-                        aria-pressed={
-                          favorites.includes(
-                            asset.id
-                          )
-                        }
-                        className={
-                          favorites.includes(
-                            asset.id
-                          )
-                            ? "gold-text"
-                            : ""
-                        }
-                        onClick={() =>
-                          toggleFavorite(
-                            asset.id
-                          )
-                        }
-                      />
-                    </div>
-                  )
-                )
-              )}
-            </div>
-          </PremiumCard>
-        </div>
-
-        {/* =================================
-            22. TOP MARKET MOVERS
-        ================================= */}
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <MarketMoverCard
-            title="Top sample gainers"
-            icon={TrendingUp}
-            assets={gainers.slice(0, 3)}
-            onSelect={selectAsset}
-          />
-
-          <MarketMoverCard
-            title="Top sample losers"
-            icon={TrendingDown}
-            assets={losers.slice(0, 3)}
-            onSelect={selectAsset}
-          />
-        </div>
-      </section>
-
-      {/* ===================================
-          23. WALLET OVERVIEW
-      =================================== */}
-
-      <PremiumCard className="p-5">
-        <PremiumSectionHeader
-          title="Wallet overview"
-          subtitle="Illustrative wallet information"
-        />
-
-        <div className="grid gap-3 sm:grid-cols-3">
-          {[
-            {
-              label: "Total balance",
-              amount:
-                SAMPLE_PORTFOLIO.balance,
-            },
-
-            {
-              label: "Available balance",
-              amount:
-                SAMPLE_PORTFOLIO.available,
-            },
-
-            {
-              label: "Locked balance",
-              amount:
-                SAMPLE_PORTFOLIO.locked,
-            },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="glass-card p-4"
-            >
-              <Wallet
-                size={19}
-                className="gold-text mb-3"
-              />
-
-              <p className="app-muted text-xs">
-                {item.label}
-              </p>
-
-              <p className="mt-2 break-words text-lg font-bold">
-                {formatBalance(
-                  item.amount,
-                  "USD"
-                )}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        <PremiumButton
-          variant="glass"
-          icon={History}
-          disabled
-          fullWidth
-          className="mt-4"
-        >
-          Transaction history coming soon
-        </PremiumButton>
-      </PremiumCard>
-
-      {/* ===================================
-          24. PLATFORM STATUS
-      =================================== */}
-
-      <PremiumCard className="p-5">
-        <div className="flex items-center gap-3">
-          <div className="mark flex h-12 w-12 shrink-0 items-center justify-center">
-            <ShieldCheck size={24} />
-          </div>
-
-          <div className="flex-1">
-            <p className="text-sm font-semibold">
-              Platform status
-            </p>
+      <div id="markets">
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">
+              Explore markets
+            </h2>
 
             <p className="app-muted mt-1 text-xs">
-              Development environment
+              Crypto and forex only
             </p>
           </div>
 
-          <PremiumStatus status="info">
-            Demo
-          </PremiumStatus>
+          <button
+            type="button"
+            disabled={!ready || refreshing}
+            onClick={() => {
+              void refreshMarkets();
+            }}
+            aria-label="Refresh sample markets"
+            className="icon-button flex size-11 items-center justify-center rounded-xl disabled:opacity-40"
+          >
+            <RefreshCw
+              size={18}
+              className={
+                refreshing
+                  ? "motion-safe:animate-spin"
+                  : ""
+              }
+            />
+          </button>
         </div>
 
-        <div className="mt-4 space-y-3">
-          {[
-            {
-              label: "Market data",
-              status: "info",
-              value: "Sample",
-            },
+        {/* MARKET CATEGORY TABS */}
 
-            {
-              label: "Real trading",
-              status: "neutral",
-              value: "Disabled",
-            },
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
+          {MARKET_TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={tab === item.id}
+              onClick={() => {
+                setTab(item.id);
+                setExpanded(false);
+                void feedback("click");
+              }}
+              className="shrink-0 rounded-xl border px-3 py-2.5 text-xs font-medium"
+              style={{
+                color: tab === item.id
+                  ? "var(--app-accent)"
+                  : "var(--app-text)",
 
-            {
-              label: "Wallet transactions",
-              status: "neutral",
-              value: "Disabled",
-            },
+                background: tab === item.id
+                  ? "color-mix(in srgb, var(--app-accent) 10%, transparent)"
+                  : "transparent",
 
-            {
-              label: "Account synchronization",
-              status: "neutral",
-              value: "Not connected",
-            },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="flex items-center justify-between gap-3"
+                borderColor: tab === item.id
+                  ? "var(--app-accent)"
+                  : "var(--app-border)",
+              }}
             >
-              <span className="app-muted text-xs">
-                {item.label}
-              </span>
-
-              <PremiumStatus
-                status={item.status}
-              >
-                {item.value}
-              </PremiumStatus>
-            </div>
+              {item.label}
+            </button>
           ))}
         </div>
-      </PremiumCard>
-    </main>
+
+        {/* MARKET SEARCH */}
+
+        <div className="mb-4 flex flex-wrap gap-2">
+          <div className="relative min-w-[140px] flex-1">
+            <Search
+              size={17}
+              className="app-muted pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+            />
+
+            <input
+              type="search"
+              value={search}
+              maxLength={80}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setExpanded(false);
+              }}
+              placeholder="Search markets"
+              aria-label="Search markets"
+              className="app-input min-h-12 w-full rounded-xl !pl-10 !pr-9 text-sm"
+            />
+
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearch("");
+                }}
+                className="absolute right-3 top-1/2 -translate-y-1/2"
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+
+          <select
+            value={sort}
+            aria-label="Sort markets"
+            onChange={(event) => {
+              setSort(event.target.value);
+            }}
+            className="app-select min-h-12 rounded-xl px-3 text-xs"
+          >
+            <option value="default">
+              Default
+            </option>
+
+            <option value="gainers">
+              Top gainers
+            </option>
+
+            <option value="losers">
+              Top losers
+            </option>
+
+            <option value="name">
+              Name A–Z
+            </option>
+          </select>
+        </div>
+
+        {/* MARKET LOADING STATE */}
+
+        {loading && (
+          <div
+            role="status"
+            className="app-muted flex items-center justify-center gap-3 py-10 text-sm"
+          >
+            <LoaderCircle
+              size={20}
+              className="motion-safe:animate-spin"
+            />
+
+            Loading markets...
+          </div>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-500"
+          >
+            <AlertCircle size={17} />
+
+            Unable to refresh market data.
+          </div>
+        )}
+
+        {/* MARKET RESULTS */}
+
+        {!loading && (
+          <div className="space-y-2">
+            {visibleMarkets.map((market) => (
+              <MarketRow
+                key={market.id}
+                market={market}
+                ready={ready}
+                selected={
+                  selectedMarketId === market.id
+                }
+                favorite={
+                  isFavorite(market.id)
+                }
+                formattedPrice={
+                  formatPrice(
+                    market,
+                    market.price
+                  )
+                }
+                onSelect={() => {
+                  selectMarket(market.id);
+                  void feedback("click");
+
+                  document
+                    .getElementById("market-chart")
+                    ?.scrollIntoView({
+                      block: "start",
+                      behavior: "auto",
+                    });
+                }}
+                onFavorite={() => {
+                  toggleFavorite(market.id);
+                  void feedback("click");
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        {!loading &&
+          visibleMarkets.length === 0 && (
+            <div className="py-10 text-center">
+              <Search
+                size={30}
+                className="app-muted mx-auto mb-3"
+              />
+
+              <h3 className="text-sm font-semibold">
+                {tab === "favorites"
+                  ? "No matching favorites"
+                  : "No markets found"}
+              </h3>
+
+              <p className="app-muted mt-2 text-xs">
+                {tab === "favorites"
+                  ? "Use the star icon to add markets to your watchlist."
+                  : "Try a different search or category."}
+              </p>
+            </div>
+          )}
+
+        {filtered.length >
+          DASHBOARD_CONFIG.initialMarketLimit && (
+            <button
+              type="button"
+              onClick={() => {
+                setExpanded(!expanded);
+                void feedback("click");
+              }}
+              className="glass-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium"
+            >
+              {expanded
+                ? "Show fewer markets"
+                : `View all ${filtered.length} markets`}
+
+              <ChevronRight size={16} />
+            </button>
+          )}
+
+        <p className="app-muted mt-4 text-[10px] leading-relaxed">
+          Prices are displayed in their
+          original market quote currencies.
+          All market observations shown here
+          are illustrative, not live.
+        </p>
+      </div>
+    </DashboardCard>
+  );
+}
+
+// ==========================================
+// 15. PROFESSIONAL CHART SECTION
+// ==========================================
+
+function ChartSection({
+  marketContext,
+}) {
+  const market =
+    marketContext.selectedMarket;
+
+  return (
+    <section
+      id="market-chart"
+      className="min-w-0 scroll-mt-24"
+    >
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <ChartCandlestick
+              size={20}
+              className="gold-text"
+            />
+
+            Professional chart
+          </h2>
+
+          <p className="app-muted mt-1 text-xs">
+            Interactive technical analysis
+          </p>
+        </div>
+
+        <SampleStatus />
+      </div>
+
+      {market ? (
+        <ProfessionalChart
+          key={market.id}
+          market={market}
+          marketId={market.id}
+          height={340}
+          showHeader={true}
+          showToolbar={true}
+          showStatistics={true}
+        />
+      ) : (
+        <DashboardCard className="p-10 text-center">
+          <ChartCandlestick
+            size={35}
+            className="gold-text mx-auto mb-3"
+          />
+
+          <p className="app-muted text-sm">
+            Select a market to view its chart.
+          </p>
+        </DashboardCard>
+      )}
+    </section>
+  );
+}
+
+// ==========================================
+// 16. SECURITY AND SYSTEM STATUS
+// ==========================================
+
+function SecurityPanel() {
+  const auth = useAuth();
+
+  const identityVerified =
+    auth.hasVerifiedIdentity === true;
+
+  return (
+    <DashboardCard className="p-5">
+      <div className="mb-5 flex items-center gap-3">
+        <div
+          className="flex size-12 items-center justify-center rounded-2xl border"
+          style={{
+            color: "var(--app-accent)",
+            ...GOLD_BORDER,
+          }}
+        >
+          <ShieldCheck size={24} />
+        </div>
+
+        <div>
+          <h2 className="text-sm font-semibold">
+            Account security
+          </h2>
+
+          <p className="app-muted mt-1 text-[10px]">
+            Authentication and system status
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <span className="app-muted text-xs">
+            Identity
+          </span>
+
+          <span
+            className="text-xs font-medium"
+            style={{
+              color: identityVerified
+                ? "#10b981"
+                : "var(--app-accent)",
+            }}
+          >
+            {identityVerified
+              ? "Session verified"
+              : "Not verified"}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="app-muted text-xs">
+            Email verification
+          </span>
+
+          <span className="text-xs font-medium">
+            {identityVerified &&
+              auth.emailVerified
+                ? "Verified"
+                : "Not confirmed"}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="app-muted text-xs">
+            Session assurance
+          </span>
+
+          <span className="text-xs font-medium">
+            {identityVerified
+              ? String(
+                  auth.assuranceLevel || "Unknown"
+                ).toUpperCase()
+              : "Unavailable"}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="app-muted text-xs">
+            Real financial operations
+          </span>
+
+          <span className="flex items-center gap-1 text-xs font-medium">
+            <LockKeyhole size={12} />
+            Disabled
+          </span>
+        </div>
+      </div>
+
+      <Link
+        href="/settings"
+        className="glass-button mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs font-medium"
+      >
+        <Settings size={16} />
+
+        Application settings
+
+        <ArrowRight size={15} />
+      </Link>
+    </DashboardCard>
+  );
+}
+
+// ==========================================
+// 17. DEMONSTRATION DISCLOSURE
+// ==========================================
+
+function DemoDisclosure() {
+  return (
+    <div
+      className="flex items-start gap-3 rounded-2xl border p-4"
+      style={{
+        ...GOLD_BORDER,
+
+        background:
+          "color-mix(in srgb, var(--app-accent) 4%, transparent)",
+      }}
+    >
+      <AlertCircle
+        size={20}
+        className="gold-text shrink-0"
+      />
+
+      <div>
+        <p className="text-xs font-semibold">
+          Demonstration environment
+        </p>
+
+        <p className="app-muted mt-2 text-[11px] leading-relaxed">
+          Wallet balances, market prices,
+          candles and exchange rates may be
+          synthetic or illustrative.
+          Real trading, deposits and
+          withdrawals are not enabled.
+          This dashboard must not be used
+          as a live financial data source.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 18. MAIN HOME DASHBOARD
+// ==========================================
+
+export default function HomePage() {
+  const auth = useAuth();
+
+  const marketContext = useMarket();
+
+  const wallet = useWallet();
+
+  const currency = useCurrency();
+
+  const {
+    ready: preferencesReady,
+    animationsEnabled,
+  } = useAppPreferences();
+
+  const accountReady =
+    auth.ready &&
+    !auth.isVerifying &&
+    auth.hasVerifiedIdentity &&
+    auth.canAccessAccount &&
+    auth.emailVerified &&
+    !auth.requiresMfa &&
+    !auth.recoveryMode;
+
+  const loading =
+    !preferencesReady ||
+    !auth.ready ||
+    auth.isVerifying;
+
+  // Frontend display guard only.
+  // Server-side authorization remains required.
+
+  if (loading) {
+    return (
+      <div
+        role="status"
+        className="flex min-h-[65dvh] flex-col items-center justify-center gap-4"
+      >
+        <LoaderCircle
+          size={36}
+          className="gold-text motion-safe:animate-spin"
+        />
+
+        <p className="app-muted text-sm">
+          Preparing your trading workspace...
+        </p>
+      </div>
+    );
+  }
+
+  if (!accountReady) {
+    const destination =
+      auth.hasVerifiedIdentity &&
+      auth.requiresMfa
+        ? "/auth/mfa"
+        : auth.hasVerifiedIdentity &&
+          auth.recoveryMode
+          ? "/reset-password"
+          : auth.hasVerifiedIdentity &&
+            !auth.emailVerified
+            ? "/verify-email"
+            : "/login";
+
+    return (
+      <div className="mx-auto flex min-h-[65dvh] max-w-md items-center px-4">
+        <DashboardCard
+          gold
+          className="w-full space-y-5 p-7 text-center"
+        >
+          <ShieldCheck
+            size={42}
+            className="gold-text mx-auto"
+          />
+
+          <h1 className="text-xl font-semibold">
+            Account verification required
+          </h1>
+
+          <p className="app-muted text-sm leading-relaxed">
+            Complete authentication before
+            accessing your trading workspace.
+          </p>
+
+          <Link
+            href={destination}
+            className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+          >
+            Continue securely
+            <ArrowRight size={18} />
+          </Link>
+        </DashboardCard>
+      </div>
+    );
+  }
+
+  return (
+    <MotionConfig
+      reducedMotion={
+        animationsEnabled
+          ? "user"
+          : "always"
+      }
+    >
+      <main className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6">
+
+        <DashboardHeader />
+
+        <motion.div
+          initial={
+            animationsEnabled
+              ? { opacity: 0, y: 10 }
+              : false
+          }
+          animate={{
+            opacity: 1,
+            y: 0,
+          }}
+          transition={{
+            duration:
+              animationsEnabled ? 0.3 : 0,
+          }}
+          className="space-y-6"
+        >
+
+          {/* WELCOME */}
+
+          <WelcomeSection />
+
+          {/* WALLET AND QUICK ACTIONS */}
+
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[1.4fr_1fr]">
+            <BalanceCard
+              wallet={wallet}
+              currency={currency}
+            />
+
+            <div className="flex min-w-0 flex-col gap-4">
+              <QuickActions />
+
+              <DemoDisclosure />
+            </div>
+          </div>
+
+          {/* MARKET OVERVIEW */}
+
+          <MarketOverview
+            markets={marketContext.markets}
+          />
+
+          {/* CHART AND MARKET EXPLORER */}
+
+          <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[1.15fr_1fr]">
+            <ChartSection
+              marketContext={marketContext}
+            />
+
+            <MarketExplorer
+              marketContext={marketContext}
+            />
+          </div>
+
+          {/* SECURITY */}
+
+          <SecurityPanel />
+
+          {/* DASHBOARD FOOTER */}
+
+          <footer
+            className="space-y-3 border-t py-5 text-center"
+            style={{
+              borderColor: "var(--app-border)",
+            }}
+          >
+            <p className="gold-text flex items-center justify-center gap-2 text-[10px] font-semibold tracking-[0.18em]">
+              <Activity size={14} />
+
+              SPL TRADEX PRO
+            </p>
+
+            <p className="app-muted text-[10px]">
+              Professional crypto and forex
+              trading workspace
+            </p>
+          </footer>
+
+        </motion.div>
+      </main>
+    </MotionConfig>
   );
 }
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM DASHBOARD V2
+// ULTRA PREMIUM HOME DASHBOARD V3
 // ==========================================
