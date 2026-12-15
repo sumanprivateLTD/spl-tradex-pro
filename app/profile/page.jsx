@@ -2,7 +2,7 @@
 "use client";
 
 // SPL TRADEX PRO
-// ADVANCED PREMIUM PROFILE V1.4
+// ADVANCED PREMIUM PROFILE V1.5
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -48,6 +48,10 @@ import {
   Clock3,
   Globe,
   ChartCandlestick,
+  CreditCard,
+  Bitcoin,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -59,12 +63,12 @@ import { useAppPreferences } from "@/context/AppPreferencesContext";
 // ==========================================
 
 const CONFIG = Object.freeze({
-  version: "1.4",
+  version: "1.5",
   personalInformationReady: true,
   identityVerificationReady: true,
   securityCenterReady: true,
   devicesReady: true,
-  paymentMethodsReady: false,
+  paymentMethodsReady: true,
   walletReady: false,
   portfolioReady: false,
   ordersReady: false,
@@ -79,6 +83,7 @@ const CONFIG = Object.freeze({
   legalPagesReady: true,
   realTradingEnabled: false,
   realWalletEnabled: false,
+  realPaymentsEnabled: false,
 });
 
 // ==========================================
@@ -121,7 +126,7 @@ const SECTIONS = [
       [
         Landmark,
         "Bank & Payment Methods",
-        "Manage verified payment accounts",
+        "Explore bank accounts and payment services",
         "/profile/payment-methods",
         CONFIG.paymentMethodsReady,
       ],
@@ -259,7 +264,26 @@ function formatDate(value) {
 }
 
 // ==========================================
-// 04. PREMIUM FEATURE CARD
+// 04. PREMIUM STATUS LABEL
+// ==========================================
+
+function Status({ children, color }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold"
+      style={{
+        color,
+        background: `${color}10`,
+        borderColor: `${color}30`,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+// ==========================================
+// 05. PREMIUM FEATURE CARD
 // ==========================================
 
 function FeatureCard({
@@ -352,7 +376,7 @@ function FeatureCard({
 }
 
 // ==========================================
-// 05. ACCOUNT OVERVIEW CARD
+// 06. ACCOUNT OVERVIEW CARD
 // ==========================================
 
 function OverviewCard({
@@ -419,7 +443,7 @@ function OverviewCard({
 }
 
 // ==========================================
-// 06. PREMIUM SHORTCUT CARD
+// 07. PREMIUM SHORTCUT CARD
 // ==========================================
 
 function ShortcutCard({
@@ -446,6 +470,15 @@ function ShortcutCard({
           : "linear-gradient(145deg,#fff7e3,#ffffff 70%)",
       }}
     >
+      <div
+        aria-hidden="true"
+        className="absolute left-8 right-8 top-0 h-px"
+        style={{
+          background:
+            "linear-gradient(90deg,transparent,#d4af37,transparent)",
+        }}
+      />
+
       <div className="flex items-start gap-4">
         <div
           className="flex size-14 shrink-0 items-center justify-center rounded-2xl border"
@@ -512,7 +545,202 @@ function ShortcutCard({
 }
 
 // ==========================================
-// 07. QUICK PREFERENCE BUTTON
+// 08. INFORMATION TILE
+// ==========================================
+
+function InfoTile({
+  icon: Icon,
+  label,
+  value,
+  gold,
+  color,
+}) {
+  return (
+    <div
+      className="min-w-0 space-y-3 rounded-xl border p-3"
+      style={{
+        background: `${gold}05`,
+        borderColor: `${gold}25`,
+      }}
+    >
+      {Icon && (
+        <Icon
+          size={21}
+          style={{ color: gold }}
+        />
+      )}
+
+      <p className="app-muted text-[10px]">
+        {label}
+      </p>
+
+      <p
+        className="break-words text-sm font-semibold"
+        style={{ color: color || undefined }}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+// ==========================================
+// 09. FINANCIAL MANAGEMENT SHORTCUT
+// ==========================================
+
+function FinancialShortcut({
+  gold,
+  dark,
+  warning,
+  cardStyle,
+  feedback,
+  currency,
+}) {
+  return (
+    <ShortcutCard
+      icon={Landmark}
+      eyebrow="Financial Account Management"
+      title="Bank & Payment Methods"
+      description="Explore bank account verification, supported payment categories and future financial services."
+      notice="Bank registration, real deposits and withdrawals remain unavailable until secure backend and approved provider integrations are completed."
+      buttonLabel="Manage Bank & Payment Methods"
+      href="/profile/payment-methods"
+      gold={gold}
+      dark={dark}
+      cardStyle={cardStyle}
+      feedback={feedback}
+    >
+      <div
+        className="relative overflow-hidden rounded-2xl border p-4"
+        style={{
+          background: dark
+            ? "linear-gradient(135deg,#342919,#17181a)"
+            : "linear-gradient(135deg,#fff0ca,#ffffff)",
+          borderColor: `${gold}35`,
+        }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-5 -bottom-8 opacity-[0.07]"
+          style={{ color: gold }}
+        >
+          <Landmark size={140} />
+        </div>
+
+        <div className="relative space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <span
+              className="text-[10px] font-bold tracking-widest"
+              style={{ color: gold }}
+            >
+              SPL FINANCIAL SERVICES
+            </span>
+
+            <ShieldCheck
+              size={22}
+              style={{ color: gold }}
+            />
+          </div>
+
+          <p className="app-muted text-[11px]">
+            Linked Bank Account
+          </p>
+
+          <h3 className="text-xl font-bold">
+            Unavailable
+          </h3>
+
+          <Status color={warning}>
+            <Clock3 size={11} />
+            Integration pending
+          </Status>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <InfoTile
+          icon={ShieldCheck}
+          label="Bank verification"
+          value="Unavailable"
+          gold={gold}
+          color={warning}
+        />
+
+        <InfoTile
+          icon={Globe}
+          label="Display currency"
+          value={currency}
+          gold={gold}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {[
+          [ArrowDownLeft, "Deposit"],
+          [ArrowUpRight, "Withdrawal"],
+        ].map(([Icon, label]) => (
+          <div
+            key={label}
+            aria-disabled="true"
+            className="space-y-3 rounded-xl border p-3"
+            style={{
+              borderColor: `${gold}20`,
+              background: `${gold}05`,
+            }}
+          >
+            <Icon
+              size={23}
+              style={{ color: gold }}
+            />
+
+            <p className="text-xs font-semibold">
+              {label}
+            </p>
+
+            <span className="app-muted flex items-center gap-1 text-[10px]">
+              <LockKeyhole size={11} />
+              Unavailable
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div
+        className="grid grid-cols-4 gap-2 rounded-xl border p-3"
+        style={{ borderColor: `${gold}20` }}
+      >
+        {[
+          [Landmark, "Bank"],
+          [CreditCard, "Card"],
+          [Bitcoin, "Crypto"],
+          [Wallet, "Wallet"],
+        ].map(([Icon, label]) => (
+          <div
+            key={label}
+            className="flex flex-col items-center gap-2 text-center"
+          >
+            <Icon
+              size={20}
+              style={{ color: gold }}
+            />
+
+            <span className="app-muted text-[10px]">
+              {label}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <p className="app-muted text-[10px] leading-relaxed">
+        Payment categories are planned integrations.
+        Display currency is not a settlement currency guarantee.
+      </p>
+    </ShortcutCard>
+  );
+}
+
+// ==========================================
+// 10. QUICK PREFERENCE BUTTON
 // ==========================================
 
 function PreferenceButton({
@@ -545,7 +773,7 @@ function PreferenceButton({
 }
 
 // ==========================================
-// 08. SECURE LOGOUT DIALOG
+// 11. SECURE LOGOUT DIALOG
 // ==========================================
 
 function LogoutDialog({
@@ -591,7 +819,10 @@ function LogoutDialog({
     >
       <div className="space-y-5 text-center">
         <div className="mx-auto flex size-16 items-center justify-center rounded-2xl border border-red-500/25 bg-red-500/10">
-          <LogOut size={30} className="text-red-500" />
+          <LogOut
+            size={30}
+            className="text-red-500"
+          />
         </div>
 
         <h2
@@ -611,7 +842,10 @@ function LogoutDialog({
         </p>
 
         {error && (
-          <p role="alert" className="text-xs text-red-500">
+          <p
+            role="alert"
+            className="text-xs text-red-500"
+          >
             {error}
           </p>
         )}
@@ -649,7 +883,7 @@ function LogoutDialog({
 }
 
 // ==========================================
-// 09. MAIN PROFILE PAGE
+// 12. MAIN PROFILE PAGE
 // ==========================================
 
 export default function ProfilePage() {
@@ -678,6 +912,7 @@ export default function ProfilePage() {
 
   const dark = preferences.theme === "dark";
   const privacyMode = preferences.privacyMode;
+  const currency = preferences.currency || "USD";
 
   const gold = dark ? "#efc872" : "#94651d";
   const green = dark ? "#4ade80" : "#15803d";
@@ -699,6 +934,10 @@ export default function ProfilePage() {
     auth.isBusy ||
     auth.isVerifying
   );
+
+  // ========================================
+  // 13. VERIFIED ACCOUNT PROTECTION
+  // ========================================
 
   const verified = Boolean(
     auth.ready &&
@@ -729,7 +968,7 @@ export default function ProfilePage() {
   ).slice(0, 3);
 
   // ========================================
-  // 10. ACCOUNT SECURITY STATUS
+  // 14. SECURITY ASSESSMENT
   // ========================================
 
   const securityComplete =
@@ -769,7 +1008,7 @@ export default function ProfilePage() {
         : "Unavailable";
 
   // ========================================
-  // 11. CURRENT DEVICE INFORMATION
+  // 15. CURRENT DEVICE INFORMATION
   // ========================================
 
   const device = security.device;
@@ -790,7 +1029,7 @@ export default function ProfilePage() {
       : "Unavailable";
 
   // ========================================
-  // 12. ACCOUNT LIFECYCLE
+  // 16. ACCOUNT LIFECYCLE
   // ========================================
 
   useEffect(() => {
@@ -863,7 +1102,7 @@ export default function ProfilePage() {
   ]);
 
   // ========================================
-  // 13. ACCOUNT REFRESH
+  // 17. ACCOUNT REFRESH
   // ========================================
 
   async function handleRefresh() {
@@ -898,7 +1137,6 @@ export default function ProfilePage() {
       if (result?.success === false) {
         throw new Error("Account refresh failed");
       }
-
     } catch {
       if (
         mounted.current &&
@@ -911,7 +1149,6 @@ export default function ProfilePage() {
 
         void feedback("error");
       }
-
     } finally {
       operationLock.current = false;
 
@@ -922,7 +1159,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 14. COPY ACCOUNT ID
+  // 18. COPY ACCOUNT ID
   // ========================================
 
   async function handleCopy() {
@@ -952,7 +1189,6 @@ export default function ProfilePage() {
 
         void feedback("success");
       }
-
     } catch {
       if (
         mounted.current &&
@@ -967,7 +1203,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 15. SECURE LOGOUT
+  // 19. SECURE LOGOUT
   // ========================================
 
   async function handleLogout() {
@@ -1008,7 +1244,6 @@ export default function ProfilePage() {
       void feedback("success");
 
       router.replace("/login");
-
     } catch {
       if (
         mounted.current &&
@@ -1020,7 +1255,6 @@ export default function ProfilePage() {
 
         void feedback("error");
       }
-
     } finally {
       operationLock.current = false;
 
@@ -1031,7 +1265,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 16. LOADING SCREEN
+  // 20. LOADING SCREEN
   // ========================================
 
   if (
@@ -1071,7 +1305,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 17. ACCOUNT PROTECTION
+  // 21. PROTECTED ACCOUNT FALLBACK
   // ========================================
 
   if (!verified) {
@@ -1131,7 +1365,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 18. MAIN PREMIUM INTERFACE
+  // 22. PREMIUM MAIN INTERFACE
   // ========================================
 
   const featureProps = {
@@ -1184,7 +1418,9 @@ export default function ProfilePage() {
               <Link
                 href="/"
                 aria-label="Back to dashboard"
-                onClick={() => void feedback("navigation")}
+                onClick={() =>
+                  void feedback("navigation")
+                }
                 className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl"
               >
                 <ArrowLeft size={20} />
@@ -1196,7 +1432,7 @@ export default function ProfilePage() {
                 </h1>
 
                 <p className="app-muted text-[11px]">
-                  Account control center
+                  Account Control Center
                 </p>
               </div>
             </div>
@@ -1220,6 +1456,8 @@ export default function ProfilePage() {
             </button>
           </header>
 
+          {/* NETWORK STATUS */}
+
           {!auth.online && (
             <p
               role="status"
@@ -1233,6 +1471,8 @@ export default function ProfilePage() {
               operations may be unavailable.
             </p>
           )}
+
+          {/* OPERATION MESSAGE */}
 
           {message && (
             <p
@@ -1291,7 +1531,9 @@ export default function ProfilePage() {
                 <Link
                   href="/profile/personal-information"
                   aria-label="Open personal information"
-                  onClick={() => void feedback("navigation")}
+                  onClick={() =>
+                    void feedback("navigation")
+                  }
                   className="flex size-[74px] shrink-0 items-center justify-center rounded-[24px] border text-2xl font-bold"
                   style={{
                     background:
@@ -1316,17 +1558,10 @@ export default function ProfilePage() {
                     {accountEmail}
                   </p>
 
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px]"
-                    style={{
-                      color: green,
-                      background: `${green}10`,
-                      borderColor: `${green}30`,
-                    }}
-                  >
+                  <Status color={green}>
                     <CheckCircle2 size={12} />
                     Email verified
-                  </span>
+                  </Status>
                 </div>
               </div>
 
@@ -1396,7 +1631,9 @@ export default function ProfilePage() {
 
               <Link
                 href="/profile/personal-information"
-                onClick={() => void feedback("navigation")}
+                onClick={() =>
+                  void feedback("navigation")
+                }
                 className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
                 style={{ color: gold }}
               >
@@ -1448,7 +1685,7 @@ export default function ProfilePage() {
               <OverviewCard
                 icon={Globe}
                 title="Display currency"
-                value={preferences.currency || "USD"}
+                value={currency}
                 description="Application preference"
                 {...shortcutProps}
               />
@@ -1484,49 +1721,34 @@ export default function ProfilePage() {
               {...shortcutProps}
             >
               <div className="grid grid-cols-2 gap-3">
-                <div
-                  className="space-y-2 rounded-xl border p-3"
-                  style={{ borderColor: `${gold}25` }}
-                >
-                  <p className="app-muted text-[10px]">
-                    Security assessment
-                  </p>
-
-                  <p
-                    className="text-lg font-bold"
-                    style={{ color: gold }}
-                  >
-                    {securityScore === null
+                <InfoTile
+                  icon={ShieldCheck}
+                  label="Security assessment"
+                  value={
+                    securityScore === null
                       ? "Unavailable"
-                      : `${securityScore}/100`}
-                  </p>
-                </div>
+                      : `${securityScore}/100`
+                  }
+                  gold={gold}
+                  color={gold}
+                />
 
-                <div
-                  className="space-y-2 rounded-xl border p-3"
-                  style={{ borderColor: `${gold}25` }}
-                >
-                  <p className="app-muted text-[10px]">
-                    Two-factor authentication
-                  </p>
-
-                  <p
-                    className="text-sm font-semibold"
-                    style={{
-                      color:
-                        mfaEnabled === true
-                          ? green
-                          : warning,
-                    }}
-                  >
-                    {mfaStatus}
-                  </p>
-                </div>
+                <InfoTile
+                  icon={Fingerprint}
+                  label="Two-factor authentication"
+                  value={mfaStatus}
+                  gold={gold}
+                  color={
+                    mfaEnabled === true
+                      ? green
+                      : warning
+                  }
+                />
               </div>
             </ShortcutCard>
           )}
 
-          {/* NEW DEVICES & SESSIONS V1.4 */}
+          {/* DEVICES & SESSIONS */}
 
           {CONFIG.devicesReady && (
             <ShortcutCard
@@ -1540,34 +1762,19 @@ export default function ProfilePage() {
               {...shortcutProps}
             >
               <div className="grid grid-cols-2 gap-3">
-                <div
-                  className="space-y-2 rounded-xl border p-3"
-                  style={{ borderColor: `${gold}25` }}
-                >
-                  <p className="app-muted text-[10px]">
-                    Current browser
-                  </p>
+                <InfoTile
+                  icon={Globe}
+                  label="Current browser"
+                  value={browser}
+                  gold={gold}
+                />
 
-                  <p
-                    className="break-words text-sm font-semibold"
-                    style={{ color: gold }}
-                  >
-                    {browser}
-                  </p>
-                </div>
-
-                <div
-                  className="space-y-2 rounded-xl border p-3"
-                  style={{ borderColor: `${gold}25` }}
-                >
-                  <p className="app-muted text-[10px]">
-                    Operating system
-                  </p>
-
-                  <p className="break-words text-sm font-semibold">
-                    {operatingSystem}
-                  </p>
-                </div>
+                <InfoTile
+                  icon={Smartphone}
+                  label="Operating system"
+                  value={operatingSystem}
+                  gold={gold}
+                />
               </div>
 
               <div
@@ -1578,14 +1785,21 @@ export default function ProfilePage() {
                   Current account session
                 </span>
 
-                <span
-                  className="text-xs font-semibold"
-                  style={{ color: green }}
-                >
+                <Status color={green}>
                   Authenticated
-                </span>
+                </Status>
               </div>
             </ShortcutCard>
+          )}
+
+          {/* NEW FINANCIAL MANAGEMENT V1.5 */}
+
+          {CONFIG.paymentMethodsReady && (
+            <FinancialShortcut
+              {...shortcutProps}
+              warning={warning}
+              currency={currency}
+            />
           )}
 
           {/* QUICK PREFERENCES */}
@@ -1601,7 +1815,9 @@ export default function ProfilePage() {
             <div className="grid grid-cols-3 gap-3">
               <PreferenceButton
                 icon={dark ? Sun : Moon}
-                label={dark ? "Light mode" : "Dark mode"}
+                label={
+                  dark ? "Light mode" : "Dark mode"
+                }
                 gold={gold}
                 animationsEnabled={animationsEnabled}
                 onClick={() => {
@@ -1613,7 +1829,9 @@ export default function ProfilePage() {
               <PreferenceButton
                 icon={privacyMode ? EyeOff : Eye}
                 label={
-                  privacyMode ? "Privacy on" : "Privacy off"
+                  privacyMode
+                    ? "Privacy on"
+                    : "Privacy off"
                 }
                 pressed={privacyMode}
                 gold={gold}
@@ -1625,14 +1843,20 @@ export default function ProfilePage() {
               />
 
               <PreferenceButton
-                icon={preferences.sound ? Volume2 : VolumeX}
+                icon={
+                  preferences.sound ? Volume2 : VolumeX
+                }
                 label={
-                  preferences.sound ? "Sound on" : "Sound off"
+                  preferences.sound
+                    ? "Sound on"
+                    : "Sound off"
                 }
                 pressed={preferences.sound}
                 gold={gold}
                 animationsEnabled={animationsEnabled}
-                onClick={() => setSound(!preferences.sound)}
+                onClick={() =>
+                  setSound(!preferences.sound)
+                }
               />
             </div>
           </section>
@@ -1759,9 +1983,10 @@ export default function ProfilePage() {
             />
 
             <p className="app-muted text-xs leading-relaxed">
-              Real-money trading, deposits, withdrawals
-              and identity verification processing remain
-              unavailable until the required backend and
+              Real-money trading, deposits, withdrawals,
+              bank account registration and identity
+              verification processing remain unavailable
+              until required backend, provider and
               compliance integrations are completed.
             </p>
           </div>
@@ -1815,5 +2040,5 @@ export default function ProfilePage() {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM PROFILE V1.4
+// ADVANCED PREMIUM PROFILE V1.5
 // ==========================================
