@@ -3,14 +3,9 @@
 
 // ==========================================
 // SPL TRADEX PRO
-// ADVANCED GLOBAL NAVIGATION SYSTEM
-// VERSION 2.0
+// ADVANCED PREMIUM NAVIGATION SYSTEM
+// VERSION 3.0
 // ==========================================
-
-import {
-  useEffect,
-  useState,
-} from "react";
 
 import Link from "next/link";
 
@@ -21,18 +16,18 @@ import {
 import {
   motion,
   MotionConfig,
+  LayoutGroup,
 } from "motion/react";
 
 import {
   House,
-  TrendingUp,
+  ChartCandlestick,
   ArrowLeftRight,
   Wallet,
-  Settings,
+  UserRound,
   Moon,
   Sun,
   LockKeyhole,
-  ChartCandlestick,
 } from "lucide-react";
 
 import {
@@ -43,98 +38,146 @@ import {
 // 01. CENTRAL NAVIGATION CONFIGURATION
 // ==========================================
 
+const NAVIGATION_CONFIG = Object.freeze({
+  version: "3.0",
+
+  homeReady: true,
+
+  marketsReady: true,
+
+  tradeReady: false,
+
+  walletReady: false,
+
+  profileReady: true,
+});
+
+// ==========================================
+// 02. PERMANENT NAVIGATION STRUCTURE
+// ==========================================
+
 const NAVIGATION_ITEMS = [
   {
     id: "home",
+
     label: "Home",
+
     icon: House,
+
     href: "/",
-    enabled: true,
+
+    enabled:
+      NAVIGATION_CONFIG.homeReady,
   },
 
   {
     id: "markets",
+
     label: "Markets",
-    icon: TrendingUp,
-    href: "/#markets",
-    enabled: true,
+
+    icon: ChartCandlestick,
+
+    href: "/markets",
+
+    enabled:
+      NAVIGATION_CONFIG.marketsReady,
   },
 
   {
     id: "trade",
+
     label: "Trade",
+
     icon: ArrowLeftRight,
+
     href: "/trade",
-    enabled: false,
+
+    enabled:
+      NAVIGATION_CONFIG.tradeReady,
   },
 
   {
     id: "wallet",
+
     label: "Wallet",
+
     icon: Wallet,
+
     href: "/wallet",
-    enabled: false,
+
+    enabled:
+      NAVIGATION_CONFIG.walletReady,
   },
 
   {
-    id: "settings",
-    label: "Settings",
-    icon: Settings,
-    href: "/settings",
-    enabled: true,
+    id: "profile",
+
+    label: "Profile",
+
+    icon: UserRound,
+
+    href: "/profile",
+
+    enabled:
+      NAVIGATION_CONFIG.profileReady,
   },
 ];
 
 // ==========================================
-// 02. NAVIGATION ROUTE MATCHING
+// 03. ROUTE MATCHING UTILITIES
 // ==========================================
 
-function getActiveNavigation(
+function matchesRoute(
   pathname,
-  hash
+  route
 ) {
+  return (
+    pathname === route ||
+    pathname.startsWith(`${route}/`)
+  );
+}
+
+function getActiveNavigation(pathname) {
+  if (pathname === "/") {
+    return "home";
+  }
+
   if (
-    pathname === "/markets" ||
-    pathname.startsWith("/markets/")
+    matchesRoute(pathname, "/markets") ||
+    matchesRoute(pathname, "/watchlist")
   ) {
     return "markets";
   }
 
   if (
-    pathname === "/trade" ||
-    pathname.startsWith("/trade/")
+    matchesRoute(pathname, "/trade")
   ) {
     return "trade";
   }
 
   if (
-    pathname === "/wallet" ||
-    pathname.startsWith("/wallet/")
+    matchesRoute(pathname, "/wallet")
   ) {
     return "wallet";
   }
 
   if (
-    pathname === "/settings" ||
-    pathname.startsWith("/settings/")
+    matchesRoute(pathname, "/profile") ||
+    matchesRoute(pathname, "/settings") ||
+    matchesRoute(pathname, "/portfolio") ||
+    matchesRoute(pathname, "/notifications") ||
+    matchesRoute(pathname, "/support") ||
+    matchesRoute(pathname, "/help") ||
+    matchesRoute(pathname, "/partner")
   ) {
-    return "settings";
+    return "profile";
   }
 
-  if (
-    pathname === "/" &&
-    hash === "#markets"
-  ) {
-    return "markets";
-  }
-
-  return pathname === "/"
-    ? "home"
-    : null;
+  return null;
 }
 
 // ==========================================
-// 03. PREMIUM NAVIGATION ITEM
+// 04. PREMIUM NAVIGATION ITEM
 // ==========================================
 
 function NavigationItem({
@@ -142,21 +185,43 @@ function NavigationItem({
   active,
   animationsEnabled,
   onNavigate,
+  gold,
+  dark,
 }) {
   const Icon = item.icon;
 
-  const baseClass =
-    "relative isolate flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl px-1 py-2 text-[10px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] sm:text-xs";
+  const baseClass = `
+    relative
+    isolate
+    flex
+    min-h-[66px]
+    min-w-0
+    flex-col
+    items-center
+    justify-center
+    gap-1.5
+    overflow-hidden
+    rounded-[19px]
+    px-1
+    py-2
+    text-[10px]
+    font-medium
+    outline-none
+    transition-colors
+    focus-visible:ring-2
+    focus-visible:ring-[var(--app-accent)]
+    sm:text-xs
+  `;
 
   const content = (
     <>
-      {/* Animated active background */}
+      {/* PREMIUM ACTIVE BACKGROUND */}
 
-      {active && (
+      {active && item.enabled && (
         <motion.span
           layoutId={
             animationsEnabled
-              ? "spl-navigation-active"
+              ? "spl-premium-navigation-active"
               : undefined
           }
           initial={false}
@@ -164,84 +229,130 @@ function NavigationItem({
             animationsEnabled
               ? {
                   type: "spring",
+
                   stiffness: 380,
+
                   damping: 32,
                 }
-              : { duration: 0 }
+              : {
+                  duration: 0,
+                }
           }
-          className="pointer-events-none absolute inset-0 -z-10 rounded-2xl border"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 rounded-[19px] border"
           style={{
-            background:
-              "color-mix(in srgb, var(--app-accent) 12%, transparent)",
+            background: dark
+              ? "linear-gradient(145deg,#efc87220,#efc87208)"
+              : "linear-gradient(145deg,#d4af3720,#94651d08)",
 
-            borderColor:
-              "color-mix(in srgb, var(--app-accent) 24%, transparent)",
+            borderColor: `${gold}35`,
+
+            boxShadow: dark
+              ? "inset 0 1px 0 #efc87212"
+              : "inset 0 1px 0 #ffffff",
           }}
         />
       )}
 
-      {/* Navigation icon */}
+      {/* PREMIUM ICON CONTAINER */}
 
       <motion.span
         initial={false}
         animate={{
           scale:
-            active && animationsEnabled
-              ? 1.08
+            active &&
+            item.enabled &&
+            animationsEnabled
+              ? 1.1
               : 1,
 
           y:
-            active && animationsEnabled
+            active &&
+            item.enabled &&
+            animationsEnabled
               ? -1
               : 0,
         }}
         transition={{
           duration:
-            animationsEnabled ? 0.2 : 0,
+            animationsEnabled
+              ? 0.2
+              : 0,
         }}
-        className="relative flex items-center justify-center"
+        className="relative flex size-7 items-center justify-center"
       >
         <Icon
-          size={22}
-          strokeWidth={active ? 2.2 : 1.7}
+          size={23}
+          strokeWidth={
+            active ? 2.2 : 1.7
+          }
           aria-hidden="true"
         />
 
+        {/* UNAVAILABLE FEATURE LOCK */}
+
         {!item.enabled && (
-          <LockKeyhole
-            size={10}
-            className="absolute -right-2 -top-1"
+          <span
             aria-hidden="true"
-          />
+            className="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full"
+            style={{
+              background: dark
+                ? "#191a1d"
+                : "#ffffff",
+            }}
+          >
+            <LockKeyhole
+              size={10}
+              strokeWidth={2}
+            />
+          </span>
         )}
+
       </motion.span>
 
-      {/* Navigation label */}
+      {/* NAVIGATION LABEL */}
 
-      <span className="max-w-full truncate">
+      <span className="max-w-full truncate leading-none">
         {item.label}
       </span>
 
-      {/* Golden active indicator */}
+      {/* ULTRA GOLD ACTIVE INDICATOR */}
 
-      <span
+      <motion.span
         aria-hidden="true"
-        className="h-[3px] w-4 rounded-full"
-        style={{
-          background: active
-            ? "var(--app-accent)"
-            : "transparent",
+        initial={false}
+        animate={{
+          width:
+            active && item.enabled
+              ? 18
+              : 5,
 
-          boxShadow: active
-            ? "0 0 9px var(--app-accent)"
-            : "none",
+          opacity:
+            active && item.enabled
+              ? 1
+              : 0,
+        }}
+        transition={{
+          duration:
+            animationsEnabled
+              ? 0.2
+              : 0,
+        }}
+        className="h-[3px] rounded-full"
+        style={{
+          background: gold,
+
+          boxShadow:
+            `0 0 9px ${gold}80`,
         }}
       />
+
     </>
   );
 
-  // Upcoming pages remain disabled.
-  // This prevents navigation to missing routes.
+  // ========================================
+  // UNAVAILABLE PAGES
+  // ========================================
 
   if (!item.enabled) {
     return (
@@ -252,7 +363,9 @@ function NavigationItem({
         title={`${item.label} — Coming soon`}
         className={`${baseClass} cursor-not-allowed opacity-40`}
         style={{
-          color: "var(--app-text)",
+          color: dark
+            ? "#f6f4ef"
+            : "#17191f",
         }}
       >
         {content}
@@ -260,133 +373,251 @@ function NavigationItem({
     );
   }
 
+  // ========================================
+  // AVAILABLE NAVIGATION ROUTES
+  // ========================================
+
   return (
-    <Link
-      href={item.href}
-      aria-current={
-        active
-          ? item.id === "markets" &&
-            item.href.includes("#")
-            ? "location"
-            : "page"
+    <motion.div
+      className="min-w-0"
+      whileTap={
+        animationsEnabled
+          ? {
+              scale: 0.95,
+            }
           : undefined
       }
-      className={`${baseClass} transition-colors`}
-      style={{
-        color: active
-          ? "var(--app-accent)"
-          : "var(--app-text)",
-      }}
-      onClick={(event) => {
-        if (
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey ||
-          event.button !== 0
-        ) {
-          return;
-        }
-
-        onNavigate(item);
-      }}
     >
-      {content}
-    </Link>
+      <Link
+        href={item.href}
+        aria-current={
+          active
+            ? "page"
+            : undefined
+        }
+        className={baseClass}
+        style={{
+          color: active
+            ? gold
+            : dark
+              ? "#a9abb1"
+              : "#62656e",
+        }}
+        onClick={(event) => {
+          if (
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button !== 0
+          ) {
+            return;
+          }
+
+          onNavigate(item);
+        }}
+      >
+        {content}
+      </Link>
+    </motion.div>
   );
 }
 
 // ==========================================
-// 04. GLOBAL NAVIGATION COMPONENT
+// 05. DESKTOP BRAND COMPONENT
+// ==========================================
+
+function DesktopBrand({
+  gold,
+  feedback,
+}) {
+  return (
+    <div className="mb-3 hidden flex-col items-center gap-2 pt-2 lg:flex">
+
+      <Link
+        href="/"
+        aria-label="SPL Tradex Pro home"
+        onClick={() => {
+          void feedback("navigation");
+        }}
+        className="flex size-12 items-center justify-center rounded-2xl border"
+        style={{
+          background:
+            "linear-gradient(145deg,#fff0b5,#d4af37,#9e6e22)",
+
+          borderColor: "#e8c878",
+
+          color: "#08090b",
+
+          boxShadow:
+            "0 5px 20px rgba(212,175,55,0.22)",
+        }}
+      >
+        <ChartCandlestick
+          size={26}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      </Link>
+
+      <span
+        className="text-[10px] font-bold tracking-widest"
+        style={{
+          color: gold,
+        }}
+      >
+        SPL PRO
+      </span>
+
+      <div
+        className="mt-2 w-full border-t"
+        style={{
+          borderColor: `${gold}25`,
+        }}
+      />
+
+    </div>
+  );
+}
+
+// ==========================================
+// 06. DESKTOP QUICK THEME CONTROL
+// ==========================================
+
+function DesktopThemeControl({
+  dark,
+  gold,
+  toggleTheme,
+  feedback,
+  animationsEnabled,
+}) {
+  const ThemeIcon = dark
+    ? Sun
+    : Moon;
+
+  return (
+    <div className="mt-3 hidden flex-col items-center gap-3 pb-1 lg:flex">
+
+      <div
+        className="w-full border-t"
+        style={{
+          borderColor: `${gold}25`,
+        }}
+      />
+
+      <motion.button
+        type="button"
+        aria-label={
+          dark
+            ? "Switch to light theme"
+            : "Switch to dark theme"
+        }
+        title={
+          dark
+            ? "Premium White & Gold"
+            : "Black & Ultra Gold"
+        }
+        whileTap={
+          animationsEnabled
+            ? {
+                scale: 0.92,
+              }
+            : undefined
+        }
+        onClick={() => {
+          void feedback("click");
+
+          toggleTheme();
+        }}
+        className="flex size-11 items-center justify-center rounded-xl border"
+        style={{
+          color: gold,
+
+          borderColor: `${gold}30`,
+
+          background: dark
+            ? "#101113"
+            : "#ffffff",
+        }}
+      >
+        <ThemeIcon
+          size={21}
+          aria-hidden="true"
+        />
+      </motion.button>
+
+      <span className="app-muted text-[9px] tracking-wider">
+        PRO EDITION
+      </span>
+
+    </div>
+  );
+}
+
+// ==========================================
+// 07. MAIN NAVIGATION COMPONENT
 // ==========================================
 
 export default function BottomNavigation() {
-  const pathname = usePathname() || "/";
+  const pathname =
+    usePathname() || "/";
 
   const {
     preferences,
+
     animationsEnabled,
+
     toggleTheme,
+
     feedback,
   } = useAppPreferences();
 
-  const [hash, setHash] = useState("");
+  const dark =
+    preferences.theme === "dark";
+
+  const gold = dark
+    ? "#efc872"
+    : "#94651d";
 
   // ========================================
-  // 05. SYNCHRONIZE URL HASH
-  // ========================================
-
-  useEffect(() => {
-    function synchronizeHash() {
-      setHash(window.location.hash);
-    }
-
-    synchronizeHash();
-
-    window.addEventListener(
-      "hashchange",
-      synchronizeHash
-    );
-
-    window.addEventListener(
-      "popstate",
-      synchronizeHash
-    );
-
-    return () => {
-      window.removeEventListener(
-        "hashchange",
-        synchronizeHash
-      );
-
-      window.removeEventListener(
-        "popstate",
-        synchronizeHash
-      );
-    };
-  }, [pathname]);
-
-  // ========================================
-  // 06. ACTIVE NAVIGATION STATE
+  // 08. ACTIVE NAVIGATION STATE
   // ========================================
 
   const activeItem =
-    getActiveNavigation(pathname, hash);
+    getActiveNavigation(pathname);
 
   // ========================================
-  // 07. NAVIGATION FEEDBACK
+  // 09. NAVIGATION SOUND AND HAPTICS
   // ========================================
 
   function handleNavigation(item) {
-    if (!item.enabled) return;
+    if (!item.enabled) {
+      return;
+    }
 
     if (item.id !== activeItem) {
       void feedback("navigation");
     }
-
-    const nextHash = item.href.includes("#")
-      ? `#${item.href.split("#")[1]}`
-      : "";
-
-    setHash(nextHash);
   }
 
   // ========================================
-  // 08. THEME QUICK SWITCH
+  // 10. PREMIUM LIQUID GLASS STYLE
   // ========================================
 
-  function handleThemeChange() {
-    void feedback("click");
-    toggleTheme();
-  }
+  const navigationStyle = {
+    background: dark
+      ? "rgba(25,26,29,0.94)"
+      : "rgba(255,255,255,0.94)",
 
-  const ThemeIcon =
-    preferences.theme === "dark"
-      ? Sun
-      : Moon;
+    borderColor: `${gold}35`,
+
+    boxShadow: dark
+      ? "0 12px 40px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.04)"
+      : "0 12px 40px rgba(148,101,29,0.12), inset 0 1px 0 rgba(255,255,255,0.9)",
+  };
 
   // ========================================
-  // 09. RESPONSIVE NAVIGATION UI
+  // 11. RESPONSIVE NAVIGATION INTERFACE
   // ========================================
 
   return (
@@ -397,157 +628,95 @@ export default function BottomNavigation() {
           : "always"
       }
     >
-      <nav
-        aria-label="Main navigation"
-        className="
-          fixed
-          bottom-[max(12px,env(safe-area-inset-bottom))]
-          left-1/2
-          z-40
-          w-[94%]
-          max-w-md
-          -translate-x-1/2
-          rounded-[26px]
-          border
-          p-1.5
-          backdrop-blur-2xl
-          lg:bottom-auto
-          lg:left-4
-          lg:top-1/2
-          lg:w-24
-          lg:translate-x-0
-          lg:-translate-y-1/2
-          lg:p-2
-        "
-        style={{
-          background:
-            "color-mix(in srgb, var(--app-surface) 92%, transparent)",
+      <LayoutGroup id="spl-main-navigation">
 
-          borderColor:
-            "color-mix(in srgb, var(--app-accent) 24%, var(--app-border))",
+        <nav
+          aria-label="Main navigation"
+          className="
+            fixed
+            bottom-[max(12px,env(safe-area-inset-bottom))]
+            left-1/2
+            z-40
+            w-[94%]
+            max-w-md
+            -translate-x-1/2
+            rounded-[26px]
+            border
+            p-1.5
+            backdrop-blur-2xl
+            lg:bottom-auto
+            lg:left-4
+            lg:top-1/2
+            lg:w-24
+            lg:translate-x-0
+            lg:-translate-y-1/2
+            lg:p-2
+          "
+          style={navigationStyle}
+        >
 
-          boxShadow:
-            "0 12px 40px rgba(0,0,0,0.18)",
-        }}
-      >
-        {/* =================================
-            10. DESKTOP BRAND MARK
-        ================================= */}
+          {/* PREMIUM GOLD TOP HIGHLIGHT */}
 
-        <div className="mb-3 hidden flex-col items-center gap-2 pt-2 lg:flex">
-          <Link
-            href="/"
-            aria-label="SPL Tradex Pro home"
-            onClick={() => {
-              setHash("");
-              void feedback("navigation");
-            }}
-            className="flex h-12 w-12 items-center justify-center rounded-2xl"
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-10 right-10 top-0 h-px lg:left-3 lg:right-3"
             style={{
               background:
-                "linear-gradient(145deg, #fff0b5, #d4af37, #9e6e22)",
-
-              color: "#08090b",
-
-              boxShadow:
-                "0 5px 20px rgba(212,175,55,0.2)",
-            }}
-          >
-            <ChartCandlestick
-              size={25}
-              aria-hidden="true"
-            />
-          </Link>
-
-          <span
-            className="text-[10px] font-bold tracking-widest"
-            style={{
-              color: "var(--app-accent)",
-            }}
-          >
-            SPL PRO
-          </span>
-
-          <div
-            className="mt-2 w-full border-t"
-            style={{
-              borderColor:
-                "var(--app-border)",
-            }}
-          />
-        </div>
-
-        {/* =================================
-            11. MAIN NAVIGATION ITEMS
-        ================================= */}
-
-        <div className="grid grid-cols-5 gap-1 lg:grid-cols-1 lg:gap-2">
-          {NAVIGATION_ITEMS.map((item) => (
-            <NavigationItem
-              key={item.id}
-              item={item}
-              active={activeItem === item.id}
-              animationsEnabled={
-                animationsEnabled
-              }
-              onNavigate={handleNavigation}
-            />
-          ))}
-        </div>
-
-        {/* =================================
-            12. DESKTOP QUICK CONTROLS
-        ================================= */}
-
-        <div className="mt-3 hidden flex-col items-center gap-3 pb-1 lg:flex">
-          <div
-            className="w-full border-t"
-            style={{
-              borderColor:
-                "var(--app-border)",
+                `linear-gradient(90deg,transparent,${gold}80,transparent)`,
             }}
           />
 
-          <button
-            type="button"
-            aria-label={
-              preferences.theme === "dark"
-                ? "Switch to light theme"
-                : "Switch to dark theme"
+          {/* DESKTOP BRAND */}
+
+          <DesktopBrand
+            gold={gold}
+            feedback={feedback}
+          />
+
+          {/* PERMANENT MAIN NAVIGATION */}
+
+          <div className="grid grid-cols-5 gap-1 lg:grid-cols-1 lg:gap-2">
+
+            {NAVIGATION_ITEMS.map((item) => (
+              <NavigationItem
+                key={item.id}
+                item={item}
+                active={
+                  activeItem === item.id
+                }
+                animationsEnabled={
+                  animationsEnabled
+                }
+                onNavigate={
+                  handleNavigation
+                }
+                gold={gold}
+                dark={dark}
+              />
+            ))}
+
+          </div>
+
+          {/* DESKTOP THEME CONTROL */}
+
+          <DesktopThemeControl
+            dark={dark}
+            gold={gold}
+            toggleTheme={toggleTheme}
+            feedback={feedback}
+            animationsEnabled={
+              animationsEnabled
             }
-            title={
-              preferences.theme === "dark"
-                ? "Premium White"
-                : "Black & Ultra Gold"
-            }
-            onClick={handleThemeChange}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border"
-            style={{
-              color: "var(--app-accent)",
+          />
 
-              borderColor:
-                "var(--app-border)",
+        </nav>
 
-              background:
-                "var(--app-background)",
-            }}
-          >
-            <ThemeIcon
-              size={20}
-              aria-hidden="true"
-            />
-          </button>
-
-          <span className="app-muted text-[10px]">
-            PRO EDITION
-          </span>
-        </div>
-      </nav>
+      </LayoutGroup>
     </MotionConfig>
   );
 }
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED GLOBAL NAVIGATION SYSTEM
+// ADVANCED PREMIUM NAVIGATION V3.0
 // ==========================================
