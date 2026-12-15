@@ -1,7 +1,10 @@
 
 "use client";
 
-import { useState } from "react";
+// SPL TRADEX PRO
+// ADVANCED SECURITY CENTER V1.1
+
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, MotionConfig } from "motion/react";
 
@@ -34,11 +37,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useSecurity } from "@/context/SecurityContext";
 import { useAppPreferences } from "@/context/AppPreferencesContext";
 
-// SPL TRADEX PRO
-// SECURITY CENTER V1.0
-
 const CONFIG = Object.freeze({
-  version: "1.0",
+  version: "1.1",
   passwordReady: false,
   mfaReady: false,
   devicesReady: false,
@@ -65,7 +65,7 @@ function formatDate(value) {
 function Status({ value, color }) {
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-medium"
+      className="inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-medium"
       style={{
         color,
         background: `${color}10`,
@@ -112,10 +112,19 @@ function FeatureCard({
           value={item.status}
           color={item.color || gold}
         />
+
+        {!item.ready && (
+          <p className="app-muted text-[10px]">
+            Management page coming soon
+          </p>
+        )}
       </div>
 
       {item.ready ? (
-        <ChevronRight size={19} style={{ color: gold }} />
+        <ChevronRight
+          size={19}
+          style={{ color: gold }}
+        />
       ) : (
         <LockKeyhole
           size={16}
@@ -143,7 +152,9 @@ function FeatureCard({
   return (
     <motion.div
       whileTap={
-        animationsEnabled ? { scale: 0.98 } : undefined
+        animationsEnabled
+          ? { scale: 0.98 }
+          : undefined
       }
     >
       <Link
@@ -172,7 +183,10 @@ function OverviewCard({
       className="min-w-0 space-y-3 rounded-2xl border p-4"
       style={cardStyle}
     >
-      <Icon size={23} style={{ color: color || gold }} />
+      <Icon
+        size={23}
+        style={{ color: color || gold }}
+      />
 
       <p className="app-muted text-xs">
         {title}
@@ -202,7 +216,14 @@ function ScoreRing({
   const circumference = 2 * Math.PI * radius;
 
   return (
-    <div className="relative mx-auto size-40 shrink-0">
+    <div
+      className="relative mx-auto size-40 shrink-0"
+      aria-label={
+        score === null
+          ? "Security assessment unavailable"
+          : `Security assessment ${score} out of 100`
+      }
+    >
       <svg
         viewBox="0 0 144 144"
         className="size-full -rotate-90"
@@ -244,7 +265,10 @@ function ScoreRing({
       </svg>
 
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-        <ShieldCheck size={25} style={{ color: gold }} />
+        <ShieldCheck
+          size={25}
+          style={{ color: gold }}
+        />
 
         <span
           className="text-3xl font-bold"
@@ -254,7 +278,9 @@ function ScoreRing({
         </span>
 
         <span className="app-muted text-[10px]">
-          {score === null ? "UNAVAILABLE" : "OUT OF 100"}
+          {score === null
+            ? "UNAVAILABLE"
+            : "OUT OF 100"}
         </span>
       </div>
     </div>
@@ -273,8 +299,12 @@ export default function SecurityCenterPage() {
   } = useAppPreferences();
 
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState(null);
   const [showAllEvents, setShowAllEvents] = useState(false);
+
+  const mounted = useRef(false);
+  const operationLock = useRef(false);
+  const accountRef = useRef(auth.userId);
 
   const dark = preferences.theme === "dark";
   const privacyMode = preferences.privacyMode;
@@ -282,6 +312,7 @@ export default function SecurityCenterPage() {
   const gold = dark ? "#efc872" : "#94651d";
   const green = dark ? "#4ade80" : "#15803d";
   const warning = dark ? "#fbbf24" : "#b45309";
+  const red = dark ? "#f87171" : "#b91c1c";
 
   const cardStyle = {
     background: dark ? "#191a1d" : "#ffffff",
@@ -320,12 +351,16 @@ export default function SecurityCenterPage() {
     Number.isFinite(security.securityScore)
       ? Math.min(
           100,
-          Math.max(0, Math.round(security.securityScore))
+          Math.max(
+            0,
+            Math.round(security.securityScore)
+          )
         )
       : null;
 
   const mfaEnabled =
-    complete && typeof security.mfaEnabled === "boolean"
+    complete &&
+    typeof security.mfaEnabled === "boolean"
       ? security.mfaEnabled
       : null;
 
@@ -344,7 +379,8 @@ export default function SecurityCenterPage() {
         : "Unavailable";
 
   const level =
-    complete && typeof security.securityLevel === "string"
+    complete &&
+    typeof security.securityLevel === "string"
       ? security.securityLevel.replace(/_/g, " ")
       : "Unavailable";
 
@@ -358,30 +394,106 @@ export default function SecurityCenterPage() {
     ? events
     : events.slice(0, 5);
 
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    accountRef.current = auth.userId;
+    setMessage(null);
+    setShowAllEvents(false);
+  }, [auth.userId]);
+
+  useEffect(() => {
+    if (privacyMode) {
+      setMessage(null);
+    }
+  }, [privacyMode]);
+
+  // ========================================
+  // CORRECTED SECURITY REFRESH V1.1
+  // ========================================
+
   async function handleRefresh() {
-    if (busy || !verified || !auth.online) return;
+    if (
+      busy ||
+      operationLock.current ||
+      !verified ||
+      !auth.online ||
+      !auth.configured
+    ) {
+      return;
+    }
+
+    operationLock.current = true;
+
+    const requestedUserId = auth.userId;
 
     setRefreshing(true);
-    setError("");
+    setMessage(null);
 
     try {
-      if (typeof security.refresh !== "function") {
-        throw new Error("Refresh unavailable");
+      const result =
+        await security.refreshSecurity({
+          silent: false,
+        });
+
+      if (
+        !mounted.current ||
+        accountRef.current !== requestedUserId
+      ) {
+        return;
       }
 
-      const result = await security.refresh();
+      if (result?.success !== true) {
+        setMessage({
+          type: "error",
+          text: "Unable to refresh security information. Please try again.",
+        });
 
-      if (result?.success === false) {
-        throw new Error("Refresh failed");
+        void feedback("error");
+
+        return;
       }
+
+      if (result.data?.complete !== true) {
+        setMessage({
+          type: "warning",
+          text: "Security information refreshed, but some checks remain unavailable.",
+        });
+
+        return;
+      }
+
+      setMessage({
+        type: "success",
+        text: "Security information refreshed successfully.",
+      });
+
+      void feedback("success");
+
     } catch {
-      setError(
-        "Unable to refresh security information. Please try again."
-      );
+      if (
+        mounted.current &&
+        accountRef.current === requestedUserId
+      ) {
+        setMessage({
+          type: "error",
+          text: "Security refresh failed. Please try again.",
+        });
 
-      void feedback("error");
+        void feedback("error");
+      }
     } finally {
-      setRefreshing(false);
+      operationLock.current = false;
+
+      if (mounted.current) {
+        setRefreshing(false);
+      }
     }
   }
 
@@ -453,7 +565,8 @@ export default function SecurityCenterPage() {
     {
       icon: Mail,
       title: "Email verification",
-      description: "Keep your registered email protected.",
+      description:
+        "Keep your registered email protected.",
       completed: auth.emailVerified === true,
     },
     {
@@ -476,6 +589,7 @@ export default function SecurityCenterPage() {
     return (
       <main className="app-page flex min-h-[60vh] items-center justify-center p-5">
         <div
+          role="status"
           className="w-full max-w-sm space-y-5 rounded-3xl border p-8 text-center"
           style={cardStyle}
         >
@@ -538,7 +652,9 @@ export default function SecurityCenterPage() {
 
   return (
     <MotionConfig
-      reducedMotion={animationsEnabled ? "user" : "always"}
+      reducedMotion={
+        animationsEnabled ? "user" : "always"
+      }
     >
       <main className="app-page relative isolate min-h-[75vh] overflow-hidden px-4 pb-12 pt-5 sm:px-6">
 
@@ -590,7 +706,11 @@ export default function SecurityCenterPage() {
             <button
               type="button"
               aria-label="Refresh security"
-              disabled={busy || !auth.online}
+              disabled={
+                busy ||
+                !auth.online ||
+                !auth.configured
+              }
               onClick={handleRefresh}
               className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
               style={{ color: gold }}
@@ -598,7 +718,9 @@ export default function SecurityCenterPage() {
               <RefreshCw
                 size={19}
                 className={
-                  busy ? "motion-safe:animate-spin" : ""
+                  refreshing || security.refreshing
+                    ? "motion-safe:animate-spin"
+                    : ""
                 }
               />
             </button>
@@ -611,7 +733,10 @@ export default function SecurityCenterPage() {
               role="status"
               className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4"
             >
-              <WifiOff size={21} style={{ color: warning }} />
+              <WifiOff
+                size={21}
+                style={{ color: warning }}
+              />
 
               <p className="app-muted text-xs">
                 Network unavailable. Security information
@@ -620,12 +745,44 @@ export default function SecurityCenterPage() {
             </div>
           )}
 
-          {error && (
+          {message && (
             <div
-              role="alert"
-              className="rounded-2xl border border-red-500/30 bg-red-500/5 p-4 text-xs text-red-500"
+              role={
+                message.type === "error"
+                  ? "alert"
+                  : "status"
+              }
+              className="rounded-2xl border p-4 text-xs"
+              style={{
+                color:
+                  message.type === "error"
+                    ? red
+                    : message.type === "success"
+                      ? green
+                      : warning,
+
+                borderColor:
+                  message.type === "error"
+                    ? `${red}30`
+                    : `${gold}30`,
+              }}
             >
-              {error}
+              {message.text}
+            </div>
+          )}
+
+          {!complete && (
+            <div
+              role="status"
+              className="rounded-2xl border p-4 text-xs"
+              style={{
+                borderColor: `${warning}30`,
+                color: warning,
+              }}
+            >
+              {security.loading
+                ? "Checking security information..."
+                : "Security assessment is currently unavailable."}
             </div>
           )}
 
@@ -635,6 +792,7 @@ export default function SecurityCenterPage() {
             className="relative overflow-hidden rounded-[30px] border p-5 sm:p-8"
             style={{
               ...cardStyle,
+
               background: dark
                 ? "linear-gradient(145deg,#302719,#191a1d 60%,#101113)"
                 : "linear-gradient(145deg,#fff5dc,#ffffff 65%)",
@@ -661,7 +819,10 @@ export default function SecurityCenterPage() {
                   </span>
                 </div>
 
-                <ShieldCheck size={24} style={{ color: gold }} />
+                <ShieldCheck
+                  size={24}
+                  style={{ color: gold }}
+                />
               </div>
 
               <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
@@ -708,7 +869,10 @@ export default function SecurityCenterPage() {
                 }}
               >
                 <div className="flex items-center gap-2">
-                  <Clock3 size={16} style={{ color: gold }} />
+                  <Clock3
+                    size={16}
+                    style={{ color: gold }}
+                  />
 
                   <p className="app-muted text-xs">
                     Last security refresh
@@ -792,7 +956,10 @@ export default function SecurityCenterPage() {
             style={cardStyle}
           >
             <div className="flex items-center gap-3">
-              <ShieldCheck size={24} style={{ color: gold }} />
+              <ShieldCheck
+                size={24}
+                style={{ color: gold }}
+              />
 
               <div>
                 <h2 className="text-base font-bold">
@@ -812,7 +979,9 @@ export default function SecurityCenterPage() {
                 <div
                   key={item.title}
                   className="flex items-start gap-3 rounded-xl border p-3"
-                  style={{ borderColor: `${gold}20` }}
+                  style={{
+                    borderColor: `${gold}20`,
+                  }}
                 >
                   <Icon
                     size={20}
@@ -846,7 +1015,7 @@ export default function SecurityCenterPage() {
             })}
           </section>
 
-          {/* ADVANCED SECURITY FEATURES */}
+          {/* SECURITY MANAGEMENT */}
 
           <section className="space-y-4">
             <div>
@@ -876,7 +1045,7 @@ export default function SecurityCenterPage() {
             </div>
           </section>
 
-          {/* SECURITY PRIVACY */}
+          {/* PRIVACY PROTECTION */}
 
           <section
             className="rounded-3xl border p-5"
@@ -919,14 +1088,18 @@ export default function SecurityCenterPage() {
                 }}
                 className="relative h-7 w-12 shrink-0 rounded-full transition-colors"
                 style={{
-                  background: privacyMode ? gold : "#71717a",
+                  background:
+                    privacyMode ? gold : "#71717a",
                 }}
               >
                 <motion.span
                   initial={false}
-                  animate={{ x: privacyMode ? 22 : 3 }}
+                  animate={{
+                    x: privacyMode ? 24 : 4,
+                  }}
                   transition={{
-                    duration: animationsEnabled ? 0.2 : 0,
+                    duration:
+                      animationsEnabled ? 0.2 : 0,
                   }}
                   className="absolute left-0 top-1 size-5 rounded-full bg-white shadow"
                 />
@@ -948,7 +1121,10 @@ export default function SecurityCenterPage() {
                 </p>
               </div>
 
-              <Activity size={23} style={{ color: gold }} />
+              <Activity
+                size={23}
+                style={{ color: gold }}
+              />
             </div>
 
             {events.length === 0 ? (
@@ -1010,17 +1186,22 @@ export default function SecurityCenterPage() {
                 {events.length > 5 && (
                   <button
                     type="button"
-                    onClick={() => setShowAllEvents(!showAllEvents)}
+                    onClick={() => {
+                      setShowAllEvents((previous) => !previous);
+                      void feedback("click");
+                    }}
                     className="glass-button min-h-12 w-full rounded-xl text-xs"
                   >
-                    {showAllEvents ? "Show less" : "Show all activity"}
+                    {showAllEvents
+                      ? "Show less"
+                      : "Show all activity"}
                   </button>
                 )}
               </div>
             )}
           </section>
 
-          {/* SECURITY NOTICE */}
+          {/* ACCOUNT PROTECTION NOTICE */}
 
           <div
             className="flex items-start gap-3 rounded-2xl border p-4"
@@ -1050,7 +1231,7 @@ export default function SecurityCenterPage() {
             </div>
           </div>
 
-          {/* RETURN BUTTON */}
+          {/* RETURN TO PROFILE */}
 
           <Link
             href="/profile"
@@ -1091,4 +1272,4 @@ export default function SecurityCenterPage() {
   );
 }
 
-// END — SECURITY CENTER V1.0
+// END — SECURITY CENTER V1.1
