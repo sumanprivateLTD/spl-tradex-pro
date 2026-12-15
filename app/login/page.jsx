@@ -3,21 +3,19 @@
 
 // ==========================================
 // SPL TRADEX PRO
-// ADVANCED PREMIUM LOGIN PAGE
-// VERSION 2.0
+// PREMIUM SECURE LOGIN PAGE
+// VERSION 3.0
 // ==========================================
 
 import {
-  useState,
   useEffect,
   useRef,
+  useState,
 } from "react";
 
 import Link from "next/link";
 
-import {
-  useRouter,
-} from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import {
   motion,
@@ -25,336 +23,372 @@ import {
 } from "motion/react";
 
 import {
-  ArrowLeft,
-  ArrowRight,
   Mail,
   LockKeyhole,
   Eye,
   EyeOff,
+  ArrowRight,
   ShieldCheck,
   Fingerprint,
-  Globe,
   Sun,
   Moon,
   Volume2,
   VolumeX,
   LoaderCircle,
   AlertCircle,
-  WifiOff,
-  CheckCircle2,
-  TrendingUp,
-  Headphones,
+  RefreshCw,
+  LogOut,
+  Globe,
+  ChartCandlestick,
   Sparkles,
+  CheckCircle2,
 } from "lucide-react";
 
-import BrandLogo from "@/components/BrandLogo";
-
-import {
-  useAuth,
-} from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 
 import {
   useAppPreferences,
 } from "@/context/AppPreferencesContext";
 
 // ==========================================
-// 01. AUTHENTICATION CONFIGURATION
+// 01. CONFIGURATION
 // ==========================================
 
 const LOGIN_CONFIG = Object.freeze({
-  version: 2,
+  version: 3,
 
-  registrationReady: true,
-
-  passwordRecoveryReady: true,
-
-  emailVerificationReady: true,
-
-  mfaPageReady: true,
-
-  resetPasswordReady: true,
-
-  supportPageReady: false,
+  applicationName: "SPL Tradex Pro",
 
   defaultRedirect: "/",
+
+  registrationPath: "/register",
+
+  recoveryPath: "/forgot-password",
+
+  resetPasswordPath: "/reset-password",
+
+  verificationPath: "/verify-email",
+
+  mfaPath: "/auth/mfa",
+
+  maximumEmailLength: 254,
+
+  maximumPasswordLength: 72,
 });
 
 const ALLOWED_REDIRECTS = new Set([
   "/",
+  "/markets",
+  "/watchlist",
   "/settings",
 ]);
 
-const CALLBACK_ERROR_MESSAGES = Object.freeze({
-  invalid_request:
-    "The authentication request is invalid.",
-
-  invalid_link:
-    "This authentication link is invalid.",
-
-  expired_link:
-    "This authentication link has expired. Request a new link.",
-
-  auth_unavailable:
-    "Authentication is temporarily unavailable.",
-
-  session_failed:
-    "Unable to establish a verified account session.",
-
-  verification_failed:
-    "Authentication verification could not be completed.",
-
-  security_check_failed:
-    "Additional security verification is required.",
-});
-
 // ==========================================
-// 02. PREMIUM MARKET BACKGROUND
+// 02. SAFE AUTHENTICATION ROUTING
 // ==========================================
 
-function MarketBackground() {
+function getVerificationRoute(auth) {
+  if (!auth.hasVerifiedIdentity) {
+    return null;
+  }
+
+  if (auth.requiresMfa) {
+    return LOGIN_CONFIG.mfaPath;
+  }
+
+  if (auth.recoveryMode) {
+    return LOGIN_CONFIG.resetPasswordPath;
+  }
+
+  if (auth.requiresEmailVerification) {
+    return LOGIN_CONFIG.verificationPath;
+  }
+
+  return null;
+}
+
+function hasAccountAccess(auth) {
+  return Boolean(
+    auth.ready &&
+    auth.isAuthenticated &&
+    auth.hasVerifiedIdentity &&
+    auth.canAccessAccount &&
+    auth.emailVerified &&
+    !auth.requiresMfa &&
+    !auth.requiresEmailVerification &&
+    !auth.recoveryMode
+  );
+}
+
+// ==========================================
+// 03. PREMIUM BACKGROUND
+// ==========================================
+
+function LoginBackground({ dark }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none fixed inset-0 overflow-hidden"
+      style={{
+        background: dark
+          ? "linear-gradient(145deg,#08090b,#11100d,#08090b)"
+          : "linear-gradient(145deg,#ffffff,#f6f0e3,#f7f8fa)",
+      }}
     >
       <div
-        className="absolute -left-32 -top-32 h-96 w-96 rounded-full blur-[130px]"
+        className="absolute -left-32 -top-32 size-[420px] rounded-full blur-[120px]"
         style={{
-          background: "#efc87212",
+          background: dark
+            ? "rgba(212,175,55,0.12)"
+            : "rgba(212,175,55,0.10)",
         }}
       />
 
       <div
-        className="absolute -bottom-32 -right-32 h-96 w-96 rounded-full blur-[130px]"
+        className="absolute -bottom-40 -right-32 size-[450px] rounded-full blur-[140px]"
         style={{
-          background: "#b9954315",
+          background: dark
+            ? "rgba(212,175,55,0.08)"
+            : "rgba(212,175,55,0.06)",
         }}
       />
 
       <div
-        className="absolute inset-0 opacity-[0.04]"
+        className="absolute inset-0"
         style={{
+          opacity: dark ? 0.035 : 0.025,
+
           backgroundImage:
-            "linear-gradient(#b99543 1px, transparent 1px), linear-gradient(90deg, #b99543 1px, transparent 1px)",
+            "linear-gradient(#b99543 1px,transparent 1px),linear-gradient(90deg,#b99543 1px,transparent 1px)",
 
-          backgroundSize: "40px 40px",
+          backgroundSize: "48px 48px",
         }}
       />
-
-      <svg
-        viewBox="0 0 600 240"
-        className="absolute bottom-0 left-0 w-full opacity-10"
-        preserveAspectRatio="none"
-      >
-        <defs>
-          <linearGradient
-            id="login-chart-gradient"
-            x1="0"
-            y1="0"
-            x2="0"
-            y2="1"
-          >
-            <stop
-              offset="0%"
-              stopColor="#efc872"
-              stopOpacity="0.5"
-            />
-
-            <stop
-              offset="100%"
-              stopColor="#efc872"
-              stopOpacity="0"
-            />
-          </linearGradient>
-        </defs>
-
-        <path
-          d="M0 220 L45 195 L80 210 L120 150 L165 175 L210 110 L255 145 L300 85 L345 110 L390 45 L435 80 L480 30 L525 60 L600 5 V240 H0 Z"
-          fill="url(#login-chart-gradient)"
-        />
-
-        <path
-          d="M0 220 L45 195 L80 210 L120 150 L165 175 L210 110 L255 145 L300 85 L345 110 L390 45 L435 80 L480 30 L525 60 L600 5"
-          fill="none"
-          stroke="#efc872"
-          strokeWidth="2"
-        />
-      </svg>
     </div>
   );
 }
 
 // ==========================================
-// 03. PREMIUM AUTHENTICATION INPUT
+// 04. PREMIUM BRAND LOGO
+// ==========================================
+
+function LoginBrand({ gold }) {
+  return (
+    <div className="space-y-4 text-center">
+      <div
+        className="mx-auto flex size-[76px] items-center justify-center rounded-[24px] border"
+        style={{
+          background:
+            "linear-gradient(145deg,#fff0ae,#d4af37,#94651d)",
+
+          borderColor: "#e8c878",
+
+          boxShadow:
+            "0 12px 40px rgba(212,175,55,0.20)",
+        }}
+      >
+        <ChartCandlestick
+          size={38}
+          strokeWidth={2}
+          color="#17130b"
+        />
+      </div>
+
+      <div>
+        <h1
+          className="text-2xl font-bold tracking-[0.04em] sm:text-3xl"
+          style={{ color: gold }}
+        >
+          SPL TRADEX PRO
+        </h1>
+
+        <p className="app-muted mt-2 text-[10px] font-medium uppercase tracking-[0.22em]">
+          Professional Global Market Terminal
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 05. STATUS MESSAGE
+// ==========================================
+
+function StatusMessage({
+  children,
+  type = "error",
+}) {
+  const success = type === "success";
+
+  const Icon = success
+    ? CheckCircle2
+    : AlertCircle;
+
+  const color = success
+    ? "#10b981"
+    : "#ef4444";
+
+  return (
+    <div
+      role={success ? "status" : "alert"}
+      className="flex items-start gap-3 rounded-2xl border p-4"
+      style={{
+        color,
+
+        background: success
+          ? "rgba(16,185,129,0.07)"
+          : "rgba(239,68,68,0.07)",
+
+        borderColor: success
+          ? "rgba(16,185,129,0.25)"
+          : "rgba(239,68,68,0.25)",
+      }}
+    >
+      <Icon
+        size={19}
+        className="mt-0.5 shrink-0"
+      />
+
+      <p className="text-xs leading-relaxed">
+        {children}
+      </p>
+    </div>
+  );
+}
+
+// ==========================================
+// 06. LOADING SCREEN
+// ==========================================
+
+function LoadingState({ gold }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-col items-center justify-center gap-4 py-12"
+    >
+      <LoaderCircle
+        size={32}
+        className="motion-safe:animate-spin"
+        style={{ color: gold }}
+      />
+
+      <p className="app-muted text-sm">
+        Checking secure session...
+      </p>
+    </div>
+  );
+}
+
+// ==========================================
+// 07. PREMIUM INPUT
 // ==========================================
 
 function LoginInput({
   id,
   label,
   icon: Icon,
-  error,
-  trailing,
-  ...props
+  type,
+  value,
+  onChange,
+  placeholder,
+  autoComplete,
+  maxLength,
+  disabled,
+  gold,
+  action,
 }) {
   return (
     <div className="space-y-2">
-
       <label
         htmlFor={id}
-        className="app-label text-sm font-medium"
+        className="block text-xs font-medium"
       >
         {label}
       </label>
 
-      <div className="relative flex items-center">
-
+      <div className="relative">
         <Icon
           size={19}
-          aria-hidden="true"
-          className="pointer-events-none absolute left-4 text-gold"
+          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2"
+          style={{ color: gold }}
         />
 
         <input
-          {...props}
           id={id}
-          aria-invalid={Boolean(error)}
-          aria-describedby={
-            error
-              ? `${id}-error`
-              : undefined
-          }
-          className={`app-input min-h-[58px] w-full rounded-2xl pl-12 ${
-            trailing
-              ? "pr-14"
-              : "pr-4"
-          } ${
-            error
-              ? "!border-red-500"
-              : ""
-          }`}
+          name={id}
+          type={type}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={maxLength}
+          disabled={disabled}
+          required
+          className="app-input min-h-14 w-full rounded-2xl border !pl-12 !pr-12 text-sm outline-none disabled:opacity-50"
         />
 
-        {trailing && (
-          <div className="absolute right-3">
-            {trailing}
+        {action && (
+          <div className="absolute right-3 top-1/2 -translate-y-1/2">
+            {action}
           </div>
         )}
-
       </div>
-
-      {error && (
-        <p
-          id={`${id}-error`}
-          role="alert"
-          className="app-field-error text-xs"
-        >
-          {error}
-        </p>
-      )}
-
     </div>
   );
 }
 
 // ==========================================
-// 04. SECURITY INFORMATION COMPONENT
+// 08. SECURITY INFORMATION
 // ==========================================
 
-function SecurityItem({
-  icon: Icon,
-  title,
-  description,
-}) {
+function SecurityInformation({ gold }) {
+  const features = [
+    {
+      icon: ShieldCheck,
+      label: "Secure authentication",
+    },
+    {
+      icon: Fingerprint,
+      label: "Account verification",
+    },
+    {
+      icon: Globe,
+      label: "Crypto & Forex",
+    },
+  ];
+
   return (
-    <div className="flex items-center gap-3">
+    <div className="grid grid-cols-3 gap-2">
+      {features.map((feature) => {
+        const Icon = feature.icon;
 
-      <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-gold/20 bg-gold/5 text-gold">
+        return (
+          <div
+            key={feature.label}
+            className="flex flex-col items-center gap-2 rounded-2xl border px-2 py-4 text-center"
+            style={{
+              borderColor: "var(--app-border)",
+            }}
+          >
+            <Icon
+              size={21}
+              style={{ color: gold }}
+            />
 
-        <Icon size={20} />
-
-      </div>
-
-      <div>
-
-        <p className="text-sm font-medium">
-          {title}
-        </p>
-
-        <p className="app-muted mt-1 text-xs leading-relaxed">
-          {description}
-        </p>
-
-      </div>
-
+            <span className="app-muted text-[10px] leading-relaxed">
+              {feature.label}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 // ==========================================
-// 05. AUTHENTICATION ROUTE LINK
-// ==========================================
-
-function AuthRouteLink({
-  href,
-  enabled,
-  children,
-  onClick,
-}) {
-  if (!enabled) {
-    return (
-      <button
-        type="button"
-        disabled
-        title="This page is under development."
-        className="cursor-not-allowed text-sm font-medium text-gold opacity-50"
-      >
-        {children}
-      </button>
-    );
-  }
-
-  return (
-    <Link
-      href={href}
-      onClick={onClick}
-      className="text-sm font-medium text-gold hover:underline"
-    >
-      {children}
-    </Link>
-  );
-}
-
-// ==========================================
-// 06. SAFE VERIFICATION ROUTING
-// ==========================================
-
-function getVerificationRoute(auth) {
-  if (
-    auth.requiresMfa &&
-    LOGIN_CONFIG.mfaPageReady
-  ) {
-    return "/auth/mfa";
-  }
-
-  if (
-    auth.recoveryMode &&
-    LOGIN_CONFIG.resetPasswordReady
-  ) {
-    return "/reset-password";
-  }
-
-  if (
-    auth.requiresEmailVerification &&
-    LOGIN_CONFIG.emailVerificationReady
-  ) {
-    return "/verify-email";
-  }
-
-  return null;
-}
-
-// ==========================================
-// 07. MAIN PREMIUM LOGIN PAGE
+// 09. MAIN LOGIN PAGE
 // ==========================================
 
 export default function LoginPage() {
@@ -370,11 +404,9 @@ export default function LoginPage() {
     feedback,
   } = useAppPreferences();
 
-  const [email, setEmail] =
-    useState("");
+  const [email, setEmail] = useState("");
 
-  const [password, setPassword] =
-    useState("");
+  const [password, setPassword] = useState("");
 
   const [showPassword, setShowPassword] =
     useState(false);
@@ -382,281 +414,246 @@ export default function LoginPage() {
   const [submitting, setSubmitting] =
     useState(false);
 
-  const [signingOut, setSigningOut] =
-    useState(false);
-
   const [refreshing, setRefreshing] =
     useState(false);
 
-  const [formErrors, setFormErrors] =
-    useState({});
+  const [signingOut, setSigningOut] =
+    useState(false);
 
-  const [localError, setLocalError] =
-    useState(null);
-
-  const [redirectPath, setRedirectPath] =
-    useState(LOGIN_CONFIG.defaultRedirect);
+  const [message, setMessage] = useState("");
 
   const [routeReady, setRouteReady] =
     useState(false);
 
-  const submitLock = useRef(false);
+  const [redirectPath, setRedirectPath] =
+    useState(LOGIN_CONFIG.defaultRedirect);
+
+  const operationLock = useRef(false);
 
   const mounted = useRef(false);
 
+  const dark = preferences.theme === "dark";
+
+  const gold = dark
+    ? "#efc872"
+    : "#94651d";
+
+  const busy = Boolean(
+    submitting ||
+    refreshing ||
+    signingOut ||
+    auth.isBusy ||
+    auth.isVerifying
+  );
+
+  const formDisabled = Boolean(
+    busy ||
+    !routeReady ||
+    !auth.ready ||
+    !auth.configured ||
+    !auth.online ||
+    auth.hasVerifiedIdentity
+  );
+
+  const verificationRoute =
+    getVerificationRoute(auth);
+
+  const accountAccess =
+    hasAccountAccess(auth);
+
   // ========================================
-  // 08. PAGE INITIALIZATION
+  // 10. COMPONENT LIFECYCLE
   // ========================================
 
   useEffect(() => {
     mounted.current = true;
 
-    const params =
-      new URLSearchParams(
-        window.location.search
-      );
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-    const requested =
-      auth.normalizeRedirect(
-        params.get("next") || "/"
-      );
+  // ========================================
+  // 11. SAFE URL PARAMETERS
+  // ========================================
 
-    setRedirectPath(
-      ALLOWED_REDIRECTS.has(requested)
-        ? requested
-        : LOGIN_CONFIG.defaultRedirect
+  useEffect(() => {
+    const params = new URLSearchParams(
+      window.location.search
     );
 
-    const callbackError =
-      params.get("auth_error");
+    const next = params.get("next");
 
-    if (callbackError) {
-      setLocalError(
-        Object.prototype.hasOwnProperty.call(
-          CALLBACK_ERROR_MESSAGES,
-          callbackError
-        )
-          ? CALLBACK_ERROR_MESSAGES[callbackError]
-          : "Authentication could not be completed."
+    if (
+      next &&
+      ALLOWED_REDIRECTS.has(next)
+    ) {
+      setRedirectPath(next);
+    }
+
+    if (params.has("auth_error")) {
+      setMessage(
+        "Unable to complete authentication. Please sign in again."
       );
     }
 
     setRouteReady(true);
-
-    return () => {
-      mounted.current = false;
-    };
-
-  }, [auth.normalizeRedirect]);
+  }, []);
 
   // ========================================
-  // 09. VERIFIED AUTHENTICATION NAVIGATION
-  // ========================================
-
-  const verificationRoute =
-    getVerificationRoute(auth);
-
-  useEffect(() => {
-    if (
-      !routeReady ||
-      !auth.ready ||
-      auth.isBusy ||
-      auth.isVerifying ||
-      submitting ||
-      signingOut
-    ) {
-      return;
-    }
-
-    if (verificationRoute) {
-      router.replace(verificationRoute);
-
-      return;
-    }
-
-    if (
-      auth.requiresMfa ||
-      auth.requiresEmailVerification ||
-      auth.recoveryMode
-    ) {
-      return;
-    }
-
-    if (
-      auth.isAuthenticated &&
-      auth.canAccessAccount &&
-      auth.hasVerifiedIdentity
-    ) {
-      router.replace(redirectPath);
-    }
-
-  }, [
-    routeReady,
-    auth.ready,
-    auth.isBusy,
-    auth.isVerifying,
-    auth.isAuthenticated,
-    auth.canAccessAccount,
-    auth.hasVerifiedIdentity,
-    auth.requiresMfa,
-    auth.requiresEmailVerification,
-    auth.recoveryMode,
-    verificationRoute,
-    submitting,
-    signingOut,
-    redirectPath,
-    router,
-  ]);
-
-  // ========================================
-  // 10. PASSWORD PRIVACY
+  // 12. PASSWORD PRIVACY
   // ========================================
 
   useEffect(() => {
-    function hidePassword() {
-      if (
-        document.visibilityState === "hidden"
-      ) {
+    function handlePageHide() {
+      setPassword("");
+      setShowPassword(false);
+    }
+
+    function handleVisibility() {
+      if (document.hidden) {
         setShowPassword(false);
       }
     }
-
-    function handlePageHide() {
-      setShowPassword(false);
-
-      setPassword("");
-    }
-
-    document.addEventListener(
-      "visibilitychange",
-      hidePassword
-    );
 
     window.addEventListener(
       "pagehide",
       handlePageHide
     );
 
-    return () => {
-      document.removeEventListener(
-        "visibilitychange",
-        hidePassword
-      );
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibility
+    );
 
+    return () => {
       window.removeEventListener(
         "pagehide",
         handlePageHide
+      );
+
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibility
       );
     };
   }, []);
 
   // ========================================
-  // 11. FORM ERROR MANAGEMENT
+  // 13. VERIFIED SESSION REDIRECTION
   // ========================================
 
-  function clearFieldError(field) {
-    setFormErrors((previous) => {
-      const next = {
-        ...previous,
-      };
-
-      delete next[field];
-
-      delete next.form;
-
-      return next;
-    });
-
-    setLocalError(null);
-
-    if (auth.error) {
-      auth.clearError();
+  useEffect(() => {
+    if (
+      !routeReady ||
+      !auth.ready ||
+      busy
+    ) {
+      return;
     }
-  }
+
+    if (verificationRoute) {
+      router.replace(verificationRoute);
+      return;
+    }
+
+    if (accountAccess) {
+      router.replace(redirectPath);
+    }
+  }, [
+    routeReady,
+    auth.ready,
+    busy,
+    verificationRoute,
+    accountAccess,
+    redirectPath,
+    router,
+  ]);
 
   // ========================================
-  // 12. SECURE LOGIN SUBMISSION
+  // 14. LOGIN HANDLER
   // ========================================
 
   async function handleLogin(event) {
     event.preventDefault();
 
     if (
-      submitLock.current ||
-      auth.loading ||
-      !auth.ready ||
-      !auth.configured ||
-      !auth.online ||
-      auth.hasVerifiedIdentity
+      operationLock.current ||
+      formDisabled
     ) {
       return;
     }
 
-    setLocalError(null);
+    const normalizedEmail = email.trim();
 
-    auth.clearError();
+    setMessage("");
 
-    const validation =
-      auth.validateLoginForm({
-        email,
-        password,
-      });
-
-    if (!validation.valid) {
-      setFormErrors(
-        validation.errors ?? {
-          form: "Check your login information.",
-        }
+    if (!normalizedEmail || !password) {
+      setMessage(
+        "Please enter your email and password."
       );
 
       void feedback("error");
-
       return;
     }
 
-    submitLock.current = true;
+    const validation =
+      auth.validateLoginForm({
+        email: normalizedEmail,
+        password,
+      });
+
+    if (!validation?.valid) {
+      setMessage(
+        "Please enter a valid email address and password."
+      );
+
+      void feedback("error");
+      return;
+    }
+
+    operationLock.current = true;
 
     setSubmitting(true);
 
     setShowPassword(false);
 
-    setFormErrors({});
-
     try {
-      const result =
-        await auth.login({
-          email: email.trim(),
-          password,
-        });
+      auth.clearError();
+
+      const result = await auth.login({
+        email: normalizedEmail,
+        password,
+      });
 
       if (!mounted.current) {
         return;
       }
 
-      if (!result.success) {
-        setLocalError(
-          result.error?.message ??
-          "Unable to sign in. Please try again."
+      setPassword("");
+
+      if (!result?.success) {
+        setMessage(
+          "Unable to sign in. Check your credentials or account verification and try again."
         );
 
+        void feedback("error");
         return;
       }
 
-      // Authentication navigation is handled
-      // only after AuthContext verifies
-      // the account and session.
-
-      setPassword("");
-
+      void feedback("success");
     } catch {
       if (mounted.current) {
-        setLocalError(
-          "Unable to complete sign in. Please try again."
-        );
-      }
+        setPassword("");
 
+        setMessage(
+          "Authentication could not be completed. Please try again."
+        );
+
+        void feedback("error");
+      }
     } finally {
-      submitLock.current = false;
+      operationLock.current = false;
 
       if (mounted.current) {
         setSubmitting(false);
@@ -665,93 +662,37 @@ export default function LoginPage() {
   }
 
   // ========================================
-  // 13. SECURE SIGN OUT
-  // ========================================
-
-  async function handleSignOut() {
-    if (
-      submitLock.current ||
-      auth.loading ||
-      signingOut
-    ) {
-      return;
-    }
-
-    submitLock.current = true;
-
-    setSigningOut(true);
-
-    setLocalError(null);
-
-    setPassword("");
-
-    setShowPassword(false);
-
-    try {
-      const result =
-        await auth.logout();
-
-      if (
-        mounted.current &&
-        !result.success
-      ) {
-        setLocalError(
-          result.error?.message ??
-          "Unable to sign out."
-        );
-      }
-
-    } catch {
-      if (mounted.current) {
-        setLocalError(
-          "Unable to complete sign out."
-        );
-      }
-
-    } finally {
-      submitLock.current = false;
-
-      if (mounted.current) {
-        setSigningOut(false);
-      }
-    }
-  }
-
-  // ========================================
-  // 14. REFRESH VERIFIED SESSION
+  // 15. REFRESH VERIFIED SESSION
   // ========================================
 
   async function handleRefreshSession() {
     if (
-      submitLock.current ||
-      auth.loading ||
-      refreshing ||
+      operationLock.current ||
+      busy ||
       !auth.configured ||
       !auth.online
     ) {
       return;
     }
 
-    submitLock.current = true;
+    operationLock.current = true;
 
     setRefreshing(true);
 
-    setLocalError(null);
+    setMessage("");
 
     try {
       await auth.synchronizeAuth({
         force: true,
       });
-
     } catch {
       if (mounted.current) {
-        setLocalError(
-          "Unable to refresh your account session."
+        setMessage(
+          "Unable to refresh the session. Please try again."
         );
       }
-
     } finally {
-      submitLock.current = false;
+      operationLock.current = false;
 
       if (mounted.current) {
         setRefreshing(false);
@@ -760,42 +701,347 @@ export default function LoginPage() {
   }
 
   // ========================================
-  // 15. DERIVED PAGE STATE
+  // 16. SIGN OUT HANDLER
   // ========================================
 
-  const busy =
-    submitting ||
-    signingOut ||
-    refreshing ||
-    auth.loading;
+  async function handleSignOut() {
+    if (
+      operationLock.current ||
+      busy
+    ) {
+      return;
+    }
 
-  const requiresAction =
-    auth.requiresMfa ||
-    auth.requiresEmailVerification ||
-    auth.recoveryMode;
+    operationLock.current = true;
 
-  const accountAccessConfirmed =
-    auth.isAuthenticated &&
-    auth.canAccessAccount &&
-    auth.hasVerifiedIdentity &&
-    !requiresAction;
+    setSigningOut(true);
 
-  const formDisabled =
-    busy ||
-    !auth.ready ||
-    !auth.configured ||
-    !auth.online ||
-    auth.hasVerifiedIdentity;
+    setMessage("");
 
-  const errorMessage =
-    localError ||
-    auth.operationError?.message ||
-    auth.verificationError?.message ||
-    formErrors.form ||
-    null;
+    setPassword("");
+
+    setShowPassword(false);
+
+    try {
+      const result = await auth.logout();
+
+      if (
+        mounted.current &&
+        result?.success === false
+      ) {
+        setMessage(
+          "Unable to sign out. Please try again."
+        );
+      }
+    } catch {
+      if (mounted.current) {
+        setMessage(
+          "Unable to sign out. Please try again."
+        );
+      }
+    } finally {
+      operationLock.current = false;
+
+      if (mounted.current) {
+        setSigningOut(false);
+      }
+    }
+  }
 
   // ========================================
-  // 16. PREMIUM PAGE INTERFACE
+  // 17. LOGIN FORM CONTENT
+  // ========================================
+
+  function renderLoginContent() {
+    if (
+      !routeReady ||
+      !auth.ready ||
+      auth.isInitializing
+    ) {
+      return <LoadingState gold={gold} />;
+    }
+
+    if (accountAccess) {
+      return (
+        <div className="space-y-5 text-center">
+          <CheckCircle2
+            size={44}
+            className="mx-auto text-emerald-500"
+          />
+
+          <h2 className="text-xl font-semibold">
+            Authentication successful
+          </h2>
+
+          <p className="app-muted text-xs">
+            Your account session has been verified.
+          </p>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              router.replace(redirectPath);
+            }}
+            className="gold-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl font-semibold disabled:opacity-50"
+          >
+            Continue to dashboard
+
+            <ArrowRight size={19} />
+          </button>
+        </div>
+      );
+    }
+
+    if (verificationRoute) {
+      return (
+        <div className="space-y-5">
+          <div className="text-center">
+            <ShieldCheck
+              size={44}
+              className="mx-auto"
+              style={{ color: gold }}
+            />
+
+            <h2 className="mt-4 text-xl font-semibold">
+              Verification required
+            </h2>
+
+            <p className="app-muted mt-3 text-xs leading-relaxed">
+              Complete the required account
+              security verification to continue.
+            </p>
+          </div>
+
+          <Link
+            href={verificationRoute}
+            className="gold-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl font-semibold"
+          >
+            Continue verification
+
+            <ArrowRight size={19} />
+          </Link>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleSignOut}
+            className="glass-button min-h-12 w-full rounded-xl disabled:opacity-50"
+          >
+            {signingOut
+              ? "Signing out..."
+              : "Sign out"}
+          </button>
+        </div>
+      );
+    }
+
+    if (auth.hasVerifiedIdentity) {
+      return (
+        <div className="space-y-4">
+          <StatusMessage>
+            Your account session exists, but
+            access has not been confirmed.
+            Refresh your session or sign out.
+          </StatusMessage>
+
+          <button
+            type="button"
+            disabled={
+              busy ||
+              !auth.configured ||
+              !auth.online
+            }
+            onClick={handleRefreshSession}
+            className="gold-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl disabled:opacity-50"
+          >
+            <RefreshCw
+              size={18}
+              className={
+                refreshing
+                  ? "motion-safe:animate-spin"
+                  : ""
+              }
+            />
+
+            {refreshing
+              ? "Checking session..."
+              : "Refresh session"}
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleSignOut}
+            className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:opacity-50"
+          >
+            <LogOut size={17} />
+
+            {signingOut
+              ? "Signing out..."
+              : "Sign out"}
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <form
+        onSubmit={handleLogin}
+        noValidate
+        className="space-y-5"
+      >
+        <LoginInput
+          id="email"
+          label="Email address"
+          icon={Mail}
+          type="email"
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setMessage("");
+          }}
+          placeholder="Enter your email"
+          autoComplete="username"
+          maxLength={
+            LOGIN_CONFIG.maximumEmailLength
+          }
+          disabled={formDisabled}
+          gold={gold}
+        />
+
+        <LoginInput
+          id="password"
+          label="Password"
+          icon={LockKeyhole}
+          type={
+            showPassword
+              ? "text"
+              : "password"
+          }
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setMessage("");
+          }}
+          placeholder="Enter your password"
+          autoComplete="current-password"
+          maxLength={
+            LOGIN_CONFIG.maximumPasswordLength
+          }
+          disabled={formDisabled}
+          gold={gold}
+          action={
+            <button
+              type="button"
+              disabled={formDisabled}
+              aria-label={
+                showPassword
+                  ? "Hide password"
+                  : "Show password"
+              }
+              aria-pressed={showPassword}
+              onClick={() => {
+                setShowPassword(
+                  (previous) => !previous
+                );
+
+                void feedback("click");
+              }}
+              className="flex size-9 items-center justify-center rounded-xl"
+              style={{ color: gold }}
+            >
+              {showPassword ? (
+                <EyeOff size={19} />
+              ) : (
+                <Eye size={19} />
+              )}
+            </button>
+          }
+        />
+
+        <div className="flex justify-end">
+          <Link
+            href={LOGIN_CONFIG.recoveryPath}
+            onClick={() => {
+              void feedback("navigation");
+            }}
+            className="text-xs font-medium"
+            style={{ color: gold }}
+          >
+            Forgot password?
+          </Link>
+        </div>
+
+        <motion.button
+          type="submit"
+          disabled={formDisabled}
+          whileTap={
+            animationsEnabled && !formDisabled
+              ? { scale: 0.98 }
+              : undefined
+          }
+          className="gold-button flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {submitting ? (
+            <LoaderCircle
+              size={20}
+              className="motion-safe:animate-spin"
+            />
+          ) : (
+            <LockKeyhole size={19} />
+          )}
+
+          {submitting
+            ? "Signing in securely..."
+            : "Secure Sign In"}
+
+          {!submitting && (
+            <ArrowRight size={19} />
+          )}
+        </motion.button>
+
+        <div className="flex items-center gap-4 py-2">
+          <div
+            className="h-px flex-1"
+            style={{
+              background: "var(--app-border)",
+            }}
+          />
+
+          <span className="app-muted text-[10px]">
+            NEW TO SPL TRADEX PRO?
+          </span>
+
+          <div
+            className="h-px flex-1"
+            style={{
+              background: "var(--app-border)",
+            }}
+          />
+        </div>
+
+        <Link
+          href={LOGIN_CONFIG.registrationPath}
+          onClick={() => {
+            void feedback("navigation");
+          }}
+          className="glass-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border text-sm font-semibold"
+          style={{
+            color: gold,
+            borderColor: `${gold}50`,
+          }}
+        >
+          Create an account
+
+          <ArrowRight size={18} />
+        </Link>
+      </form>
+    );
+  }
+
+  // ========================================
+  // 18. MAIN PAGE INTERFACE
   // ========================================
 
   return (
@@ -806,784 +1052,183 @@ export default function LoginPage() {
           : "always"
       }
     >
+      <main
+        className="relative isolate flex min-h-[100dvh] w-full items-center justify-center overflow-hidden px-4 py-8 sm:px-6"
+        style={{
+          color: dark
+            ? "#f6f4ef"
+            : "#17191f",
+        }}
+      >
+        <LoginBackground dark={dark} />
 
-      <main className="relative isolate min-h-[80dvh] overflow-hidden px-4 py-5 sm:px-8 sm:py-8">
-
-        <MarketBackground />
-
-        <div className="relative z-10 mx-auto max-w-6xl">
-
-          {/* PREMIUM TOP NAVIGATION */}
-
-          <div className="mb-8 flex items-center justify-between gap-3">
-
-            <Link
-              href="/"
+        <motion.div
+          initial={
+            animationsEnabled
+              ? {
+                  opacity: 0,
+                  y: 16,
+                }
+              : false
+          }
+          animate={{
+            opacity: 1,
+            y: 0,
+          }}
+          transition={{
+            duration:
+              animationsEnabled ? 0.35 : 0,
+          }}
+          className="relative z-10 w-full max-w-[460px] space-y-6"
+        >
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              aria-label="Toggle theme"
               onClick={() => {
-                void feedback("navigation");
+                toggleTheme();
+
+                void feedback("click");
               }}
-              className="glass-button inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm"
+              className="glass-button flex size-11 items-center justify-center rounded-xl border"
+              style={{ color: gold }}
             >
+              {dark ? (
+                <Sun size={19} />
+              ) : (
+                <Moon size={19} />
+              )}
+            </button>
 
-              <ArrowLeft size={17} />
+            <button
+              type="button"
+              aria-label={
+                preferences.sound
+                  ? "Mute sound"
+                  : "Enable sound"
+              }
+              aria-pressed={preferences.sound}
+              onClick={() => {
+                setSound(!preferences.sound);
+              }}
+              className="glass-button flex size-11 items-center justify-center rounded-xl border"
+              style={{ color: gold }}
+            >
+              {preferences.sound ? (
+                <Volume2 size={19} />
+              ) : (
+                <VolumeX size={19} />
+              )}
+            </button>
+          </div>
 
-              <span>Back</span>
+          <LoginBrand gold={gold} />
 
-            </Link>
+          <section
+            className="relative overflow-hidden rounded-[30px] border p-6 backdrop-blur-xl sm:p-8"
+            style={{
+              background: dark
+                ? "rgba(25,26,29,0.92)"
+                : "rgba(255,255,255,0.94)",
 
-            <div className="flex items-center gap-2">
+              borderColor: `${gold}35`,
 
-              {/* GLOBAL THEME SWITCH */}
+              boxShadow: dark
+                ? "0 24px 80px rgba(0,0,0,0.45)"
+                : "0 24px 80px rgba(148,101,29,0.10)",
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="absolute left-12 right-12 top-0 h-px"
+              style={{
+                background:
+                  "linear-gradient(90deg,transparent,#d4af37,transparent)",
+              }}
+            />
 
-              <button
-                type="button"
-                aria-label={
-                  preferences.theme === "dark"
-                    ? "Switch to light theme"
-                    : "Switch to dark theme"
-                }
-                className="icon-button size-11 rounded-xl"
-                onClick={() => {
-                  toggleTheme();
+            <header className="mb-7 text-center">
+              <div
+                className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-semibold"
+                style={{
+                  color: gold,
 
-                  void feedback("click");
+                  borderColor: `${gold}40`,
+
+                  background: `${gold}08`,
                 }}
               >
+                <ShieldCheck size={13} />
 
-                {preferences.theme === "dark"
-                  ? <Sun size={19} />
-                  : <Moon size={19} />}
+                SECURE ACCOUNT ACCESS
+              </div>
 
-              </button>
+              <h2 className="text-3xl font-semibold tracking-tight">
+                Welcome back
+              </h2>
 
-              {/* GLOBAL SOUND SWITCH */}
+              <p className="app-muted mt-3 text-xs leading-relaxed">
+                Sign in to your professional
+                crypto and forex workspace.
+              </p>
+            </header>
 
-              <button
-                type="button"
-                aria-label={
-                  preferences.sound
-                    ? "Disable sound"
-                    : "Enable sound"
-                }
-                aria-pressed={preferences.sound}
-                className="icon-button size-11 rounded-xl"
-                onClick={() => {
-                  setSound(!preferences.sound);
-                }}
-              >
+            <div className="mb-4 space-y-3">
+              {auth.ready &&
+                !auth.configured && (
+                  <StatusMessage>
+                    Authentication service is not
+                    configured. Please contact
+                    the application administrator.
+                  </StatusMessage>
+                )}
 
-                {preferences.sound
-                  ? <Volume2 size={19} />
-                  : <VolumeX size={19} />}
+              {auth.ready &&
+                !auth.online && (
+                  <StatusMessage>
+                    Network connection unavailable.
+                    Please reconnect to continue.
+                  </StatusMessage>
+                )}
 
-              </button>
-
+              {message && (
+                <StatusMessage>
+                  {message}
+                </StatusMessage>
+              )}
             </div>
 
-          </div>
+            {renderLoginContent()}
+          </section>
 
-          <div className="grid items-center gap-10 lg:grid-cols-2">
+          <SecurityInformation gold={gold} />
 
-            {/* DESKTOP BRAND EXPERIENCE */}
-
-            <motion.section
-              initial={
-                animationsEnabled
-                  ? {
-                      opacity: 0,
-                      x: -20,
-                    }
-                  : false
-              }
-              animate={{
-                opacity: 1,
-                x: 0,
-              }}
-              transition={{
-                duration: 0.45,
-              }}
-              className="hidden space-y-8 px-6 lg:block"
+          <footer className="space-y-3 text-center">
+            <p
+              className="flex items-center justify-center gap-2 text-[10px] font-semibold tracking-[0.15em]"
+              style={{ color: gold }}
             >
-
-              <BrandLogo />
-
-              <div className="space-y-4 text-center">
-
-                <div className="inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/5 px-4 py-2 text-xs font-medium text-gold">
-
-                  <Sparkles size={14} />
-
-                  PREMIUM FINANCIAL EXPERIENCE
-
-                </div>
-
-                <h1 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
-
-                  Your gateway to{" "}
-
-                  <span className="gold-text">
-                    global markets.
-                  </span>
-
-                </h1>
-
-                <p className="app-muted mx-auto max-w-md text-sm leading-7">
-
-                  Explore cryptocurrency and forex
-                  markets, advanced analytics,
-                  personalized watchlists and
-                  professional paper trading tools.
-
-                </p>
-
-              </div>
-
-              <div className="premium-card space-y-5 rounded-3xl p-6">
-
-                <SecurityItem
-                  icon={ShieldCheck}
-                  title="Account authentication"
-                  description="Supabase identity and session management."
-                />
-
-                <SecurityItem
-                  icon={Fingerprint}
-                  title="Multi-factor authentication"
-                  description="Additional account verification when configured."
-                />
-
-                <SecurityItem
-                  icon={Globe}
-                  title="Global market experience"
-                  description="Cryptocurrency and forex market tools."
-                />
-
-              </div>
-
-            </motion.section>
-
-            {/* PREMIUM LOGIN CARD */}
-
-            <motion.section
-              initial={
-                animationsEnabled
-                  ? {
-                      opacity: 0,
-                      y: 20,
-                    }
-                  : false
-              }
-              animate={{
-                opacity: 1,
-                y: 0,
-              }}
-              transition={{
-                duration: 0.4,
-              }}
-              className="mx-auto w-full max-w-[480px]"
-            >
-
-              <div className="mb-8 lg:hidden">
-
-                <BrandLogo />
-
-              </div>
-
-              <div className="premium-card relative overflow-hidden rounded-[30px] border border-gold/20 p-6 backdrop-blur-xl sm:p-9">
-
-                {/* GOLD TOP BORDER EFFECT */}
-
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-8 top-0 h-px"
-                  style={{
-                    background:
-                      "linear-gradient(90deg, transparent, #efc872, transparent)",
-                  }}
-                />
-
-                {/* LOGIN HEADING */}
-
-                <div className="mb-7">
-
-                  <div className="mb-5 flex size-14 items-center justify-center rounded-2xl border border-gold/25 bg-gold/10 text-gold">
-
-                    <LockKeyhole size={26} />
-
-                  </div>
-
-                  <h2 className="text-3xl font-semibold tracking-tight">
-
-                    Welcome back
-
-                  </h2>
-
-                  <p className="app-muted mt-2 text-sm leading-relaxed">
-
-                    Sign in to your SPL Tradex Pro account.
-
-                  </p>
-
-                </div>
-
-                {/* SUPABASE CONFIGURATION WARNING */}
-
-                {auth.ready &&
-                  !auth.configured && (
-
-                  <div
-                    role="status"
-                    className="mb-5 flex gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4"
-                  >
-
-                    <AlertCircle
-                      size={19}
-                      className="shrink-0 text-amber-500"
-                    />
-
-                    <div>
-
-                      <p className="text-sm font-medium">
-
-                        Authentication unavailable
-
-                      </p>
-
-                      <p className="app-muted mt-1 text-xs leading-relaxed">
-
-                        Supabase authentication has not
-                        been configured.
-
-                      </p>
-
-                    </div>
-
-                  </div>
-
-                )}
-
-                {/* OFFLINE WARNING */}
-
-                {!auth.online && (
-
-                  <div
-                    role="status"
-                    className="mb-5 flex items-center gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4"
-                  >
-
-                    <WifiOff
-                      size={19}
-                      className="shrink-0 text-amber-500"
-                    />
-
-                    <p className="text-sm">
-
-                      No internet connection.
-
-                    </p>
-
-                  </div>
-
-                )}
-
-                {/* AUTHENTICATION ERRORS */}
-
-                {errorMessage && (
-
-                  <div
-                    role="alert"
-                    className="mb-5 flex gap-3 rounded-xl border border-red-500/25 bg-red-500/5 p-4"
-                  >
-
-                    <AlertCircle
-                      size={19}
-                      className="shrink-0 text-red-500"
-                    />
-
-                    <p className="text-sm leading-relaxed text-red-500">
-
-                      {errorMessage}
-
-                    </p>
-
-                  </div>
-
-                )}
-
-                {/* ==========================
-                    ADDITIONAL VERIFICATION
-                ========================== */}
-
-                {requiresAction ? (
-
-                  <div className="space-y-5">
-
-                    <div className="rounded-2xl border border-gold/25 bg-gold/5 p-5">
-
-                      <ShieldCheck
-                        size={30}
-                        className="mb-3 text-gold"
-                      />
-
-                      <h3 className="font-semibold">
-
-                        {auth.requiresMfa
-                          ? "Two-factor authentication required"
-                          : auth.recoveryMode
-                            ? "Password recovery required"
-                            : "Email verification required"}
-
-                      </h3>
-
-                      <p className="app-muted mt-2 text-sm leading-relaxed">
-
-                        Additional account verification
-                        is required before you can continue.
-
-                      </p>
-
-                    </div>
-
-                    {/* VERIFICATION CONTINUATION */}
-
-                    {verificationRoute && (
-
-                      <Link
-                        href={verificationRoute}
-                        onClick={() => {
-                          void feedback("navigation");
-                        }}
-                        className="gold-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl"
-                      >
-
-                        {auth.requiresMfa
-                          ? "Verify security code"
-                          : auth.recoveryMode
-                            ? "Reset password"
-                            : "Verify email"}
-
-                        <ArrowRight size={19} />
-
-                      </Link>
-
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleSignOut}
-                      className="glass-button min-h-12 w-full rounded-xl disabled:opacity-50"
-                    >
-
-                      {signingOut
-                        ? "Signing out..."
-                        : "Sign out"}
-
-                    </button>
-
-                  </div>
-
-                ) : accountAccessConfirmed ? (
-
-                  /* VERIFIED LOGIN SUCCESS */
-
-                  <motion.div
-                    initial={
-                      animationsEnabled
-                        ? {
-                            opacity: 0,
-                            scale: 0.96,
-                          }
-                        : false
-                    }
-                    animate={{
-                      opacity: 1,
-                      scale: 1,
-                    }}
-                    role="status"
-                    className="space-y-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 text-center"
-                  >
-
-                    <CheckCircle2
-                      size={40}
-                      className="mx-auto text-emerald-500"
-                    />
-
-                    <p className="font-medium">
-
-                      Account authenticated
-
-                    </p>
-
-                    <p className="app-muted text-sm">
-
-                      Opening your dashboard...
-
-                    </p>
-
-                    <Link
-                      href={redirectPath}
-                      className="gold-button flex min-h-12 items-center justify-center gap-2 rounded-xl"
-                    >
-
-                      Continue
-
-                      <ArrowRight size={18} />
-
-                    </Link>
-
-                  </motion.div>
-
-                ) : auth.hasVerifiedIdentity ? (
-
-                  /* SESSION VERIFICATION FALLBACK */
-
-                  <div className="space-y-4">
-
-                    <div className="rounded-2xl border border-gold/20 bg-gold/5 p-5 text-center">
-
-                      <ShieldCheck
-                        size={32}
-                        className="mx-auto mb-3 text-gold"
-                      />
-
-                      <p className="font-medium">
-
-                        Account session detected
-
-                      </p>
-
-                      <p className="app-muted mt-2 text-sm">
-
-                        Refresh your session to complete
-                        account verification.
-
-                      </p>
-
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        !auth.configured ||
-                        !auth.online
-                      }
-                      onClick={handleRefreshSession}
-                      className="gold-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl disabled:opacity-50"
-                    >
-
-                      {refreshing && (
-
-                        <LoaderCircle
-                          size={19}
-                          className="motion-safe:animate-spin"
-                        />
-
-                      )}
-
-                      {refreshing
-                        ? "Checking session..."
-                        : "Refresh session"}
-
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleSignOut}
-                      className="glass-button min-h-12 w-full rounded-xl disabled:opacity-50"
-                    >
-
-                      {signingOut
-                        ? "Signing out..."
-                        : "Sign out"}
-
-                    </button>
-
-                  </div>
-
-                ) : (
-
-                  /* ==========================
-                      PREMIUM LOGIN FORM
-                  ========================== */}
-
-                  <form
-                    onSubmit={handleLogin}
-                    noValidate
-                    className="space-y-5"
-                  >
-
-                    {/* EMAIL ADDRESS */}
-
-                    <LoginInput
-                      id="login-email"
-                      label="Email address"
-                      icon={Mail}
-                      type="email"
-                      name="email"
-                      autoComplete="username"
-                      inputMode="email"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      placeholder="Enter your email"
-                      value={email}
-                      maxLength={254}
-                      required
-                      disabled={formDisabled}
-                      error={formErrors.email}
-                      onChange={(event) => {
-                        setEmail(event.target.value);
-
-                        clearFieldError("email");
-                      }}
-                    />
-
-                    {/* PASSWORD FIELD */}
-
-                    <LoginInput
-                      id="login-password"
-                      label="Password"
-                      icon={LockKeyhole}
-                      type={
-                        showPassword
-                          ? "text"
-                          : "password"
-                      }
-                      name="password"
-                      autoComplete="current-password"
-                      placeholder="Enter your password"
-                      value={password}
-                      required
-                      disabled={formDisabled}
-                      error={formErrors.password}
-                      onChange={(event) => {
-                        setPassword(
-                          event.target.value
-                        );
-
-                        clearFieldError("password");
-                      }}
-                      trailing={
-
-                        <button
-                          type="button"
-                          disabled={formDisabled}
-                          aria-label={
-                            showPassword
-                              ? "Hide password"
-                              : "Show password"
-                          }
-                          aria-pressed={showPassword}
-                          onClick={() => {
-                            setShowPassword(
-                              (previous) => !previous
-                            );
-
-                            void feedback("click");
-                          }}
-                          className="flex size-10 items-center justify-center rounded-lg text-gold"
-                        >
-
-                          {showPassword
-                            ? <EyeOff size={19} />
-                            : <Eye size={19} />}
-
-                        </button>
-
-                      }
-                    />
-
-                    {/* CONNECTED FORGOT PASSWORD */}
-
-                    <div className="flex justify-end">
-
-                      <AuthRouteLink
-                        href="/forgot-password"
-                        enabled={
-                          LOGIN_CONFIG.passwordRecoveryReady
-                        }
-                        onClick={() => {
-                          void feedback("navigation");
-                        }}
-                      >
-
-                        Forgot password?
-
-                      </AuthRouteLink>
-
-                    </div>
-
-                    {/* PREMIUM SIGN IN BUTTON */}
-
-                    <motion.button
-                      type="submit"
-                      disabled={formDisabled}
-                      whileTap={
-                        animationsEnabled &&
-                        !formDisabled
-                          ? { scale: 0.98 }
-                          : undefined
-                      }
-                      className="gold-button flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl text-base font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-
-                      {busy ? (
-
-                        <>
-
-                          <LoaderCircle
-                            size={21}
-                            className="motion-safe:animate-spin"
-                          />
-
-                          {submitting
-                            ? "Signing in..."
-                            : "Checking session..."}
-
-                        </>
-
-                      ) : (
-
-                        <>
-
-                          Sign in
-
-                          <ArrowRight size={20} />
-
-                        </>
-
-                      )}
-
-                    </motion.button>
-
-                  </form>
-
-                )}
-
-                {/* CONNECTED REGISTRATION PAGE */}
-
-                <div className="my-7 border-t border-gold/15" />
-
-                <div className="text-center">
-
-                  <p className="app-muted text-sm">
-
-                    New to SPL Tradex Pro?
-
-                  </p>
-
-                  <div className="mt-3">
-
-                    <AuthRouteLink
-                      href="/register"
-                      enabled={
-                        LOGIN_CONFIG.registrationReady
-                      }
-                      onClick={() => {
-                        void feedback("navigation");
-                      }}
-                    >
-
-                      Create an account
-
-                    </AuthRouteLink>
-
-                  </div>
-
-                </div>
-
-                {/* DEVELOPMENT MODE DISCLOSURE */}
-
-                <div className="mt-7 flex items-center justify-center gap-2 rounded-xl border border-gold/15 bg-gold/5 p-3">
-
-                  <ShieldCheck
-                    size={16}
-                    className="shrink-0 text-gold"
-                  />
-
-                  <span className="app-muted text-center text-[11px]">
-
-                    Authentication · Development edition
-
-                  </span>
-
-                </div>
-
-              </div>
-
-              {/* ==========================
-                  PREMIUM PAGE FOOTER
-              ========================== */}
-
-              <div className="mt-6 space-y-4 text-center">
-
-                <div className="flex items-center justify-center gap-2 text-gold">
-
-                  <TrendingUp size={15} />
-
-                  <span className="text-[11px] tracking-[0.2em]">
-
-                    CRYPTO · FOREX
-
-                  </span>
-
-                </div>
-
-                <p className="app-muted text-xs leading-relaxed">
-
-                  Sample market data and paper trading.
-                  Real-money operations are disabled.
-
-                </p>
-
-                {/* SUPPORT PAGE */}
-
-                <button
-                  type="button"
-                  disabled={
-                    !LOGIN_CONFIG.supportPageReady
-                  }
-                  onClick={() => {
-                    if (
-                      LOGIN_CONFIG.supportPageReady
-                    ) {
-                      void feedback("navigation");
-
-                      router.push("/support");
-                    }
-                  }}
-                  className="app-muted inline-flex items-center gap-2 text-xs disabled:cursor-not-allowed disabled:opacity-50"
-                >
-
-                  <Headphones size={15} />
-
-                  Need help?
-
-                </button>
-
-                <p className="app-muted text-[10px]">
-
-                  © {new Date().getFullYear()} SPL Tradex Pro
-
-                </p>
-
-              </div>
-
-            </motion.section>
-
-          </div>
-
-        </div>
-
+              <Sparkles size={13} />
+
+              SPL TRADEX PRO
+            </p>
+
+            <p className="app-muted text-[10px] leading-relaxed">
+              Sample market data and paper trading.
+              Real financial transactions are disabled.
+            </p>
+
+            <p className="app-muted text-[10px]">
+              © {new Date().getFullYear()} SPL Tradex Pro
+            </p>
+          </footer>
+        </motion.div>
       </main>
-
     </MotionConfig>
   );
 }
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM LOGIN PAGE V2
+// PREMIUM SECURE LOGIN PAGE V3
 // ==========================================
