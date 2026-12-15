@@ -2,7 +2,7 @@
 "use client";
 
 // SPL TRADEX PRO
-// ADVANCED SECURITY CENTER V1.1
+// ADVANCED SECURITY CENTER V1.2
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -31,21 +31,30 @@ import {
   EyeOff,
   WifiOff,
   Activity,
+  Monitor,
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
 import { useSecurity } from "@/context/SecurityContext";
 import { useAppPreferences } from "@/context/AppPreferencesContext";
 
+// ==========================================
+// 01. SECURITY CONFIGURATION
+// ==========================================
+
 const CONFIG = Object.freeze({
-  version: "1.1",
+  version: "1.2",
   passwordReady: false,
   mfaReady: false,
-  devicesReady: false,
+  devicesReady: true,
   recoveryReady: false,
   biometricsReady: false,
   activityReady: false,
 });
+
+// ==========================================
+// 02. DISPLAY UTILITIES
+// ==========================================
 
 function formatDate(value) {
   if (!value) return "Unavailable";
@@ -65,7 +74,7 @@ function formatDate(value) {
 function Status({ value, color }) {
   return (
     <span
-      className="inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-medium"
+      className="inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold"
       style={{
         color,
         background: `${color}10`,
@@ -76,6 +85,10 @@ function Status({ value, color }) {
     </span>
   );
 }
+
+// ==========================================
+// 03. PREMIUM FEATURE CARD
+// ==========================================
 
 function FeatureCard({
   item,
@@ -159,7 +172,7 @@ function FeatureCard({
     >
       <Link
         href={item.href}
-        className={className}
+        className={`${className} transition-shadow hover:shadow-lg`}
         style={cardStyle}
         onClick={() => void feedback("navigation")}
       >
@@ -168,6 +181,10 @@ function FeatureCard({
     </motion.div>
   );
 }
+
+// ==========================================
+// 04. SECURITY OVERVIEW CARD
+// ==========================================
 
 function OverviewCard({
   icon: Icon,
@@ -205,6 +222,10 @@ function OverviewCard({
     </div>
   );
 }
+
+// ==========================================
+// 05. ANIMATED SECURITY SCORE
+// ==========================================
 
 function ScoreRing({
   score,
@@ -287,6 +308,52 @@ function ScoreRing({
   );
 }
 
+// ==========================================
+// 06. SECURITY CHECK ROW
+// ==========================================
+
+function CheckRow({
+  title,
+  description,
+  completed,
+  gold,
+  green,
+  warning,
+}) {
+  const Icon = completed
+    ? CheckCircle2
+    : AlertCircle;
+
+  return (
+    <div
+      className="flex items-start gap-3 rounded-xl border p-3"
+      style={{ borderColor: `${gold}20` }}
+    >
+      <Icon
+        size={20}
+        className="mt-0.5 shrink-0"
+        style={{
+          color: completed ? green : warning,
+        }}
+      />
+
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold">
+          {title}
+        </p>
+
+        <p className="app-muted mt-1 text-[11px] leading-relaxed">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 07. MAIN SECURITY CENTER
+// ==========================================
+
 export default function SecurityCenterPage() {
   const auth = useAuth();
   const security = useSecurity();
@@ -322,6 +389,10 @@ export default function SecurityCenterPage() {
       : "0 8px 30px rgba(148,101,29,0.06)",
   };
 
+  // ========================================
+  // 08. VERIFIED ACCOUNT PROTECTION
+  // ========================================
+
   const verified = Boolean(
     auth.ready &&
     auth.isAuthenticated &&
@@ -341,6 +412,17 @@ export default function SecurityCenterPage() {
     security.isBusy ||
     security.refreshing
   );
+
+  const canRefresh = Boolean(
+    verified &&
+    auth.online &&
+    auth.configured &&
+    !busy
+  );
+
+  // ========================================
+  // 09. SECURITY ASSESSMENT
+  // ========================================
 
   const complete =
     security.snapshotComplete === true;
@@ -378,21 +460,71 @@ export default function SecurityCenterPage() {
         ? "AAL1"
         : "Unavailable";
 
-  const level =
+  const securityLevel =
     complete &&
     typeof security.securityLevel === "string"
       ? security.securityLevel.replace(/_/g, " ")
       : "Unavailable";
 
+  // ========================================
+  // 10. DEVICE INFORMATION
+  // ========================================
+
+  const device = security.device;
+
+  const deviceAvailable =
+    device?.available === true;
+
+  const browser = privacyMode
+    ? "Hidden"
+    : deviceAvailable
+      ? device.browser || "Unavailable"
+      : "Unavailable";
+
+  const operatingSystem = privacyMode
+    ? "Hidden"
+    : deviceAvailable
+      ? device.operatingSystem || "Unavailable"
+      : "Unavailable";
+
+  const deviceType = privacyMode
+    ? "Hidden"
+    : deviceAvailable
+      ? device.deviceType || "Unavailable"
+      : "Unavailable";
+
+  const secureConnection =
+    deviceAvailable
+      ? device.secureContext === true &&
+        device.https === true
+      : null;
+
+  // ========================================
+  // 11. LOCAL SECURITY ACTIVITY
+  // ========================================
+
   const events = Array.isArray(security.events)
-    ? security.events.filter(
-        (event) => event && typeof event === "object"
-      )
+    ? security.events
+        .filter(
+          (event) =>
+            event &&
+            typeof event === "object"
+        )
+        .slice()
+        .sort(
+          (a, b) =>
+            (Date.parse(b.createdAt) || 0) -
+            (Date.parse(a.createdAt) || 0)
+        )
     : [];
 
   const visibleEvents = showAllEvents
-    ? events
+    ? events.slice(0, 50)
     : events.slice(0, 5);
+
+  // ========================================
+  // 12. LIFECYCLE PROTECTION
+  // ========================================
 
   useEffect(() => {
     mounted.current = true;
@@ -404,6 +536,7 @@ export default function SecurityCenterPage() {
 
   useEffect(() => {
     accountRef.current = auth.userId;
+
     setMessage(null);
     setShowAllEvents(false);
   }, [auth.userId]);
@@ -411,20 +544,18 @@ export default function SecurityCenterPage() {
   useEffect(() => {
     if (privacyMode) {
       setMessage(null);
+      setShowAllEvents(false);
     }
   }, [privacyMode]);
 
   // ========================================
-  // CORRECTED SECURITY REFRESH V1.1
+  // 13. REFRESH SECURITY SNAPSHOT
   // ========================================
 
   async function handleRefresh() {
     if (
-      busy ||
-      operationLock.current ||
-      !verified ||
-      !auth.online ||
-      !auth.configured
+      !canRefresh ||
+      operationLock.current
     ) {
       return;
     }
@@ -450,20 +581,13 @@ export default function SecurityCenterPage() {
       }
 
       if (result?.success !== true) {
-        setMessage({
-          type: "error",
-          text: "Unable to refresh security information. Please try again.",
-        });
-
-        void feedback("error");
-
-        return;
+        throw new Error("Security refresh failed");
       }
 
       if (result.data?.complete !== true) {
         setMessage({
           type: "warning",
-          text: "Security information refreshed, but some checks remain unavailable.",
+          text: "Security information was refreshed, but some details remain unavailable.",
         });
 
         return;
@@ -483,11 +607,12 @@ export default function SecurityCenterPage() {
       ) {
         setMessage({
           type: "error",
-          text: "Security refresh failed. Please try again.",
+          text: "Unable to refresh security information. Please try again.",
         });
 
         void feedback("error");
       }
+
     } finally {
       operationLock.current = false;
 
@@ -497,95 +622,122 @@ export default function SecurityCenterPage() {
     }
   }
 
+  // ========================================
+  // 14. SECURITY FEATURE DIRECTORY
+  // ========================================
+
   const features = [
     {
-      id: "password",
       icon: KeyRound,
-      title: "Password Management",
+      title: "Change Password",
       description:
-        "Change your password and manage credential protection.",
-      status: "Coming soon",
+        "Manage your account password and authentication credentials.",
       href: "/profile/security/password",
       ready: CONFIG.passwordReady,
+      status: "Management pending",
+      color: warning,
     },
     {
-      id: "mfa",
       icon: Fingerprint,
       title: "Two-Factor Authentication",
       description:
-        "Manage authenticator app protection and six-digit TOTP verification.",
-      status: mfaStatus,
-      color: mfaEnabled === true ? green : warning,
+        "Manage authenticator-based account protection.",
       href: "/profile/security/mfa",
       ready: CONFIG.mfaReady,
+      status: mfaStatus,
+      color:
+        mfaEnabled === true ? green : warning,
     },
     {
-      id: "devices",
       icon: Smartphone,
       title: "Devices & Sessions",
       description:
-        "Manage authenticated sessions and device security.",
-      status: "Coming soon",
+        "Review current browser information and manage account sessions.",
       href: "/profile/devices",
       ready: CONFIG.devicesReady,
+      status: "Available",
+      color: green,
     },
     {
-      id: "recovery",
-      icon: ShieldCheck,
+      icon: Mail,
       title: "Account Recovery",
       description:
-        "Manage account recovery and recovery verification.",
-      status: "Coming soon",
+        "Manage account recovery and recovery protection.",
       href: "/profile/security/recovery",
       ready: CONFIG.recoveryReady,
+      status: "Management pending",
+      color: warning,
     },
     {
-      id: "biometrics",
       icon: ScanFace,
-      title: "Biometric Authentication",
+      title: "Biometric Protection",
       description:
-        "Future passkey and supported device authentication.",
-      status: "Unavailable",
+        "Future device-supported authentication and passkey management.",
       href: "/profile/security/biometrics",
       ready: CONFIG.biometricsReady,
+      status: "Unavailable",
+      color: warning,
     },
     {
-      id: "activity",
       icon: History,
       title: "Security Activity",
       description:
-        "Review security events and account protection activity.",
-      status: "Local activity only",
+        "Review account security events and future verified audit records.",
       href: "/profile/security/activity",
       ready: CONFIG.activityReady,
+      status: "Local activity only",
+      color: warning,
     },
   ];
 
-  const recommendations = [
+  // ========================================
+  // 15. SECURITY RECOMMENDATIONS
+  // ========================================
+
+  const checks = [
     {
-      icon: Mail,
       title: "Email verification",
       description:
-        "Keep your registered email protected.",
+        "Your registered email address is verified.",
       completed: auth.emailVerified === true,
     },
     {
-      icon: Fingerprint,
-      title: "Authenticator protection",
+      title: "Two-factor authentication",
       description:
-        "Enable MFA when authenticator management is available.",
+        mfaEnabled === true
+          ? "An authenticator factor is enabled."
+          : mfaEnabled === false
+            ? "Enable authenticator protection when management becomes available."
+            : "Authenticator status could not be confirmed.",
       completed: mfaEnabled === true,
     },
     {
-      icon: LockKeyhole,
-      title: "Verified MFA session",
+      title: "Session assurance",
       description:
-        "Use additional authentication for sensitive operations.",
+        assurance === "AAL2"
+          ? "The current session has MFA assurance."
+          : "The current session does not have confirmed AAL2 assurance.",
       completed: assurance === "AAL2",
+    },
+    {
+      title: "Secure browser connection",
+      description:
+        secureConnection === true
+          ? "HTTPS and secure browser context detected."
+          : "Secure browser connection could not be confirmed.",
+      completed: secureConnection === true,
     },
   ];
 
-  if (!auth.ready || auth.isInitializing) {
+  // ========================================
+  // 16. LOADING SCREEN
+  // ========================================
+
+  if (
+    !auth.ready ||
+    auth.isInitializing ||
+    (auth.isVerifying && !verified)
+  ) {
     return (
       <main className="app-page flex min-h-[60vh] items-center justify-center p-5">
         <div
@@ -610,12 +762,16 @@ export default function SecurityCenterPage() {
           </h1>
 
           <p className="app-muted text-xs">
-            Verifying your account session...
+            Verifying account security...
           </p>
         </div>
       </main>
     );
   }
+
+  // ========================================
+  // 17. PROTECTED ACCOUNT FALLBACK
+  // ========================================
 
   if (!verified) {
     return (
@@ -634,9 +790,9 @@ export default function SecurityCenterPage() {
             Verification required
           </h1>
 
-          <p className="app-muted text-sm">
+          <p className="app-muted text-xs leading-relaxed">
             A verified account session is required
-            to access your security information.
+            to access security information.
           </p>
 
           <Link
@@ -649,6 +805,10 @@ export default function SecurityCenterPage() {
       </main>
     );
   }
+
+  // ========================================
+  // 18. PREMIUM SECURITY INTERFACE
+  // ========================================
 
   return (
     <MotionConfig
@@ -686,8 +846,8 @@ export default function SecurityCenterPage() {
               <Link
                 href="/profile"
                 aria-label="Back to profile"
-                className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl"
                 onClick={() => void feedback("navigation")}
+                className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl"
               >
                 <ArrowLeft size={20} />
               </Link>
@@ -698,19 +858,15 @@ export default function SecurityCenterPage() {
                 </h1>
 
                 <p className="app-muted text-[11px]">
-                  Account Protection & Security
+                  Advanced Account Protection
                 </p>
               </div>
             </div>
 
             <button
               type="button"
-              aria-label="Refresh security"
-              disabled={
-                busy ||
-                !auth.online ||
-                !auth.configured
-              }
+              aria-label="Refresh security information"
+              disabled={!canRefresh}
               onClick={handleRefresh}
               className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
               style={{ color: gold }}
@@ -726,7 +882,7 @@ export default function SecurityCenterPage() {
             </button>
           </header>
 
-          {/* CONNECTION STATUS */}
+          {/* NETWORK STATUS */}
 
           {!auth.online && (
             <div
@@ -740,10 +896,12 @@ export default function SecurityCenterPage() {
 
               <p className="app-muted text-xs">
                 Network unavailable. Security information
-                may be outdated.
+                may not be current.
               </p>
             </div>
           )}
+
+          {/* OPERATION MESSAGE */}
 
           {message && (
             <div
@@ -752,7 +910,7 @@ export default function SecurityCenterPage() {
                   ? "alert"
                   : "status"
               }
-              className="rounded-2xl border p-4 text-xs"
+              className="rounded-2xl border p-4 text-xs leading-relaxed"
               style={{
                 color:
                   message.type === "error"
@@ -760,39 +918,19 @@ export default function SecurityCenterPage() {
                     : message.type === "success"
                       ? green
                       : warning,
-
-                borderColor:
-                  message.type === "error"
-                    ? `${red}30`
-                    : `${gold}30`,
+                borderColor: `${gold}30`,
               }}
             >
               {message.text}
             </div>
           )}
 
-          {!complete && (
-            <div
-              role="status"
-              className="rounded-2xl border p-4 text-xs"
-              style={{
-                borderColor: `${warning}30`,
-                color: warning,
-              }}
-            >
-              {security.loading
-                ? "Checking security information..."
-                : "Security assessment is currently unavailable."}
-            </div>
-          )}
-
-          {/* PREMIUM SECURITY SCORE */}
+          {/* PREMIUM SECURITY ASSESSMENT */}
 
           <section
-            className="relative overflow-hidden rounded-[30px] border p-5 sm:p-8"
+            className="relative overflow-hidden rounded-[30px] border p-5 sm:p-7"
             style={{
               ...cardStyle,
-
               background: dark
                 ? "linear-gradient(145deg,#302719,#191a1d 60%,#101113)"
                 : "linear-gradient(145deg,#fff5dc,#ffffff 65%)",
@@ -825,7 +963,7 @@ export default function SecurityCenterPage() {
                 />
               </div>
 
-              <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
+              <div className="flex flex-col items-center gap-5 sm:flex-row">
                 <ScoreRing
                   score={score}
                   gold={gold}
@@ -833,28 +971,31 @@ export default function SecurityCenterPage() {
                   animationsEnabled={animationsEnabled}
                 />
 
-                <div className="flex-1 space-y-3">
+                <div className="flex-1 space-y-3 text-center sm:text-left">
                   <p
                     className="text-[10px] font-semibold uppercase tracking-widest"
                     style={{ color: gold }}
                   >
-                    Security Assessment
+                    Account Security Assessment
                   </p>
 
-                  <h2 className="text-2xl font-bold capitalize">
-                    {level}
+                  <h2 className="text-xl font-bold capitalize">
+                    {securityLevel}
                   </h2>
 
                   <p className="app-muted text-xs leading-relaxed">
-                    Assessment based on available account
-                    authentication and security information.
+                    Review available authentication
+                    information and account protection
+                    recommendations.
                   </p>
 
                   <Status
                     value={
-                      complete
-                        ? "Assessment available"
-                        : "Assessment unavailable"
+                      security.loading
+                        ? "Loading assessment"
+                        : complete
+                          ? "Assessment available"
+                          : "Assessment incomplete"
                     }
                     color={complete ? green : warning}
                   />
@@ -862,33 +1003,27 @@ export default function SecurityCenterPage() {
               </div>
 
               <div
-                className="rounded-2xl border p-4"
+                className="rounded-xl border p-3"
                 style={{
                   background: `${gold}08`,
                   borderColor: `${gold}25`,
                 }}
               >
-                <div className="flex items-center gap-2">
-                  <Clock3
-                    size={16}
-                    style={{ color: gold }}
-                  />
+                <p className="app-muted text-[11px]">
+                  Last security refresh
+                </p>
 
-                  <p className="app-muted text-xs">
-                    Last security refresh
-                  </p>
-                </div>
-
-                <p className="mt-2 text-sm font-semibold">
+                <p className="mt-2 text-xs font-semibold">
                   {privacyMode
-                    ? "••••••••"
+                    ? "Hidden"
                     : formatDate(security.lastRefreshAt)}
                 </p>
               </div>
 
               <p className="app-muted text-[10px] leading-relaxed">
-                This assessment is informational and does
-                not guarantee account security.
+                This assessment is informational.
+                A high score does not guarantee
+                account security.
               </p>
             </div>
           </section>
@@ -918,8 +1053,12 @@ export default function SecurityCenterPage() {
                 icon={Fingerprint}
                 title="Two-factor authentication"
                 value={mfaStatus}
-                description="Authenticator factor status"
-                color={mfaEnabled === true ? green : warning}
+                description="Authenticator protection"
+                color={
+                  mfaEnabled === true
+                    ? green
+                    : warning
+                }
                 gold={gold}
                 cardStyle={cardStyle}
               />
@@ -931,7 +1070,7 @@ export default function SecurityCenterPage() {
                 description={
                   assurance === "AAL2"
                     ? "MFA verified session"
-                    : "Current authentication level"
+                    : "Authentication assurance level"
                 }
                 gold={gold}
                 cardStyle={cardStyle}
@@ -941,7 +1080,7 @@ export default function SecurityCenterPage() {
                 icon={Globe}
                 title="Network status"
                 value={auth.online ? "Online" : "Offline"}
-                description="Current browser connectivity"
+                description="Browser connectivity"
                 color={auth.online ? green : warning}
                 gold={gold}
                 cardStyle={cardStyle}
@@ -949,15 +1088,172 @@ export default function SecurityCenterPage() {
             </div>
           </section>
 
+          {/* NEW DEVICES & SESSIONS SHORTCUT */}
+
+          {CONFIG.devicesReady && (
+            <section
+              className="relative space-y-5 overflow-hidden rounded-[28px] border p-5"
+              style={{
+                ...cardStyle,
+                background: dark
+                  ? "linear-gradient(145deg,#292218,#191a1d 70%)"
+                  : "linear-gradient(145deg,#fff7e3,#ffffff 70%)",
+              }}
+            >
+              <div className="flex items-start gap-4">
+                <motion.div
+                  initial={false}
+                  animate={
+                    animationsEnabled
+                      ? { y: [0, -3, 0] }
+                      : { y: 0 }
+                  }
+                  transition={{
+                    duration: 3,
+                    repeat: animationsEnabled
+                      ? Infinity
+                      : 0,
+                  }}
+                  className="flex size-16 shrink-0 items-center justify-center rounded-2xl border"
+                  style={{
+                    background: `${gold}12`,
+                    borderColor: `${gold}30`,
+                    color: gold,
+                  }}
+                >
+                  <Smartphone size={32} />
+                </motion.div>
+
+                <div className="min-w-0 flex-1">
+                  <p
+                    className="text-[10px] font-semibold uppercase tracking-widest"
+                    style={{ color: gold }}
+                  >
+                    Session Management
+                  </p>
+
+                  <h2 className="mt-2 text-lg font-bold">
+                    Devices & Sessions
+                  </h2>
+
+                  <p className="app-muted mt-2 text-xs leading-relaxed">
+                    Review your current browser and
+                    manage authentication sessions.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div
+                  className="space-y-3 rounded-xl border p-3"
+                  style={{ borderColor: `${gold}25` }}
+                >
+                  <Globe
+                    size={21}
+                    style={{ color: gold }}
+                  />
+
+                  <p className="app-muted text-[10px]">
+                    Current browser
+                  </p>
+
+                  <p className="break-words text-sm font-semibold">
+                    {browser}
+                  </p>
+                </div>
+
+                <div
+                  className="space-y-3 rounded-xl border p-3"
+                  style={{ borderColor: `${gold}25` }}
+                >
+                  <Monitor
+                    size={21}
+                    style={{ color: gold }}
+                  />
+
+                  <p className="app-muted text-[10px]">
+                    Operating system
+                  </p>
+
+                  <p className="break-words text-sm font-semibold">
+                    {operatingSystem}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="space-y-3 rounded-xl border p-4"
+                style={{ borderColor: `${gold}25` }}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="app-muted text-xs">
+                    Device category
+                  </span>
+
+                  <span className="text-right text-xs font-semibold">
+                    {deviceType}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="app-muted text-xs">
+                    Current session
+                  </span>
+
+                  <Status
+                    value="Authenticated"
+                    color={green}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="app-muted text-xs">
+                    Browser connection
+                  </span>
+
+                  <Status
+                    value={
+                      secureConnection === true
+                        ? "Secure HTTPS"
+                        : "Not confirmed"
+                    }
+                    color={
+                      secureConnection === true
+                        ? green
+                        : warning
+                    }
+                  />
+                </div>
+              </div>
+
+              <Link
+                href="/profile/devices"
+                onClick={() => void feedback("navigation")}
+                className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold"
+              >
+                <Smartphone size={18} />
+                Manage Devices & Sessions
+                <ChevronRight size={17} />
+              </Link>
+
+              <p className="app-muted text-[10px] leading-relaxed">
+                Device information is locally detected.
+                Verified device tracking and historical
+                device records require backend integration.
+              </p>
+            </section>
+          )}
+
           {/* SECURITY RECOMMENDATIONS */}
 
           <section
             className="space-y-5 rounded-3xl border p-5"
             style={cardStyle}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-start gap-3">
               <ShieldCheck
-                size={24}
+                size={26}
+                className="shrink-0"
                 style={{ color: gold }}
               />
 
@@ -966,56 +1262,26 @@ export default function SecurityCenterPage() {
                   Security Recommendations
                 </h2>
 
-                <p className="app-muted text-xs">
-                  Improve your account protection
+                <p className="app-muted mt-1 text-xs">
+                  Review available protection checks.
                 </p>
               </div>
             </div>
 
-            {recommendations.map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <div
-                  key={item.title}
-                  className="flex items-start gap-3 rounded-xl border p-3"
-                  style={{
-                    borderColor: `${gold}20`,
-                  }}
-                >
-                  <Icon
-                    size={20}
-                    className="shrink-0"
-                    style={{ color: gold }}
-                  />
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <h3 className="text-xs font-semibold">
-                      {item.title}
-                    </h3>
-
-                    <p className="app-muted text-[11px]">
-                      {item.description}
-                    </p>
-                  </div>
-
-                  {item.completed ? (
-                    <CheckCircle2
-                      size={19}
-                      style={{ color: green }}
-                    />
-                  ) : (
-                    <AlertCircle
-                      size={19}
-                      style={{ color: warning }}
-                    />
-                  )}
-                </div>
-              );
-            })}
+            <div className="space-y-3">
+              {checks.map((check) => (
+                <CheckRow
+                  key={check.title}
+                  {...check}
+                  gold={gold}
+                  green={green}
+                  warning={warning}
+                />
+              ))}
+            </div>
           </section>
 
-          {/* SECURITY MANAGEMENT */}
+          {/* SECURITY MANAGEMENT DIRECTORY */}
 
           <section className="space-y-4">
             <div>
@@ -1027,14 +1293,14 @@ export default function SecurityCenterPage() {
               </h2>
 
               <p className="app-muted mt-2 text-xs">
-                Individual account protection services.
+                Manage account authentication and protection.
               </p>
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
               {features.map((item) => (
                 <FeatureCard
-                  key={item.id}
+                  key={item.href}
                   item={item}
                   gold={gold}
                   cardStyle={cardStyle}
@@ -1043,6 +1309,150 @@ export default function SecurityCenterPage() {
                 />
               ))}
             </div>
+          </section>
+
+          {/* LOCAL SECURITY ACTIVITY */}
+
+          <section
+            className="space-y-5 rounded-3xl border p-5"
+            style={cardStyle}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl"
+                style={{
+                  background: `${gold}10`,
+                  color: gold,
+                }}
+              >
+                <Activity size={23} />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base font-bold">
+                  Recent Security Activity
+                </h2>
+
+                <p className="app-muted mt-1 text-xs">
+                  Local account security events.
+                </p>
+              </div>
+
+              <Status
+                value="Local only"
+                color={warning}
+              />
+            </div>
+
+            {privacyMode ? (
+              <div
+                className="space-y-3 rounded-2xl border p-6 text-center"
+                style={{ borderColor: `${gold}25` }}
+              >
+                <EyeOff
+                  size={32}
+                  className="mx-auto"
+                  style={{ color: gold }}
+                />
+
+                <p className="text-sm font-semibold">
+                  Activity hidden
+                </p>
+
+                <p className="app-muted text-xs">
+                  Privacy protection is enabled.
+                </p>
+              </div>
+            ) : visibleEvents.length === 0 ? (
+              <div
+                className="space-y-3 rounded-2xl border p-6 text-center"
+                style={{ borderColor: `${gold}25` }}
+              >
+                <History
+                  size={32}
+                  className="mx-auto"
+                  style={{ color: gold }}
+                />
+
+                <p className="text-sm font-semibold">
+                  No local events available
+                </p>
+
+                <p className="app-muted text-xs">
+                  This does not confirm that no
+                  account security events occurred.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {visibleEvents.map((event, index) => {
+                  const eventColor =
+                    event.severity === "critical" ||
+                    event.severity === "error"
+                      ? red
+                      : event.severity === "warning"
+                        ? warning
+                        : gold;
+
+                  return (
+                    <div
+                      key={event.id || `event-${index}`}
+                      className="flex items-start gap-3 rounded-xl border p-3"
+                      style={{
+                        borderColor: `${gold}20`,
+                      }}
+                    >
+                      <Activity
+                        size={19}
+                        className="mt-1 shrink-0"
+                        style={{ color: eventColor }}
+                      />
+
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <p className="break-words text-xs font-semibold">
+                          {event.masked
+                            ? "Protected security event"
+                            : event.title || "Security event"}
+                        </p>
+
+                        <p className="app-muted text-[10px]">
+                          {formatDate(event.createdAt)}
+                        </p>
+
+                        <Status
+                          value="Local · Unverified"
+                          color={warning}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {!privacyMode && events.length > 5 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAllEvents(!showAllEvents);
+                  void feedback("click");
+                }}
+                className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
+                style={{ color: gold }}
+              >
+                <History size={17} />
+
+                {showAllEvents
+                  ? "Show less"
+                  : "Show more local activity"}
+              </button>
+            )}
+
+            <p className="app-muted text-[10px] leading-relaxed">
+              Local events are not verified server audit
+              records. They may be incomplete or lost
+              when the local session ends.
+            </p>
           </section>
 
           {/* PRIVACY PROTECTION */}
@@ -1072,8 +1482,8 @@ export default function SecurityCenterPage() {
                 </h2>
 
                 <p className="app-muted mt-1 text-xs">
-                  Hide sensitive security information
-                  from the screen.
+                  Hide device details, timestamps
+                  and local security activity.
                 </p>
               </div>
 
@@ -1107,99 +1517,28 @@ export default function SecurityCenterPage() {
             </div>
           </section>
 
-          {/* RECENT SECURITY ACTIVITY */}
+          {/* SECURITY REFRESH BUTTON */}
 
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-bold">
-                  Recent Security Activity
-                </h2>
+          <button
+            type="button"
+            disabled={!canRefresh}
+            onClick={handleRefresh}
+            className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold disabled:opacity-40"
+            style={{ color: gold }}
+          >
+            <RefreshCw
+              size={19}
+              className={
+                refreshing || security.refreshing
+                  ? "motion-safe:animate-spin"
+                  : ""
+              }
+            />
 
-                <p className="app-muted mt-1 text-xs">
-                  Local session activity only
-                </p>
-              </div>
-
-              <Activity
-                size={23}
-                style={{ color: gold }}
-              />
-            </div>
-
-            {events.length === 0 ? (
-              <div
-                className="space-y-3 rounded-3xl border p-7 text-center"
-                style={cardStyle}
-              >
-                <History
-                  size={32}
-                  className="mx-auto"
-                  style={{ color: gold }}
-                />
-
-                <h3 className="text-sm font-semibold">
-                  No local activity available
-                </h3>
-
-                <p className="app-muted text-xs leading-relaxed">
-                  Verified server audit history will
-                  become available after backend integration.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {visibleEvents.map((event, index) => (
-                  <div
-                    key={event.id || index}
-                    className="flex items-start gap-3 rounded-2xl border p-4"
-                    style={cardStyle}
-                  >
-                    <Activity
-                      size={21}
-                      className="shrink-0"
-                      style={{ color: gold }}
-                    />
-
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-xs font-semibold">
-                        {privacyMode
-                          ? "Activity hidden"
-                          : typeof event.title === "string"
-                            ? event.title
-                            : "Security activity"}
-                      </h3>
-
-                      <p className="app-muted mt-2 text-[11px]">
-                        {privacyMode
-                          ? "••••••••"
-                          : formatDate(event.createdAt)}
-                      </p>
-
-                      <p className="app-muted mt-1 text-[10px]">
-                        Not a verified server audit record
-                      </p>
-                    </div>
-                  </div>
-                ))}
-
-                {events.length > 5 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAllEvents((previous) => !previous);
-                      void feedback("click");
-                    }}
-                    className="glass-button min-h-12 w-full rounded-xl text-xs"
-                  >
-                    {showAllEvents
-                      ? "Show less"
-                      : "Show all activity"}
-                  </button>
-                )}
-              </div>
-            )}
-          </section>
+            {refreshing || security.refreshing
+              ? "Refreshing security..."
+              : "Refresh Security Information"}
+          </button>
 
           {/* ACCOUNT PROTECTION NOTICE */}
 
@@ -1218,20 +1557,24 @@ export default function SecurityCenterPage() {
 
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">
-                Account Protection Notice
+                Protect Your Account
               </h3>
 
               <p className="app-muted text-xs leading-relaxed">
                 Never share your password, verification
-                codes or authenticator secrets with anyone.
-                Financial security controls and verified
-                audit services require additional backend
-                integration.
+                codes, recovery credentials or
+                authentication tokens.
+              </p>
+
+              <p className="app-muted text-[11px] leading-relaxed">
+                Verified security audits, individual
+                device tracking and financial authorization
+                require additional backend protection.
               </p>
             </div>
           </div>
 
-          {/* RETURN TO PROFILE */}
+          {/* RETURN BUTTON */}
 
           <Link
             href="/profile"
@@ -1272,4 +1615,7 @@ export default function SecurityCenterPage() {
   );
 }
 
-// END — SECURITY CENTER V1.1
+// ==========================================
+// END — SPL TRADEX PRO
+// ADVANCED SECURITY CENTER V1.2
+// ==========================================
