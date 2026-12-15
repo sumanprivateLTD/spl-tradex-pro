@@ -2,7 +2,7 @@
 "use client";
 
 // SPL TRADEX PRO
-// ADVANCED PREMIUM PROFILE V1.5
+// ADVANCED PREMIUM PROFILE V1.6
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -56,6 +56,7 @@ import {
 
 import { useAuth } from "@/context/AuthContext";
 import { useSecurity } from "@/context/SecurityContext";
+import { useWallet } from "@/context/WalletContext";
 import { useAppPreferences } from "@/context/AppPreferencesContext";
 
 // ==========================================
@@ -63,13 +64,16 @@ import { useAppPreferences } from "@/context/AppPreferencesContext";
 // ==========================================
 
 const CONFIG = Object.freeze({
-  version: "1.5",
+  version: "1.6",
+
   personalInformationReady: true,
   identityVerificationReady: true,
   securityCenterReady: true,
   devicesReady: true,
   paymentMethodsReady: true,
-  walletReady: false,
+
+  walletReady: true,
+
   portfolioReady: false,
   ordersReady: false,
   transactionsReady: false,
@@ -78,9 +82,11 @@ const CONFIG = Object.freeze({
   referralReady: false,
   rewardsReady: false,
   supportReady: false,
+
   settingsReady: true,
   partnerPortalReady: false,
   legalPagesReady: true,
+
   realTradingEnabled: false,
   realWalletEnabled: false,
   realPaymentsEnabled: false,
@@ -139,7 +145,7 @@ const SECTIONS = [
       [
         Wallet,
         "My Wallet",
-        "Balances, deposits and withdrawals",
+        "Demo balances and financial services",
         "/wallet",
         CONFIG.walletReady,
       ],
@@ -261,6 +267,32 @@ function formatDate(value) {
     year: "numeric",
     timeZone: "UTC",
   }).format(date);
+}
+
+function formatAmount(value, currency) {
+  if (
+    value === null ||
+    value === undefined ||
+    String(value).trim() === ""
+  ) {
+    return "Unavailable";
+  }
+
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount)) {
+    return "Unavailable";
+  }
+
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: currency || "USD",
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${value} ${currency || ""}`;
+  }
 }
 
 // ==========================================
@@ -564,10 +596,7 @@ function InfoTile({
       }}
     >
       {Icon && (
-        <Icon
-          size={21}
-          style={{ color: gold }}
-        />
+        <Icon size={21} style={{ color: gold }} />
       )}
 
       <p className="app-muted text-[10px]">
@@ -575,7 +604,7 @@ function InfoTile({
       </p>
 
       <p
-        className="break-words text-sm font-semibold"
+        className="break-words text-sm font-semibold tabular-nums"
         style={{ color: color || undefined }}
       >
         {value}
@@ -585,7 +614,264 @@ function InfoTile({
 }
 
 // ==========================================
-// 09. FINANCIAL MANAGEMENT SHORTCUT
+// 09. ADVANCED WALLET SHORTCUT V1.6
+// ==========================================
+
+function WalletShortcut({
+  wallet,
+  privacyMode,
+  togglePrivacyMode,
+  animationsEnabled,
+  gold,
+  dark,
+  green,
+  warning,
+  cardStyle,
+  feedback,
+}) {
+  const ready = Boolean(
+    wallet.ready &&
+    wallet.wallet &&
+    wallet.isDemo === true
+  );
+
+  const ledgerCurrency =
+    wallet.ledgerCurrency || "USD";
+
+  function getBalance(key, originalKey) {
+    if (privacyMode) {
+      return "••••••";
+    }
+
+    if (!ready) {
+      return "Unavailable";
+    }
+
+    const converted =
+      wallet.displayBalances?.[key];
+
+    if (
+      typeof converted?.formatted === "string" &&
+      converted.formatted.trim() &&
+      converted.formatted !== "—"
+    ) {
+      return converted.formatted;
+    }
+
+    return formatAmount(
+      wallet.wallet?.[originalKey],
+      ledgerCurrency
+    );
+  }
+
+  const totalBalance = getBalance(
+    "total",
+    "totalBalance"
+  );
+
+  const availableBalance = getBalance(
+    "available",
+    "availableBalance"
+  );
+
+  const lockedBalance = getBalance(
+    "locked",
+    "lockedBalance"
+  );
+
+  const displayedCurrency =
+    wallet.displayBalances?.total?.currency ||
+    ledgerCurrency;
+
+  return (
+    <ShortcutCard
+      icon={Wallet}
+      eyebrow="Financial Control Center"
+      title="My Wallet"
+      description="View demonstration balances, wallet assets and financial services."
+      notice="All displayed balances are demonstration data. Real deposits, withdrawals and asset transfers remain disabled."
+      buttonLabel="Open My Wallet"
+      href="/wallet"
+      gold={gold}
+      dark={dark}
+      cardStyle={cardStyle}
+      feedback={feedback}
+    >
+      <div
+        className="relative isolate overflow-hidden rounded-[24px] border p-5"
+        style={{
+          background: dark
+            ? "linear-gradient(135deg,#3c2d15,#241e15 40%,#101113 85%)"
+            : "linear-gradient(135deg,#fff0b9,#f8e5b0 40%,#ffffff 90%)",
+          borderColor: `${gold}60`,
+          boxShadow: `0 12px 30px ${gold}12`,
+        }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-16 size-[200px] rounded-full border"
+          style={{ borderColor: `${gold}20` }}
+        />
+
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-10 -right-10 opacity-[0.06]"
+          style={{ color: gold }}
+        >
+          <Wallet size={190} />
+        </div>
+
+        <div className="relative space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <div
+              className="flex items-center gap-2"
+              style={{ color: gold }}
+            >
+              <ChartCandlestick size={20} />
+
+              <span className="text-[10px] font-bold tracking-widest">
+                SPL WALLET
+              </span>
+            </div>
+
+            <Status color={warning}>
+              DEMO
+            </Status>
+          </div>
+
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-3">
+              <p className="app-muted text-[11px] uppercase tracking-wider">
+                Total Wallet Balance
+              </p>
+
+              {wallet.loading && !ready && !privacyMode ? (
+                <LoaderCircle
+                  size={28}
+                  className="motion-safe:animate-spin"
+                  style={{ color: gold }}
+                />
+              ) : (
+                <motion.p
+                  key={totalBalance}
+                  initial={
+                    animationsEnabled
+                      ? { opacity: 0.6 }
+                      : false
+                  }
+                  animate={{ opacity: 1 }}
+                  className="break-words text-2xl font-bold tabular-nums sm:text-3xl"
+                  style={{ color: gold }}
+                >
+                  {totalBalance}
+                </motion.p>
+              )}
+
+              <p className="app-muted text-[10px]">
+                {displayedCurrency} · Demo balance
+              </p>
+            </div>
+
+            <button
+              type="button"
+              aria-label="Toggle wallet balance privacy"
+              aria-pressed={privacyMode}
+              onClick={() => {
+                togglePrivacyMode();
+                void feedback("click");
+              }}
+              className="glass-button flex size-10 shrink-0 items-center justify-center rounded-xl"
+              style={{ color: gold }}
+            >
+              {privacyMode
+                ? <EyeOff size={19} />
+                : <Eye size={19} />}
+            </button>
+          </div>
+
+          <div
+            className="grid grid-cols-2 gap-4 border-t pt-4"
+            style={{ borderColor: `${gold}30` }}
+          >
+            <div className="min-w-0 space-y-2">
+              <p className="app-muted text-[10px]">
+                Available Balance
+              </p>
+
+              <p
+                className="break-words text-sm font-bold tabular-nums"
+                style={{ color: green }}
+              >
+                {availableBalance}
+              </p>
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <p className="app-muted text-[10px]">
+                Locked Balance
+              </p>
+
+              <p className="break-words text-sm font-bold tabular-nums">
+                {lockedBalance}
+              </p>
+            </div>
+          </div>
+
+          <div
+            className="flex items-center gap-2 border-t pt-3"
+            style={{ borderColor: `${gold}20` }}
+          >
+            <ShieldCheck
+              size={16}
+              style={{ color: gold }}
+            />
+
+            <span className="app-muted text-[10px]">
+              Demonstration financial workspace
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <InfoTile
+          icon={ArrowDownLeft}
+          label="Pending Deposits"
+          value={getBalance(
+            "pendingDeposits",
+            "pendingDeposits"
+          )}
+          gold={gold}
+          color={warning}
+        />
+
+        <InfoTile
+          icon={ArrowUpRight}
+          label="Pending Withdrawals"
+          value={getBalance(
+            "pendingWithdrawals",
+            "pendingWithdrawals"
+          )}
+          gold={gold}
+          color={warning}
+        />
+      </div>
+
+      {wallet.error && (
+        <p
+          role="status"
+          className="text-xs"
+          style={{ color: warning }}
+        >
+          Demo wallet information could not be refreshed.
+        </p>
+      )}
+    </ShortcutCard>
+  );
+}
+
+// ==========================================
+// 10. FINANCIAL MANAGEMENT SHORTCUT
 // ==========================================
 
 function FinancialShortcut({
@@ -601,8 +887,8 @@ function FinancialShortcut({
       icon={Landmark}
       eyebrow="Financial Account Management"
       title="Bank & Payment Methods"
-      description="Explore bank account verification, supported payment categories and future financial services."
-      notice="Bank registration, real deposits and withdrawals remain unavailable until secure backend and approved provider integrations are completed."
+      description="Explore bank account verification, payment categories and future financial services."
+      notice="Bank registration and real financial operations require secure backend and approved provider integrations."
       buttonLabel="Manage Bank & Payment Methods"
       href="/profile/payment-methods"
       gold={gold}
@@ -688,10 +974,7 @@ function FinancialShortcut({
               background: `${gold}05`,
             }}
           >
-            <Icon
-              size={23}
-              style={{ color: gold }}
-            />
+            <Icon size={23} style={{ color: gold }} />
 
             <p className="text-xs font-semibold">
               {label}
@@ -719,10 +1002,7 @@ function FinancialShortcut({
             key={label}
             className="flex flex-col items-center gap-2 text-center"
           >
-            <Icon
-              size={20}
-              style={{ color: gold }}
-            />
+            <Icon size={20} style={{ color: gold }} />
 
             <span className="app-muted text-[10px]">
               {label}
@@ -740,7 +1020,7 @@ function FinancialShortcut({
 }
 
 // ==========================================
-// 10. QUICK PREFERENCE BUTTON
+// 11. QUICK PREFERENCE BUTTON
 // ==========================================
 
 function PreferenceButton({
@@ -773,7 +1053,7 @@ function PreferenceButton({
 }
 
 // ==========================================
-// 11. SECURE LOGOUT DIALOG
+// 12. SECURE LOGOUT DIALOG
 // ==========================================
 
 function LogoutDialog({
@@ -808,7 +1088,10 @@ function LogoutDialog({
       aria-describedby="logout-description"
       onCancel={(event) => {
         event.preventDefault();
-        if (!busy) onCancel();
+
+        if (!busy) {
+          onCancel();
+        }
       }}
       className="fixed inset-0 m-auto w-[calc(100%-32px)] max-w-sm rounded-[28px] border p-6 backdrop:bg-black/70 backdrop:backdrop-blur-sm"
       style={{
@@ -819,10 +1102,7 @@ function LogoutDialog({
     >
       <div className="space-y-5 text-center">
         <div className="mx-auto flex size-16 items-center justify-center rounded-2xl border border-red-500/25 bg-red-500/10">
-          <LogOut
-            size={30}
-            className="text-red-500"
-          />
+          <LogOut size={30} className="text-red-500" />
         </div>
 
         <h2
@@ -842,10 +1122,7 @@ function LogoutDialog({
         </p>
 
         {error && (
-          <p
-            role="alert"
-            className="text-xs text-red-500"
-          >
+          <p role="alert" className="text-xs text-red-500">
             {error}
           </p>
         )}
@@ -883,13 +1160,15 @@ function LogoutDialog({
 }
 
 // ==========================================
-// 12. MAIN PROFILE PAGE
+// 13. MAIN PROFILE PAGE
 // ==========================================
 
 export default function ProfilePage() {
   const router = useRouter();
+
   const auth = useAuth();
   const security = useSecurity();
+  const wallet = useWallet();
 
   const {
     preferences,
@@ -936,7 +1215,7 @@ export default function ProfilePage() {
   );
 
   // ========================================
-  // 13. VERIFIED ACCOUNT PROTECTION
+  // 14. VERIFIED ACCOUNT PROTECTION
   // ========================================
 
   const verified = Boolean(
@@ -968,7 +1247,7 @@ export default function ProfilePage() {
   ).slice(0, 3);
 
   // ========================================
-  // 14. SECURITY ASSESSMENT
+  // 15. SECURITY ASSESSMENT
   // ========================================
 
   const securityComplete =
@@ -980,10 +1259,7 @@ export default function ProfilePage() {
     Number.isFinite(security.securityScore)
       ? Math.min(
           100,
-          Math.max(
-            0,
-            Math.round(security.securityScore)
-          )
+          Math.max(0, Math.round(security.securityScore))
         )
       : null;
 
@@ -1008,7 +1284,7 @@ export default function ProfilePage() {
         : "Unavailable";
 
   // ========================================
-  // 15. CURRENT DEVICE INFORMATION
+  // 16. CURRENT DEVICE INFORMATION
   // ========================================
 
   const device = security.device;
@@ -1029,7 +1305,7 @@ export default function ProfilePage() {
       : "Unavailable";
 
   // ========================================
-  // 16. ACCOUNT LIFECYCLE
+  // 17. ACCOUNT LIFECYCLE
   // ========================================
 
   useEffect(() => {
@@ -1102,7 +1378,7 @@ export default function ProfilePage() {
   ]);
 
   // ========================================
-  // 17. ACCOUNT REFRESH
+  // 18. ACCOUNT REFRESH
   // ========================================
 
   async function handleRefresh() {
@@ -1159,7 +1435,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 18. COPY ACCOUNT ID
+  // 19. COPY ACCOUNT ID
   // ========================================
 
   async function handleCopy() {
@@ -1203,7 +1479,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 19. SECURE LOGOUT
+  // 20. SECURE LOGOUT
   // ========================================
 
   async function handleLogout() {
@@ -1265,7 +1541,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 20. LOADING SCREEN
+  // 21. LOADING SCREEN
   // ========================================
 
   if (
@@ -1305,7 +1581,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 21. PROTECTED ACCOUNT FALLBACK
+  // 22. PROTECTED ACCOUNT FALLBACK
   // ========================================
 
   if (!verified) {
@@ -1365,7 +1641,7 @@ export default function ProfilePage() {
   }
 
   // ========================================
-  // 22. PREMIUM MAIN INTERFACE
+  // 23. SHARED COMPONENT PROPERTIES
   // ========================================
 
   const featureProps = {
@@ -1381,6 +1657,10 @@ export default function ProfilePage() {
     cardStyle,
     feedback,
   };
+
+  // ========================================
+  // 24. PREMIUM MAIN INTERFACE
+  // ========================================
 
   return (
     <MotionConfig
@@ -1418,9 +1698,7 @@ export default function ProfilePage() {
               <Link
                 href="/"
                 aria-label="Back to dashboard"
-                onClick={() =>
-                  void feedback("navigation")
-                }
+                onClick={() => void feedback("navigation")}
                 className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl"
               >
                 <ArrowLeft size={20} />
@@ -1501,6 +1779,7 @@ export default function ProfilePage() {
             style={cardStyle}
           >
             <div
+              aria-hidden="true"
               className="absolute left-10 right-10 top-0 h-px"
               style={{
                 background:
@@ -1531,9 +1810,7 @@ export default function ProfilePage() {
                 <Link
                   href="/profile/personal-information"
                   aria-label="Open personal information"
-                  onClick={() =>
-                    void feedback("navigation")
-                  }
+                  onClick={() => void feedback("navigation")}
                   className="flex size-[74px] shrink-0 items-center justify-center rounded-[24px] border text-2xl font-bold"
                   style={{
                     background:
@@ -1631,9 +1908,7 @@ export default function ProfilePage() {
 
               <Link
                 href="/profile/personal-information"
-                onClick={() =>
-                  void feedback("navigation")
-                }
+                onClick={() => void feedback("navigation")}
                 className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
                 style={{ color: gold }}
               >
@@ -1691,6 +1966,20 @@ export default function ProfilePage() {
               />
             </div>
           </section>
+
+          {/* NEW PREMIUM WALLET SHORTCUT V1.6 */}
+
+          {CONFIG.walletReady && (
+            <WalletShortcut
+              wallet={wallet}
+              privacyMode={privacyMode}
+              togglePrivacyMode={togglePrivacyMode}
+              animationsEnabled={animationsEnabled}
+              green={green}
+              warning={warning}
+              {...shortcutProps}
+            />
+          )}
 
           {/* IDENTITY VERIFICATION */}
 
@@ -1792,7 +2081,7 @@ export default function ProfilePage() {
             </ShortcutCard>
           )}
 
-          {/* NEW FINANCIAL MANAGEMENT V1.5 */}
+          {/* FINANCIAL MANAGEMENT */}
 
           {CONFIG.paymentMethodsReady && (
             <FinancialShortcut
@@ -1815,9 +2104,7 @@ export default function ProfilePage() {
             <div className="grid grid-cols-3 gap-3">
               <PreferenceButton
                 icon={dark ? Sun : Moon}
-                label={
-                  dark ? "Light mode" : "Dark mode"
-                }
+                label={dark ? "Light mode" : "Dark mode"}
                 gold={gold}
                 animationsEnabled={animationsEnabled}
                 onClick={() => {
@@ -1854,9 +2141,7 @@ export default function ProfilePage() {
                 pressed={preferences.sound}
                 gold={gold}
                 animationsEnabled={animationsEnabled}
-                onClick={() =>
-                  setSound(!preferences.sound)
-                }
+                onClick={() => setSound(!preferences.sound)}
               />
             </div>
           </section>
@@ -1941,10 +2226,7 @@ export default function ProfilePage() {
               className="flex min-h-[88px] w-full items-center gap-4 rounded-2xl border border-red-500/25 bg-red-500/5 p-4 text-left disabled:opacity-50"
             >
               <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10">
-                <LogOut
-                  size={23}
-                  style={{ color: red }}
-                />
+                <LogOut size={23} style={{ color: red }} />
               </div>
 
               <div className="min-w-0 flex-1 space-y-1">
@@ -1983,6 +2265,7 @@ export default function ProfilePage() {
             />
 
             <p className="app-muted text-xs leading-relaxed">
+              Wallet balances are demonstration data.
               Real-money trading, deposits, withdrawals,
               bank account registration and identity
               verification processing remain unavailable
@@ -2021,7 +2304,7 @@ export default function ProfilePage() {
 
         <LogoutDialog
           open={logoutOpen}
-          busy={signingOut}
+          busy={busy}
           error={logoutError}
           gold={gold}
           dark={dark}
@@ -2040,5 +2323,5 @@ export default function ProfilePage() {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM PROFILE V1.5
+// ADVANCED PREMIUM PROFILE V1.6
 // ==========================================
