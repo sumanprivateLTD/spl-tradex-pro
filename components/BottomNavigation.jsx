@@ -4,14 +4,11 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED PREMIUM NAVIGATION SYSTEM
-// VERSION 3.0
+// VERSION 4.0
 // ==========================================
 
 import Link from "next/link";
-
-import {
-  usePathname,
-} from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import {
   motion,
@@ -39,16 +36,12 @@ import {
 // ==========================================
 
 const NAVIGATION_CONFIG = Object.freeze({
-  version: "3.0",
+  version: "4.0",
 
   homeReady: true,
-
   marketsReady: true,
-
   tradeReady: false,
-
-  walletReady: false,
-
+  walletReady: true,
   profileReady: true,
 });
 
@@ -59,67 +52,38 @@ const NAVIGATION_CONFIG = Object.freeze({
 const NAVIGATION_ITEMS = [
   {
     id: "home",
-
     label: "Home",
-
     icon: House,
-
     href: "/",
-
-    enabled:
-      NAVIGATION_CONFIG.homeReady,
+    enabled: NAVIGATION_CONFIG.homeReady,
   },
-
   {
     id: "markets",
-
     label: "Markets",
-
     icon: ChartCandlestick,
-
     href: "/markets",
-
-    enabled:
-      NAVIGATION_CONFIG.marketsReady,
+    enabled: NAVIGATION_CONFIG.marketsReady,
   },
-
   {
     id: "trade",
-
     label: "Trade",
-
     icon: ArrowLeftRight,
-
     href: "/trade",
-
-    enabled:
-      NAVIGATION_CONFIG.tradeReady,
+    enabled: NAVIGATION_CONFIG.tradeReady,
   },
-
   {
     id: "wallet",
-
     label: "Wallet",
-
     icon: Wallet,
-
     href: "/wallet",
-
-    enabled:
-      NAVIGATION_CONFIG.walletReady,
+    enabled: NAVIGATION_CONFIG.walletReady,
   },
-
   {
     id: "profile",
-
     label: "Profile",
-
     icon: UserRound,
-
     href: "/profile",
-
-    enabled:
-      NAVIGATION_CONFIG.profileReady,
+    enabled: NAVIGATION_CONFIG.profileReady,
   },
 ];
 
@@ -127,10 +91,7 @@ const NAVIGATION_ITEMS = [
 // 03. ROUTE MATCHING UTILITIES
 // ==========================================
 
-function matchesRoute(
-  pathname,
-  route
-) {
+function matchesRoute(pathname, route) {
   return (
     pathname === route ||
     pathname.startsWith(`${route}/`)
@@ -149,15 +110,11 @@ function getActiveNavigation(pathname) {
     return "markets";
   }
 
-  if (
-    matchesRoute(pathname, "/trade")
-  ) {
+  if (matchesRoute(pathname, "/trade")) {
     return "trade";
   }
 
-  if (
-    matchesRoute(pathname, "/wallet")
-  ) {
+  if (matchesRoute(pathname, "/wallet")) {
     return "wallet";
   }
 
@@ -190,6 +147,8 @@ function NavigationItem({
 }) {
   const Icon = item.icon;
 
+  const selected = active && item.enabled;
+
   const baseClass = `
     relative
     isolate
@@ -217,7 +176,7 @@ function NavigationItem({
     <>
       {/* PREMIUM ACTIVE BACKGROUND */}
 
-      {active && item.enabled && (
+      {selected && (
         <motion.span
           layoutId={
             animationsEnabled
@@ -229,14 +188,10 @@ function NavigationItem({
             animationsEnabled
               ? {
                   type: "spring",
-
                   stiffness: 380,
-
                   damping: 32,
                 }
-              : {
-                  duration: 0,
-                }
+              : { duration: 0 }
           }
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 rounded-[19px] border"
@@ -260,32 +215,23 @@ function NavigationItem({
         initial={false}
         animate={{
           scale:
-            active &&
-            item.enabled &&
-            animationsEnabled
+            selected && animationsEnabled
               ? 1.1
               : 1,
 
           y:
-            active &&
-            item.enabled &&
-            animationsEnabled
+            selected && animationsEnabled
               ? -1
               : 0,
         }}
         transition={{
-          duration:
-            animationsEnabled
-              ? 0.2
-              : 0,
+          duration: animationsEnabled ? 0.2 : 0,
         }}
         className="relative flex size-7 items-center justify-center"
       >
         <Icon
           size={23}
-          strokeWidth={
-            active ? 2.2 : 1.7
-          }
+          strokeWidth={selected ? 2.2 : 1.7}
           aria-hidden="true"
         />
 
@@ -307,7 +253,6 @@ function NavigationItem({
             />
           </span>
         )}
-
       </motion.span>
 
       {/* NAVIGATION LABEL */}
@@ -322,31 +267,18 @@ function NavigationItem({
         aria-hidden="true"
         initial={false}
         animate={{
-          width:
-            active && item.enabled
-              ? 18
-              : 5,
-
-          opacity:
-            active && item.enabled
-              ? 1
-              : 0,
+          width: selected ? 18 : 5,
+          opacity: selected ? 1 : 0,
         }}
         transition={{
-          duration:
-            animationsEnabled
-              ? 0.2
-              : 0,
+          duration: animationsEnabled ? 0.2 : 0,
         }}
         className="h-[3px] rounded-full"
         style={{
           background: gold,
-
-          boxShadow:
-            `0 0 9px ${gold}80`,
+          boxShadow: `0 0 9px ${gold}80`,
         }}
       />
-
     </>
   );
 
@@ -363,9 +295,7 @@ function NavigationItem({
         title={`${item.label} — Coming soon`}
         className={`${baseClass} cursor-not-allowed opacity-40`}
         style={{
-          color: dark
-            ? "#f6f4ef"
-            : "#17191f",
+          color: dark ? "#f6f4ef" : "#17191f",
         }}
       >
         {content}
@@ -382,22 +312,16 @@ function NavigationItem({
       className="min-w-0"
       whileTap={
         animationsEnabled
-          ? {
-              scale: 0.95,
-            }
+          ? { scale: 0.95 }
           : undefined
       }
     >
       <Link
         href={item.href}
-        aria-current={
-          active
-            ? "page"
-            : undefined
-        }
+        aria-current={selected ? "page" : undefined}
         className={baseClass}
         style={{
-          color: active
+          color: selected
             ? gold
             : dark
               ? "#a9abb1"
@@ -462,9 +386,7 @@ function DesktopBrand({
 
       <span
         className="text-[10px] font-bold tracking-widest"
-        style={{
-          color: gold,
-        }}
+        style={{ color: gold }}
       >
         SPL PRO
       </span>
@@ -475,7 +397,6 @@ function DesktopBrand({
           borderColor: `${gold}25`,
         }}
       />
-
     </div>
   );
 }
@@ -491,9 +412,7 @@ function DesktopThemeControl({
   feedback,
   animationsEnabled,
 }) {
-  const ThemeIcon = dark
-    ? Sun
-    : Moon;
+  const ThemeIcon = dark ? Sun : Moon;
 
   return (
     <div className="mt-3 hidden flex-col items-center gap-3 pb-1 lg:flex">
@@ -519,22 +438,17 @@ function DesktopThemeControl({
         }
         whileTap={
           animationsEnabled
-            ? {
-                scale: 0.92,
-              }
+            ? { scale: 0.92 }
             : undefined
         }
         onClick={() => {
           void feedback("click");
-
           toggleTheme();
         }}
         className="flex size-11 items-center justify-center rounded-xl border"
         style={{
           color: gold,
-
           borderColor: `${gold}30`,
-
           background: dark
             ? "#101113"
             : "#ffffff",
@@ -549,7 +463,6 @@ function DesktopThemeControl({
       <span className="app-muted text-[9px] tracking-wider">
         PRO EDITION
       </span>
-
     </div>
   );
 }
@@ -559,21 +472,16 @@ function DesktopThemeControl({
 // ==========================================
 
 export default function BottomNavigation() {
-  const pathname =
-    usePathname() || "/";
+  const pathname = usePathname() || "/";
 
   const {
     preferences,
-
     animationsEnabled,
-
     toggleTheme,
-
     feedback,
   } = useAppPreferences();
 
-  const dark =
-    preferences.theme === "dark";
+  const dark = preferences.theme === "dark";
 
   const gold = dark
     ? "#efc872"
@@ -583,8 +491,7 @@ export default function BottomNavigation() {
   // 08. ACTIVE NAVIGATION STATE
   // ========================================
 
-  const activeItem =
-    getActiveNavigation(pathname);
+  const activeItem = getActiveNavigation(pathname);
 
   // ========================================
   // 09. NAVIGATION SOUND AND HAPTICS
@@ -681,15 +588,9 @@ export default function BottomNavigation() {
               <NavigationItem
                 key={item.id}
                 item={item}
-                active={
-                  activeItem === item.id
-                }
-                animationsEnabled={
-                  animationsEnabled
-                }
-                onNavigate={
-                  handleNavigation
-                }
+                active={activeItem === item.id}
+                animationsEnabled={animationsEnabled}
+                onNavigate={handleNavigation}
                 gold={gold}
                 dark={dark}
               />
@@ -704,9 +605,7 @@ export default function BottomNavigation() {
             gold={gold}
             toggleTheme={toggleTheme}
             feedback={feedback}
-            animationsEnabled={
-              animationsEnabled
-            }
+            animationsEnabled={animationsEnabled}
           />
 
         </nav>
@@ -718,5 +617,5 @@ export default function BottomNavigation() {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM NAVIGATION V3.0
+// ADVANCED PREMIUM NAVIGATION V4.0
 // ==========================================
