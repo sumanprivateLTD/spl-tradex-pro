@@ -4,25 +4,13 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED PREMIUM PROFILE CENTER
-// VERSION 1.1
+// VERSION 1.2
 // ==========================================
 
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-
-import {
-  useRouter,
-} from "next/navigation";
-
-import {
-  motion,
-  MotionConfig,
-} from "motion/react";
+import { useRouter } from "next/navigation";
+import { motion, MotionConfig } from "motion/react";
 
 import {
   ArrowLeft,
@@ -66,9 +54,7 @@ import {
   ChartCandlestick,
 } from "lucide-react";
 
-import {
-  useAuth,
-} from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 
 import {
   useAppPreferences,
@@ -79,7 +65,7 @@ import {
 // ==========================================
 
 const PROFILE_CONFIG = Object.freeze({
-  version: "1.1",
+  version: "1.2",
 
   applicationName: "SPL Tradex Pro",
 
@@ -87,7 +73,7 @@ const PROFILE_CONFIG = Object.freeze({
 
   personalInformationReady: true,
 
-  identityVerificationReady: false,
+  identityVerificationReady: true,
 
   securityCenterReady: false,
 
@@ -466,18 +452,12 @@ function formatAccountDate(value) {
     return "Unavailable";
   }
 
-  return new Intl.DateTimeFormat(
-    "en-GB",
-    {
-      day: "numeric",
-
-      month: "short",
-
-      year: "numeric",
-
-      timeZone: "UTC",
-    }
-  ).format(date);
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
 }
 
 // ==========================================
@@ -505,7 +485,6 @@ function ProfileBackground({ dark }) {
           background: "#b9954309",
         }}
       />
-
     </div>
   );
 }
@@ -533,15 +512,10 @@ function ProfileMessage({
 
   return (
     <div
-      role={
-        type === "error"
-          ? "alert"
-          : "status"
-      }
+      role={type === "error" ? "alert" : "status"}
       className="flex items-start gap-3 rounded-2xl border p-4"
       style={{
         background: `${color}09`,
-
         borderColor: `${color}35`,
       }}
     >
@@ -566,7 +540,6 @@ function ProfileMessage({
           <X size={16} />
         </button>
       )}
-
     </div>
   );
 }
@@ -602,9 +575,7 @@ function ProfileFeatureCard({
         className="flex size-12 shrink-0 items-center justify-center rounded-2xl border"
         style={{
           background: `${gold}10`,
-
           borderColor: `${gold}25`,
-
           color: gold,
         }}
       >
@@ -616,7 +587,6 @@ function ProfileFeatureCard({
       </div>
 
       <div className="min-w-0 flex-1 space-y-1">
-
         <h3 className="text-sm font-semibold">
           {item.title}
         </h3>
@@ -627,14 +597,10 @@ function ProfileFeatureCard({
 
         {!item.ready && (
           <span className="app-muted inline-flex items-center gap-1 text-[10px]">
-
             <Clock3 size={11} />
-
             Coming soon
-
           </span>
         )}
-
       </div>
 
       {item.ready ? (
@@ -651,7 +617,6 @@ function ProfileFeatureCard({
           aria-hidden="true"
         />
       )}
-
     </>
   );
 
@@ -709,24 +674,18 @@ function ProfileSection({
       }
       whileInView={{
         opacity: 1,
-
         y: 0,
       }}
       viewport={{
         once: true,
-
         amount: 0.05,
       }}
       transition={{
-        duration:
-          animationsEnabled
-            ? 0.25
-            : 0,
+        duration: animationsEnabled ? 0.25 : 0,
       }}
       className="space-y-4"
     >
       <div className="space-y-1">
-
         <h2
           className="text-xs font-semibold uppercase tracking-[0.14em]"
           style={{ color: gold }}
@@ -737,11 +696,9 @@ function ProfileSection({
         <p className="app-muted text-xs">
           {section.description}
         </p>
-
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-
         {section.items.map((item) => (
           <ProfileFeatureCard
             key={item.id}
@@ -752,9 +709,7 @@ function ProfileSection({
             feedback={feedback}
           />
         ))}
-
       </div>
-
     </motion.section>
   );
 }
@@ -771,25 +726,25 @@ function AccountStatusCard({
   color,
   gold,
   dark,
+  href,
+  feedback,
 }) {
-  return (
-    <div
-      className="min-w-0 space-y-3 rounded-2xl border p-4"
-      style={{
-        background: dark
-          ? "#191a1d"
-          : "#ffffff",
+  const content = (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <Icon
+          size={22}
+          style={{ color: color || gold }}
+          aria-hidden="true"
+        />
 
-        borderColor: `${gold}25`,
-      }}
-    >
-      <Icon
-        size={22}
-        style={{
-          color: color || gold,
-        }}
-        aria-hidden="true"
-      />
+        {href && (
+          <ChevronRight
+            size={15}
+            style={{ color: gold }}
+          />
+        )}
+      </div>
 
       <p className="app-muted text-[11px]">
         {title}
@@ -797,9 +752,7 @@ function AccountStatusCard({
 
       <p
         className="break-words text-sm font-semibold"
-        style={{
-          color: color || undefined,
-        }}
+        style={{ color: color || undefined }}
       >
         {value}
       </p>
@@ -807,7 +760,38 @@ function AccountStatusCard({
       <p className="app-muted text-[10px] leading-relaxed">
         {description}
       </p>
+    </>
+  );
 
+  const style = {
+    background: dark ? "#191a1d" : "#ffffff",
+    borderColor: `${gold}25`,
+  };
+
+  const className =
+    "block min-w-0 space-y-3 rounded-2xl border p-4";
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className={`${className} transition-shadow hover:shadow-lg`}
+        style={style}
+        onClick={() => {
+          void feedback?.("navigation");
+        }}
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <div
+      className={className}
+      style={style}
+    >
+      {content}
     </div>
   );
 }
@@ -847,7 +831,6 @@ function PreferenceButton({
       <span className="text-[11px]">
         {label}
       </span>
-
     </motion.button>
   );
 }
@@ -908,14 +891,11 @@ function LogoutDialog({
       }}
     >
       <div className="space-y-5 text-center">
-
         <div className="mx-auto flex size-16 items-center justify-center rounded-2xl border border-red-500/25 bg-red-500/10">
-
           <LogOut
             size={30}
             className="text-red-500"
           />
-
         </div>
 
         <h2
@@ -959,7 +939,6 @@ function LogoutDialog({
           {busy
             ? "Signing out..."
             : "Confirm logout"}
-
         </button>
 
         <button
@@ -971,9 +950,7 @@ function LogoutDialog({
         >
           Cancel
         </button>
-
       </div>
-
     </dialog>
   );
 }
@@ -989,15 +966,10 @@ export default function ProfilePage() {
 
   const {
     preferences,
-
     animationsEnabled,
-
     toggleTheme,
-
     togglePrivacyMode,
-
     setSound,
-
     feedback,
   } = useAppPreferences();
 
@@ -1032,11 +1004,9 @@ export default function ProfilePage() {
   // 13. PREMIUM THEME CONFIGURATION
   // ========================================
 
-  const dark =
-    preferences.theme === "dark";
+  const dark = preferences.theme === "dark";
 
-  const privacyMode =
-    preferences.privacyMode;
+  const privacyMode = preferences.privacyMode;
 
   const gold = dark
     ? "#efc872"
@@ -1127,10 +1097,7 @@ export default function ProfilePage() {
   // ========================================
 
   useEffect(() => {
-    if (
-      !auth.ready ||
-      busy
-    ) {
+    if (!auth.ready || busy) {
       return;
     }
 
@@ -1139,7 +1106,6 @@ export default function ProfilePage() {
       auth.requiresMfa
     ) {
       router.replace("/auth/mfa");
-
       return;
     }
 
@@ -1148,7 +1114,6 @@ export default function ProfilePage() {
       auth.recoveryMode
     ) {
       router.replace("/reset-password");
-
       return;
     }
 
@@ -1157,7 +1122,6 @@ export default function ProfilePage() {
       auth.requiresEmailVerification
     ) {
       router.replace("/verify-email");
-
       return;
     }
 
@@ -1168,7 +1132,6 @@ export default function ProfilePage() {
     ) {
       router.replace("/login");
     }
-
   }, [
     auth.ready,
     auth.configured,
@@ -1227,7 +1190,6 @@ export default function ProfilePage() {
 
         void feedback("error");
       }
-
     } catch {
       if (
         mounted.current &&
@@ -1242,7 +1204,6 @@ export default function ProfilePage() {
 
         void feedback("error");
       }
-
     } finally {
       operationLock.current = false;
 
@@ -1269,9 +1230,7 @@ export default function ProfilePage() {
 
     try {
       if (!navigator.clipboard?.writeText) {
-        throw new Error(
-          "Clipboard unavailable"
-        );
+        throw new Error("Clipboard unavailable");
       }
 
       await navigator.clipboard.writeText(
@@ -1287,12 +1246,10 @@ export default function ProfilePage() {
 
       setMessage({
         type: "success",
-
         text: "Account ID copied.",
       });
 
       void feedback("success");
-
     } catch {
       if (
         mounted.current &&
@@ -1360,7 +1317,6 @@ export default function ProfilePage() {
       void feedback("success");
 
       router.replace("/login");
-
     } catch {
       if (mounted.current) {
         setLogoutError(
@@ -1369,7 +1325,6 @@ export default function ProfilePage() {
 
         void feedback("error");
       }
-
     } finally {
       operationLock.current = false;
 
@@ -1386,14 +1341,10 @@ export default function ProfilePage() {
   if (
     !auth.ready ||
     auth.isInitializing ||
-    (
-      auth.isVerifying &&
-      !accountVerified
-    )
+    (auth.isVerifying && !accountVerified)
   ) {
     return (
       <main className="app-page flex min-h-[60dvh] items-center justify-center px-4 py-10">
-
         <div
           className="w-full max-w-sm space-y-5 rounded-[28px] border p-8 text-center"
           style={cardStyle}
@@ -1425,9 +1376,7 @@ export default function ProfilePage() {
           <p className="app-muted text-xs">
             Verifying account information...
           </p>
-
         </div>
-
       </main>
     );
   }
@@ -1439,7 +1388,6 @@ export default function ProfilePage() {
   if (!accountVerified) {
     return (
       <main className="app-page mx-auto max-w-lg space-y-5 px-4 py-10">
-
         <section
           className="space-y-5 rounded-3xl border p-6 text-center"
           style={cardStyle}
@@ -1480,7 +1428,6 @@ export default function ProfilePage() {
             />
 
             Refresh account status
-
           </button>
 
           <Link
@@ -1491,15 +1438,11 @@ export default function ProfilePage() {
           </Link>
 
           {message && (
-            <ProfileMessage
-              type={message.type}
-            >
+            <ProfileMessage type={message.type}>
               {message.text}
             </ProfileMessage>
           )}
-
         </section>
-
       </main>
     );
   }
@@ -1527,9 +1470,7 @@ export default function ProfilePage() {
           ============================== */}
 
           <header className="flex items-center justify-between gap-3">
-
             <div className="flex min-w-0 items-center gap-3">
-
               <Link
                 href="/"
                 aria-label="Back to dashboard"
@@ -1542,7 +1483,6 @@ export default function ProfilePage() {
               </Link>
 
               <div className="min-w-0">
-
                 <h1 className="text-2xl font-bold tracking-tight">
                   My Profile
                 </h1>
@@ -1550,18 +1490,13 @@ export default function ProfilePage() {
                 <p className="app-muted text-[11px]">
                   Account control center
                 </p>
-
               </div>
-
             </div>
 
             <button
               type="button"
               aria-label="Refresh profile"
-              disabled={
-                busy ||
-                !auth.online
-              }
+              disabled={busy || !auth.online}
               onClick={handleRefresh}
               className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-50"
               style={{ color: gold }}
@@ -1575,7 +1510,6 @@ export default function ProfilePage() {
                 }
               />
             </button>
-
           </header>
 
           {/* ==============================
@@ -1593,9 +1527,7 @@ export default function ProfilePage() {
           {message && (
             <ProfileMessage
               type={message.type}
-              onDismiss={() => {
-                setMessage(null);
-              }}
+              onDismiss={() => setMessage(null)}
             >
               {message.text}
             </ProfileMessage>
@@ -1613,14 +1545,10 @@ export default function ProfilePage() {
             }
             animate={{
               opacity: 1,
-
               y: 0,
             }}
             transition={{
-              duration:
-                animationsEnabled
-                  ? 0.3
-                  : 0,
+              duration: animationsEnabled ? 0.3 : 0,
             }}
             className="relative overflow-hidden rounded-[30px] border p-5 sm:p-7"
             style={cardStyle}
@@ -1647,9 +1575,7 @@ export default function ProfilePage() {
               {/* PREMIUM BRAND */}
 
               <div className="flex items-center justify-between">
-
                 <div className="flex items-center gap-2">
-
                   <ChartCandlestick
                     size={19}
                     style={{ color: gold }}
@@ -1661,20 +1587,17 @@ export default function ProfilePage() {
                   >
                     SPL TRADEX PRO
                   </span>
-
                 </div>
 
                 <ShieldCheck
                   size={21}
                   style={{ color: gold }}
                 />
-
               </div>
 
               {/* ACCOUNT AVATAR */}
 
               <div className="flex items-center gap-4">
-
                 <Link
                   href="/profile/personal-information"
                   aria-label="Open personal information"
@@ -1702,13 +1625,11 @@ export default function ProfilePage() {
                 </Link>
 
                 <div className="min-w-0 flex-1 space-y-2">
-
                   <h2 className="break-words text-xl font-bold sm:text-2xl">
                     {accountName}
                   </h2>
 
                   <div className="flex items-center gap-2">
-
                     <Mail
                       size={14}
                       className="app-muted shrink-0"
@@ -1717,11 +1638,9 @@ export default function ProfilePage() {
                     <p className="app-muted break-all text-xs">
                       {accountEmail}
                     </p>
-
                   </div>
 
                   <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1">
-
                     <CheckCircle2
                       size={12}
                       className="text-emerald-500"
@@ -1730,11 +1649,8 @@ export default function ProfilePage() {
                     <span className="text-[10px] font-medium text-emerald-500">
                       Email verified
                     </span>
-
                   </div>
-
                 </div>
-
               </div>
 
               {/* ACCOUNT IDENTIFIER */}
@@ -1743,12 +1659,10 @@ export default function ProfilePage() {
                 className="flex items-center justify-between gap-3 rounded-2xl border p-4"
                 style={{
                   background: `${gold}06`,
-
                   borderColor: `${gold}25`,
                 }}
               >
                 <div className="min-w-0 space-y-2">
-
                   <p className="app-muted text-[10px] uppercase tracking-wider">
                     Account ID
                   </p>
@@ -1759,23 +1673,18 @@ export default function ProfilePage() {
                   >
                     {accountId}
                   </p>
-
                 </div>
 
                 <button
                   type="button"
                   aria-label="Copy full account ID"
-                  disabled={
-                    privacyMode ||
-                    !auth.userId
-                  }
+                  disabled={privacyMode || !auth.userId}
                   onClick={handleCopyAccountId}
                   className="glass-button flex size-10 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
                   style={{ color: gold }}
                 >
                   <Copy size={17} />
                 </button>
-
               </div>
 
               <div
@@ -1788,9 +1697,7 @@ export default function ProfilePage() {
               {/* MEMBERSHIP DETAILS */}
 
               <div className="grid grid-cols-2 gap-4">
-
                 <div className="space-y-2">
-
                   <p className="app-muted text-[11px]">
                     Member since
                   </p>
@@ -1802,25 +1709,19 @@ export default function ProfilePage() {
                           auth.user?.createdAt
                         )}
                   </p>
-
                 </div>
 
                 <div className="space-y-2">
-
                   <p className="app-muted text-[11px]">
                     Account session
                   </p>
 
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-500">
-
                     <span className="size-2 rounded-full bg-emerald-500" />
 
                     Authenticated
-
                   </p>
-
                 </div>
-
               </div>
 
               {/* PERSONAL INFORMATION SHORTCUT */}
@@ -1831,20 +1732,15 @@ export default function ProfilePage() {
                   void feedback("navigation");
                 }}
                 className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
-                style={{
-                  color: gold,
-                }}
+                style={{ color: gold }}
               >
                 <UserRoundPen size={17} />
 
                 View Personal Information
 
                 <ChevronRight size={16} />
-
               </Link>
-
             </div>
-
           </motion.section>
 
           {/* ==============================
@@ -1852,7 +1748,6 @@ export default function ProfilePage() {
           ============================== */}
 
           <section className="space-y-4">
-
             <h2
               className="text-xs font-semibold uppercase tracking-[0.14em]"
               style={{ color: gold }}
@@ -1875,8 +1770,14 @@ export default function ProfilePage() {
               <AccountStatusCard
                 icon={Fingerprint}
                 title="Identity verification"
-                value="Not available"
-                description="KYC integration pending"
+                value="Unavailable"
+                description="Open KYC & Compliance Center"
+                href={
+                  PROFILE_CONFIG.identityVerificationReady
+                    ? "/profile/verification"
+                    : undefined
+                }
+                feedback={feedback}
                 gold={gold}
                 dark={dark}
               />
@@ -1899,20 +1800,117 @@ export default function ProfilePage() {
               <AccountStatusCard
                 icon={Globe}
                 title="Display currency"
-                value={
-                  preferences.currency || "USD"
-                }
+                value={preferences.currency || "USD"}
                 description="Your application preference"
                 gold={gold}
                 dark={dark}
               />
-
             </div>
-
           </section>
 
           {/* ==============================
-              27. QUICK PREFERENCES
+              27. IDENTITY VERIFICATION CARD
+          ============================== */}
+
+          {PROFILE_CONFIG.identityVerificationReady && (
+            <motion.section
+              initial={
+                animationsEnabled
+                  ? { opacity: 0, y: 8 }
+                  : false
+              }
+              animate={{
+                opacity: 1,
+                y: 0,
+              }}
+              transition={{
+                duration: animationsEnabled ? 0.25 : 0,
+              }}
+              className="relative overflow-hidden rounded-[26px] border p-5"
+              style={{
+                ...cardStyle,
+
+                background: dark
+                  ? "linear-gradient(145deg,#292218,#191a1d 70%)"
+                  : "linear-gradient(145deg,#fff7e3,#ffffff 70%)",
+              }}
+            >
+              <div className="space-y-4">
+
+                <div className="flex items-start gap-4">
+                  <div
+                    className="flex size-14 shrink-0 items-center justify-center rounded-2xl border"
+                    style={{
+                      background: `${gold}12`,
+                      borderColor: `${gold}30`,
+                      color: gold,
+                    }}
+                  >
+                    <Fingerprint
+                      size={30}
+                      strokeWidth={1.7}
+                    />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="text-[10px] font-semibold uppercase tracking-widest"
+                      style={{ color: gold }}
+                    >
+                      KYC & Compliance
+                    </p>
+
+                    <h2 className="mt-2 text-base font-bold">
+                      Identity Verification Center
+                    </h2>
+
+                    <p className="app-muted mt-2 text-xs leading-relaxed">
+                      Explore identity verification
+                      requirements, document categories
+                      and account eligibility.
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className="flex items-center gap-2 rounded-xl border p-3"
+                  style={{
+                    background: `${gold}08`,
+                    borderColor: `${gold}20`,
+                  }}
+                >
+                  <LockKeyhole
+                    size={16}
+                    className="shrink-0"
+                    style={{ color: gold }}
+                  />
+
+                  <p className="app-muted text-[11px] leading-relaxed">
+                    Verification service integration
+                    pending. Document collection
+                    is currently unavailable.
+                  </p>
+                </div>
+
+                <Link
+                  href="/profile/verification"
+                  onClick={() => {
+                    void feedback("navigation");
+                  }}
+                  className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold"
+                >
+                  <Fingerprint size={18} />
+
+                  Open Verification Center
+
+                  <ChevronRight size={17} />
+                </Link>
+              </div>
+            </motion.section>
+          )}
+
+          {/* ==============================
+              28. QUICK PREFERENCES
           ============================== */}
 
           <section
@@ -1934,9 +1932,7 @@ export default function ProfilePage() {
                 }
                 accessibleLabel="Switch application theme"
                 gold={gold}
-                animationsEnabled={
-                  animationsEnabled
-                }
+                animationsEnabled={animationsEnabled}
                 onClick={() => {
                   toggleTheme();
 
@@ -1945,11 +1941,7 @@ export default function ProfilePage() {
               />
 
               <PreferenceButton
-                icon={
-                  privacyMode
-                    ? EyeOff
-                    : Eye
-                }
+                icon={privacyMode ? EyeOff : Eye}
                 label={
                   privacyMode
                     ? "Privacy on"
@@ -1958,9 +1950,7 @@ export default function ProfilePage() {
                 accessibleLabel="Toggle privacy mode"
                 pressed={privacyMode}
                 gold={gold}
-                animationsEnabled={
-                  animationsEnabled
-                }
+                animationsEnabled={animationsEnabled}
                 onClick={() => {
                   togglePrivacyMode();
 
@@ -1982,22 +1972,16 @@ export default function ProfilePage() {
                 accessibleLabel="Toggle sound effects"
                 pressed={preferences.sound}
                 gold={gold}
-                animationsEnabled={
-                  animationsEnabled
-                }
+                animationsEnabled={animationsEnabled}
                 onClick={() => {
-                  setSound(
-                    !preferences.sound
-                  );
+                  setSound(!preferences.sound);
                 }}
               />
-
             </div>
-
           </section>
 
           {/* ==============================
-              28. PLATFORM SERVICE STATUS
+              29. PLATFORM SERVICE STATUS
           ============================== */}
 
           <ProfileMessage type="info">
@@ -2008,7 +1992,7 @@ export default function ProfilePage() {
           </ProfileMessage>
 
           {/* ==============================
-              29. ADVANCED PROFILE DIRECTORY
+              30. ADVANCED PROFILE DIRECTORY
           ============================== */}
 
           {PROFILE_SECTIONS.map((section) => (
@@ -2017,15 +2001,13 @@ export default function ProfilePage() {
               section={section}
               gold={gold}
               dark={dark}
-              animationsEnabled={
-                animationsEnabled
-              }
+              animationsEnabled={animationsEnabled}
               feedback={feedback}
             />
           ))}
 
           {/* ==============================
-              30. ACCOUNT CONTROLS
+              31. ACCOUNT CONTROLS
           ============================== */}
 
           <section className="space-y-4">
@@ -2064,9 +2046,7 @@ export default function ProfilePage() {
               }}
               gold={gold}
               dark={dark}
-              animationsEnabled={
-                animationsEnabled
-              }
+              animationsEnabled={animationsEnabled}
               feedback={feedback}
             />
 
@@ -2090,9 +2070,7 @@ export default function ProfilePage() {
               }}
               gold={gold}
               dark={dark}
-              animationsEnabled={
-                animationsEnabled
-              }
+              animationsEnabled={animationsEnabled}
               feedback={feedback}
             />
 
@@ -2116,16 +2094,13 @@ export default function ProfilePage() {
               className="flex min-h-[88px] w-full items-center gap-4 rounded-2xl border border-red-500/25 bg-red-500/5 p-4 text-left disabled:opacity-50"
             >
               <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10">
-
                 <LogOut
                   size={23}
                   className="text-red-500"
                 />
-
               </div>
 
               <div className="min-w-0 flex-1 space-y-1">
-
                 <h3 className="text-sm font-semibold text-red-500">
                   Logout
                 </h3>
@@ -2133,24 +2108,20 @@ export default function ProfilePage() {
                 <p className="app-muted text-[11px]">
                   Securely sign out of your account
                 </p>
-
               </div>
 
               <ChevronRight
                 size={19}
                 className="text-red-500"
               />
-
             </motion.button>
-
           </section>
 
           {/* ==============================
-              31. PREMIUM PROFILE FOOTER
+              32. PREMIUM PROFILE FOOTER
           ============================== */}
 
           <footer className="space-y-3 pb-8 pt-5 text-center">
-
             <ShieldCheck
               size={25}
               className="mx-auto"
@@ -2171,13 +2142,11 @@ export default function ProfilePage() {
             <p className="app-muted text-[10px]">
               Profile V{PROFILE_CONFIG.version}
             </p>
-
           </footer>
-
         </div>
 
         {/* ================================
-            32. SECURE LOGOUT CONFIRMATION
+            33. SECURE LOGOUT CONFIRMATION
         ================================ */}
 
         <LogoutDialog
@@ -2196,9 +2165,7 @@ export default function ProfilePage() {
           gold={gold}
           dark={dark}
         />
-
       </main>
-
     </MotionConfig>
   );
 }
@@ -2206,5 +2173,5 @@ export default function ProfilePage() {
 // ==========================================
 // END — SPL TRADEX PRO
 // ADVANCED PREMIUM PROFILE CENTER
-// VERSION 1.1
+// VERSION 1.2
 // ==========================================
