@@ -10,12 +10,12 @@ import {
 
 // ==========================================
 // SPL TRADEX PRO
-// GLOBAL AUTHENTICATION ENTRY PROTECTION
-// VERSION 3.0
+// GLOBAL SECURITY & MARKET API GATEWAY
+// VERSION 3.1.0
 // ==========================================
 
 const ROUTE_SECURITY_CONFIG = Object.freeze({
-  version: 3,
+  version: 3.1,
   applicationName: "SPL Tradex Pro",
 
   requireAuthenticationForDashboard: true,
@@ -23,6 +23,9 @@ const ROUTE_SECURITY_CONFIG = Object.freeze({
 
   authenticationPagesReady: true,
   callbackReady: true,
+
+  marketDataEnabled: true,
+  marketStreamingEnabled: false,
 
   realTradingEnabled: false,
   realDepositsEnabled: false,
@@ -127,7 +130,21 @@ const PUBLIC_API_ROUTES = Object.freeze([
 ]);
 
 // ==========================================
-// 08. RESERVED AUTHENTICATION APIs
+// 08. SECURE MARKET DATA API ROUTES
+//
+// Exact paths only.
+// Authentication and verified email required.
+// Private tester and MFA checks are enforced
+// inside the individual market API handlers.
+// ==========================================
+
+const MARKET_API_ROUTES = Object.freeze([
+  "/api/markets/quotes",
+  "/api/markets/candles",
+]);
+
+// ==========================================
+// 09. RESERVED AUTHENTICATION APIs
 // ==========================================
 
 const AUTH_API_ROUTES = Object.freeze([
@@ -140,7 +157,7 @@ const AUTH_API_ROUTES = Object.freeze([
 ]);
 
 // ==========================================
-// 09. FINANCIAL API SECURITY LOCK
+// 10. FINANCIAL API SECURITY LOCK
 // ==========================================
 
 const FINANCIAL_API_ROUTES = Object.freeze([
@@ -159,7 +176,7 @@ const FINANCIAL_API_ROUTES = Object.freeze([
 ]);
 
 // ==========================================
-// 10. RESERVED FINANCIAL PAGES
+// 11. RESERVED FINANCIAL PAGES
 // ==========================================
 
 const FINANCIAL_PAGE_ROUTES = Object.freeze([
@@ -172,7 +189,7 @@ const FINANCIAL_PAGE_ROUTES = Object.freeze([
 ]);
 
 // ==========================================
-// 11. ROUTE CLASSIFICATION
+// 12. ROUTE CLASSIFICATION
 // ==========================================
 
 const ROUTE_TYPE = Object.freeze({
@@ -185,12 +202,13 @@ const ROUTE_TYPE = Object.freeze({
   DEMO: "demo",
   PROTECTED: "protected",
   PROTECTED_API: "protected_api",
+  MARKET_API: "market_api",
   ADMIN: "admin",
   FINANCIAL_DISABLED: "financial_disabled",
 });
 
 // ==========================================
-// 12. SAFE PATH NORMALIZATION
+// 13. SAFE PATH NORMALIZATION
 // ==========================================
 
 function normalizePathname(value) {
@@ -235,7 +253,7 @@ function normalizePathname(value) {
 }
 
 // ==========================================
-// 13. ROUTE MATCHING
+// 14. ROUTE MATCHING
 // ==========================================
 
 function matchesRoute(pathname, route) {
@@ -263,14 +281,22 @@ function isReadOnlyMethod(method) {
   return method === "GET" || method === "HEAD";
 }
 
+function isMarketApiRoute(pathname) {
+  return MARKET_API_ROUTES.includes(pathname);
+}
+
 // ==========================================
-// 14. ADVANCED ROUTE CLASSIFIER
+// 15. ADVANCED ROUTE CLASSIFIER
 // ==========================================
 
 function classifyRoute(pathname, method) {
+  // Administrative access remains disabled.
+
   if (matchesAnyRoute(pathname, ADMIN_ROUTES)) {
     return ROUTE_TYPE.ADMIN;
   }
+
+  // Real financial operations remain disabled.
 
   if (
     matchesAnyRoute(
@@ -281,15 +307,26 @@ function classifyRoute(pathname, method) {
     return ROUTE_TYPE.FINANCIAL_DISABLED;
   }
 
+  // Authentication callback.
+
   if (
     pathname === ROUTE_SECURITY_CONFIG.callbackPath
   ) {
     return ROUTE_TYPE.CALLBACK;
   }
 
+  // API classification.
+
   if (isApiRequest(pathname)) {
     if (AUTH_API_ROUTES.includes(pathname)) {
       return ROUTE_TYPE.AUTH_API;
+    }
+
+    // Secure market APIs must never be
+    // classified as public API routes.
+
+    if (isMarketApiRoute(pathname)) {
+      return ROUTE_TYPE.MARKET_API;
     }
 
     if (
@@ -302,9 +339,13 @@ function classifyRoute(pathname, method) {
     return ROUTE_TYPE.PROTECTED_API;
   }
 
+  // Authentication pages.
+
   if (AUTH_ROUTES.includes(pathname)) {
     return ROUTE_TYPE.AUTH;
   }
+
+  // Protected financial and account pages.
 
   if (
     matchesAnyRoute(
@@ -315,6 +356,8 @@ function classifyRoute(pathname, method) {
   ) {
     return ROUTE_TYPE.PROTECTED;
   }
+
+  // Dashboard protection.
 
   if (
     matchesAnyRoute(
@@ -328,12 +371,16 @@ function classifyRoute(pathname, method) {
       : ROUTE_TYPE.PUBLIC;
   }
 
+  // Demo workspace protection.
+
   if (matchesAnyRoute(pathname, DEMO_ROUTES)) {
     return ROUTE_SECURITY_CONFIG
       .requireAuthenticationForDemo
       ? ROUTE_TYPE.PROTECTED
       : ROUTE_TYPE.DEMO;
   }
+
+  // Public information pages.
 
   if (PUBLIC_ROUTES.includes(pathname)) {
     return ROUTE_TYPE.PUBLIC;
@@ -345,7 +392,7 @@ function classifyRoute(pathname, method) {
 }
 
 // ==========================================
-// 15. SECURITY RESPONSE HEADERS
+// 16. SECURITY RESPONSE HEADERS
 // ==========================================
 
 function applySecurityHeaders(response) {
@@ -378,7 +425,7 @@ function applySecurityHeaders(response) {
 }
 
 // ==========================================
-// 16. STANDARD SECURITY RESPONSE
+// 17. STANDARD SECURITY RESPONSE
 // ==========================================
 
 function createSecurityResponse({
@@ -411,7 +458,7 @@ function createSecurityResponse({
 }
 
 // ==========================================
-// 17. TRUSTED APPLICATION ORIGIN
+// 18. TRUSTED APPLICATION ORIGIN
 // ==========================================
 
 function getTrustedOrigin(request) {
@@ -457,9 +504,6 @@ function getTrustedOrigin(request) {
 
   const requestUrl = new URL(request.url);
 
-  // Allow same-origin navigation on the
-  // current Vercel deployment.
-
   const deploymentHost =
     process.env.VERCEL_URL?.trim();
 
@@ -497,7 +541,7 @@ function getTrustedOrigin(request) {
 }
 
 // ==========================================
-// 18. SAFE AUTHENTICATION REDIRECT
+// 19. SAFE AUTHENTICATION REDIRECT
 // ==========================================
 
 function createAuthRedirect(
@@ -576,7 +620,7 @@ function createAuthRedirect(
 }
 
 // ==========================================
-// 19. VERIFIED SESSION CHECK
+// 20. VERIFIED SESSION CHECK
 // ==========================================
 
 function hasVerifiedSession(session) {
@@ -596,7 +640,7 @@ function isAuthUnavailable(session) {
 }
 
 // ==========================================
-// 20. AUTHENTICATION ENTRY GUARD
+// 21. AUTHENTICATION ENTRY GUARD
 // ==========================================
 
 function handleUnauthenticatedRequest(
@@ -608,8 +652,8 @@ function handleUnauthenticatedRequest(
   const unavailable =
     isAuthUnavailable(session);
 
-  // API requests and mutations must
-  // receive an error instead of HTML.
+  // APIs receive JSON errors instead
+  // of authentication page redirects.
 
   if (
     isApiRequest(pathname) ||
@@ -630,13 +674,6 @@ function handleUnauthenticatedRequest(
     });
   }
 
-  // IMPORTANT:
-  // Missing Supabase configuration must
-  // not expose the dashboard.
-  //
-  // Show the login page with an appropriate
-  // authentication availability warning.
-
   return createAuthRedirect(
     request,
     session,
@@ -649,7 +686,7 @@ function handleUnauthenticatedRequest(
 }
 
 // ==========================================
-// 21. EMAIL VERIFICATION GUARD
+// 22. EMAIL VERIFICATION GUARD
 // ==========================================
 
 function handleUnverifiedEmail(
@@ -680,7 +717,7 @@ function handleUnverifiedEmail(
 }
 
 // ==========================================
-// 22. SECURE CALLBACK HANDLING
+// 23. SECURE CALLBACK HANDLING
 // ==========================================
 
 function handleCallbackRequest(method) {
@@ -715,7 +752,102 @@ function handleCallbackRequest(method) {
 }
 
 // ==========================================
-// 23. GLOBAL AUTHENTICATION PROXY
+// 24. SECURE MARKET API HANDLING
+//
+// Called only after verified authentication
+// and email verification have succeeded.
+//
+// The API route handlers must independently
+// verify user identity, private tester access,
+// MFA assurance and provider configuration.
+// ==========================================
+
+function handleMarketApiRequest(
+  request,
+  session,
+  pathname,
+  method
+) {
+  // Global market data feature lock.
+
+  if (!ROUTE_SECURITY_CONFIG.marketDataEnabled) {
+    return createSecurityResponse({
+      session,
+      code: "MARKET_DATA_DISABLED",
+      message:
+        "Market data services are temporarily disabled.",
+      status: 503,
+    });
+  }
+
+  // Exact market endpoint allowlist.
+
+  if (!isMarketApiRoute(pathname)) {
+    return createSecurityResponse({
+      session,
+      code: "MARKET_ENDPOINT_NOT_ALLOWED",
+      message:
+        "This market endpoint is not available.",
+      status: 403,
+    });
+  }
+
+  // Market APIs are strictly GET-only.
+
+  if (method !== "GET") {
+    const response = createSecurityResponse({
+      session,
+      code: "METHOD_NOT_ALLOWED",
+      message:
+        "Market data endpoints support GET requests only.",
+      status: 405,
+    });
+
+    response.headers.set(
+      "Allow",
+      "GET"
+    );
+
+    return response;
+  }
+
+  // Reject browser requests identified
+  // as originating from another site.
+
+  const fetchSite = request.headers.get(
+    "sec-fetch-site"
+  );
+
+  if (fetchSite === "cross-site") {
+    return createSecurityResponse({
+      session,
+      code: "CROSS_SITE_REQUEST_DENIED",
+      message:
+        "Cross-site market data requests are not allowed.",
+      status: 403,
+    });
+  }
+
+  // Preserve refreshed Supabase cookies
+  // and request headers.
+  //
+  // The market route handler performs
+  // its own final authorization checks.
+
+  const response = applySecurityHeaders(
+    session.response
+  );
+
+  response.headers.set(
+    "Cache-Control",
+    "private, no-store, max-age=0"
+  );
+
+  return response;
+}
+
+// ==========================================
+// 25. GLOBAL AUTHENTICATION PROXY
 // ==========================================
 
 export async function proxy(request) {
@@ -801,9 +933,6 @@ export async function proxy(request) {
 
     // ======================================
     // F. AUTHENTICATION PAGES
-    //
-    // Login, registration and recovery
-    // remain accessible without a session.
     // ======================================
 
     if (routeType === ROUTE_TYPE.AUTH) {
@@ -828,9 +957,6 @@ export async function proxy(request) {
 
     // ======================================
     // H. MANDATORY AUTHENTICATION ENTRY
-    //
-    // Home dashboard is no longer public.
-    // Guests are redirected to /login.
     // ======================================
 
     if (!hasVerifiedSession(session)) {
@@ -856,7 +982,29 @@ export async function proxy(request) {
     }
 
     // ======================================
-    // J. PROTECTED API SECURITY LOCK
+    // J. SECURE REAL MARKET API ACCESS
+    //
+    // NEW IN VERSION 3.1
+    //
+    // Allow authenticated GET requests
+    // to quotes and historical candles.
+    //
+    // This resolves the previous
+    // PROTECTED_API_NOT_ENABLED error
+    // for these exact endpoints.
+    // ======================================
+
+    if (routeType === ROUTE_TYPE.MARKET_API) {
+      return handleMarketApiRequest(
+        request,
+        session,
+        pathname,
+        method
+      );
+    }
+
+    // ======================================
+    // K. UNKNOWN PROTECTED API SECURITY LOCK
     // ======================================
 
     if (
@@ -872,7 +1020,7 @@ export async function proxy(request) {
     }
 
     // ======================================
-    // K. PROTECTED MUTATION SECURITY LOCK
+    // L. PROTECTED MUTATION SECURITY LOCK
     // ======================================
 
     if (!isReadOnlyMethod(method)) {
@@ -886,7 +1034,7 @@ export async function proxy(request) {
     }
 
     // ======================================
-    // L. FINANCIAL PAGE SECURITY LOCK
+    // M. FINANCIAL PAGE SECURITY LOCK
     // ======================================
 
     if (
@@ -905,10 +1053,9 @@ export async function proxy(request) {
     }
 
     // ======================================
-    // M. VERIFIED SESSION PAGE ACCESS
+    // N. VERIFIED SESSION PAGE ACCESS
     //
-    // This proxy verifies identity and email.
-    // MFA assurance and resource ownership
+    // Resource ownership and MFA assurance
     // must be enforced separately.
     // ======================================
 
@@ -927,7 +1074,7 @@ export async function proxy(request) {
 }
 
 // ==========================================
-// 24. NEXT.JS 16 REQUEST MATCHER
+// 26. NEXT.JS 16 REQUEST MATCHER
 // ==========================================
 
 export const config = {
@@ -938,5 +1085,6 @@ export const config = {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// GLOBAL AUTHENTICATION ENTRY PROTECTION V3
+// GLOBAL SECURITY & MARKET API GATEWAY
+// VERSION 3.1.0
 // ==========================================
