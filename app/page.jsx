@@ -1,15 +1,15 @@
 
 "use client";
 
-// ==========================================
 // SPL TRADEX PRO
-// ULTRA PREMIUM HOME DASHBOARD
-// VERSION 3.0
-// ==========================================
+// ULTRA PREMIUM HOME DASHBOARD V4.0
+// REAL PROVIDER MARKET DATA INTEGRATION
 
 import {
-  useState,
+  useEffect,
   useMemo,
+  useRef,
+  useState,
 } from "react";
 
 import Link from "next/link";
@@ -32,7 +32,6 @@ import {
   Star,
   Globe,
   ChartCandlestick,
-  Settings,
   Sun,
   Moon,
   ShieldCheck,
@@ -49,116 +48,157 @@ import {
   AlertCircle,
   LoaderCircle,
   X,
+  UserRound,
+  Clock3,
+  WifiOff,
+  FileText,
+  Settings2,
 } from "lucide-react";
 
 import {
   useAppPreferences,
 } from "@/context/AppPreferencesContext";
 
-import {
-  useAuth,
-} from "@/context/AuthContext";
-
-import {
-  useMarket,
-} from "@/context/MarketContext";
-
-import {
-  useWallet,
-} from "@/context/WalletContext";
-
-import {
-  useCurrency,
-} from "@/context/CurrencyContext";
+import { useAuth } from "@/context/AuthContext";
+import { useMarket } from "@/context/MarketContext";
+import { useWallet } from "@/context/WalletContext";
+import { useCurrency } from "@/context/CurrencyContext";
 
 import ProfessionalChart from
   "@/components/charts/ProfessionalChart";
 
-// ==========================================
 // 01. DASHBOARD CONFIGURATION
-// ==========================================
 
-const DASHBOARD_CONFIG = Object.freeze({
-  version: 3,
-
+const CONFIG = Object.freeze({
+  version: "4.0.0",
+  provider: "Twelve Data",
   initialMarketLimit: 6,
-
   expandedMarketLimit: 30,
-
-  walletPageReady: false,
-
-  depositPageReady: false,
-
-  withdrawalPageReady: false,
-
-  tradePageReady: false,
-
-  transactionPageReady: false,
-
-  portfolioPageReady: false,
-
+  refreshBatchSize: 4,
   realTradingEnabled: false,
-
   realDepositsEnabled: false,
-
   realWithdrawalsEnabled: false,
+  streamingEnabled: false,
 });
 
 const MARKET_TABS = [
-  { id: "all", label: "All markets" },
-  { id: "crypto", label: "Crypto" },
-  { id: "forex", label: "Forex" },
-  { id: "favorites", label: "Watchlist" },
+  ["all", "All Markets"],
+  ["crypto", "Crypto"],
+  ["forex", "Forex"],
+  ["favorites", "Watchlist"],
 ];
 
-// ==========================================
-// 02. SHARED DESIGN TOKENS
-// ==========================================
+const QUICK_ACTIONS = [
+  {
+    label: "Deposit",
+    icon: ArrowDownLeft,
+    href: "/wallet/deposit",
+  },
+  {
+    label: "Withdraw",
+    icon: ArrowUpRight,
+    href: "/wallet/withdrawal",
+  },
+  {
+    label: "Transfer",
+    icon: ArrowLeftRight,
+    href: "/wallet/transfer",
+  },
+  {
+    label: "History",
+    icon: History,
+    href: "/wallet/transactions",
+  },
+];
 
 const CARD_STYLE = {
   background: "var(--app-surface)",
-
   borderColor: "var(--app-border)",
 };
 
-const GOLD_BORDER = {
-  borderColor:
-    "color-mix(in srgb, var(--app-accent) 24%, var(--app-border))",
-};
+// 02. SAFE DATA UTILITIES
 
-function getChangeColor(value) {
-  const number = Number(value);
+function validNumber(value) {
+  return typeof value === "number" &&
+    Number.isFinite(value);
+}
 
-  if (!Number.isFinite(number)) {
-    return "var(--app-text)";
-  }
+function hasQuote(market) {
+  return Boolean(
+    market &&
+    market.source === "twelve_data" &&
+    market.synthetic === false &&
+    validNumber(market.price) &&
+    market.price > 0
+  );
+}
 
-  return number > 0
+function formatChange(value) {
+  if (!validNumber(value)) return "—";
+
+  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+function changeColor(value) {
+  if (!validNumber(value)) return "var(--app-text)";
+
+  return value > 0
     ? "#10b981"
-    : number < 0
+    : value < 0
       ? "#ef4444"
       : "var(--app-text)";
 }
 
-function formatChange(value) {
-  const number = Number(value);
+function formatDate(value) {
+  if (!value) return "Unavailable";
 
-  if (
-    value === null ||
-    value === undefined ||
-    !Number.isFinite(number)
-  ) {
-    return "—";
-  }
+  const date = new Date(value);
 
-  return `${number > 0 ? "+" : ""}${number.toFixed(2)}%`;
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleString()
+    : "Unavailable";
 }
 
-// ==========================================
-// 03. REUSABLE PREMIUM CARD
-// ==========================================
+function formatPrice(context, market) {
+  if (!hasQuote(market)) return "—";
 
-function DashboardCard({
+  try {
+    return context.formatPrice(
+      market,
+      market.price
+    );
+  } catch {
+    return "—";
+  }
+}
+
+function freshnessLabel(market) {
+  if (!market.providerSupported) {
+    return "Provider unavailable";
+  }
+
+  if (!hasQuote(market)) {
+    return "Awaiting quote";
+  }
+
+  switch (market.freshness) {
+    case "recent":
+      return "Recent";
+
+    case "delayed":
+      return "Delayed";
+
+    case "stale":
+      return "Stale";
+
+    default:
+      return "Time unverified";
+  }
+}
+
+// 03. PREMIUM CARD
+
+function Card({
   children,
   className = "",
   gold = false,
@@ -168,7 +208,11 @@ function DashboardCard({
       className={`premium-card min-w-0 rounded-[26px] border ${className}`}
       style={{
         ...CARD_STYLE,
-        ...(gold ? GOLD_BORDER : {}),
+
+        ...(gold ? {
+          borderColor:
+            "color-mix(in srgb, var(--app-accent) 30%, var(--app-border))",
+        } : {}),
       }}
     >
       {children}
@@ -176,9 +220,7 @@ function DashboardCard({
   );
 }
 
-// ==========================================
 // 04. PREMIUM ICON BUTTON
-// ==========================================
 
 function IconButton({
   icon: Icon,
@@ -186,33 +228,89 @@ function IconButton({
   onClick,
   disabled = false,
   active = false,
+  filled = false,
+  spinning = false,
+  pressed,
 }) {
   return (
     <button
       type="button"
-      aria-label={label}
       title={label}
+      aria-label={label}
+      aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className="icon-button flex size-10 shrink-0 items-center justify-center rounded-xl border disabled:opacity-40"
+      className="icon-button flex size-10 shrink-0 items-center justify-center rounded-xl border disabled:cursor-not-allowed disabled:opacity-40"
       style={{
         color: active
           ? "var(--app-accent)"
           : "var(--app-text)",
 
-        borderColor: "var(--app-border)",
+        borderColor: active
+          ? "var(--app-accent)"
+          : "var(--app-border)",
       }}
     >
-      <Icon size={18} strokeWidth={1.8} />
+      <Icon
+        size={18}
+        strokeWidth={1.8}
+        fill={filled ? "currentColor" : "none"}
+        className={
+          spinning ? "motion-safe:animate-spin" : ""
+        }
+      />
     </button>
   );
 }
 
-// ==========================================
-// 05. DASHBOARD HEADER
-// ==========================================
+// 05. SECTION HEADER
+
+function SectionHeader({
+  title,
+  subtitle,
+  href,
+  linkLabel = "View all",
+  icon: Icon,
+}) {
+  const { feedback } = useAppPreferences();
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          {Icon && (
+            <Icon size={20} className="gold-text" />
+          )}
+
+          {title}
+        </h2>
+
+        {subtitle && (
+          <p className="app-muted mt-1 text-xs">
+            {subtitle}
+          </p>
+        )}
+      </div>
+
+      {href && (
+        <Link
+          href={href}
+          onClick={() => void feedback("navigation")}
+          className="gold-text flex items-center gap-1 text-xs font-medium"
+        >
+          {linkLabel}
+          <ChevronRight size={15} />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+// 06. PREMIUM DASHBOARD HEADER
 
 function DashboardHeader() {
+  const auth = useAuth();
+
   const {
     ready,
     preferences,
@@ -224,10 +322,8 @@ function DashboardHeader() {
 
   return (
     <header
-      className="mb-6 flex items-center justify-between gap-2 border-b pb-4"
-      style={{
-        borderColor: "var(--app-border)",
-      }}
+      className="flex items-center justify-between gap-2 border-b pb-5"
+      style={{ borderColor: "var(--app-border)" }}
     >
       <Link
         href="/"
@@ -269,31 +365,20 @@ function DashboardHeader() {
       </Link>
 
       <div className="flex items-center gap-1.5">
-        <IconButton
-          icon={
-            preferences.sound
-              ? Volume2
-              : VolumeX
-          }
-          label={
-            preferences.sound
+        <div className="hidden sm:block">
+          <IconButton
+            icon={preferences.sound ? Volume2 : VolumeX}
+            label={preferences.sound
               ? "Disable sound"
-              : "Enable sound"
-          }
-          disabled={
-            !ready || !capabilities?.audio
-          }
-          onClick={() => {
-            setSound(!preferences.sound);
-          }}
-        />
+              : "Enable sound"}
+            disabled={!ready || !capabilities?.audio}
+            pressed={preferences.sound}
+            onClick={() => setSound(!preferences.sound)}
+          />
+        </div>
 
         <IconButton
-          icon={
-            preferences.theme === "dark"
-              ? Sun
-              : Moon
-          }
+          icon={preferences.theme === "dark" ? Sun : Moon}
           label="Switch application theme"
           disabled={!ready}
           onClick={() => {
@@ -303,1440 +388,1513 @@ function DashboardHeader() {
         />
 
         <Link
-          href="/settings"
-          aria-label="Open settings"
-          className="icon-button flex size-10 items-center justify-center rounded-xl"
-          onClick={() => {
-            void feedback("navigation");
+          href="/profile"
+          aria-label="Open profile"
+          onClick={() => void feedback("navigation")}
+          className="flex size-10 shrink-0 items-center justify-center rounded-xl border text-sm font-semibold"
+          style={{
+            color: "var(--app-accent)",
+
+            borderColor:
+              "color-mix(in srgb, var(--app-accent) 35%, var(--app-border))",
+
+            background:
+              "color-mix(in srgb, var(--app-accent) 10%, transparent)",
           }}
         >
-          <Settings size={19} />
+          {!preferences.privacyMode &&
+          auth.hasVerifiedIdentity &&
+          auth.initials
+            ? auth.initials
+            : <UserRound size={19} />}
         </Link>
       </div>
     </header>
   );
 }
 
-// ==========================================
-// 06. MARKET STATUS BADGE
-// ==========================================
+// 07. MARKET CONNECTION STATUS
 
-function SampleStatus() {
-  return (
-    <div
-      className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-semibold"
-      style={{
-        color: "var(--app-accent)",
-        ...GOLD_BORDER,
-      }}
-    >
-      <span
-        className="size-1.5 rounded-full"
-        style={{
-          background: "var(--app-accent)",
-        }}
-      />
+function getConnectionLabel(context) {
+  if (!context.ready) return "Initializing";
 
-      DEMO MODE
-    </div>
-  );
+  switch (context.connectionStatus?.status) {
+    case "restricted":
+      return "Private access required";
+
+    case "offline":
+      return "Offline";
+
+    case "rate_limited":
+      return "API limit reached";
+
+    case "connected":
+      return "Provider connected";
+
+    case "partial":
+      return "Partial provider data";
+
+    case "unavailable":
+      return "Provider unavailable";
+
+    default:
+      return "Awaiting provider";
+  }
 }
 
-// ==========================================
-// 07. WELCOME SECTION
-// ==========================================
-
-function WelcomeSection() {
+function WelcomeSection({ context }) {
   const auth = useAuth();
 
-  const { preferences } =
-    useAppPreferences();
+  const { preferences } = useAppPreferences();
 
   const name =
     !preferences.privacyMode &&
-    auth.hasVerifiedIdentity &&
-    auth.displayName
+    auth.hasVerifiedIdentity
       ? auth.displayName
       : null;
 
   return (
-    <section className="mb-6">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="gold-text flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em]">
-          <Sparkles size={13} />
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="gold-text flex items-center gap-2 text-[10px] font-semibold tracking-[0.15em]">
+          <Sparkles size={14} />
           PREMIUM TRADING TERMINAL
         </p>
 
-        <SampleStatus />
+        <span
+          className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px]"
+          style={{
+            borderColor: "var(--app-border)",
+            color: context.isProviderConnected
+              ? "#10b981"
+              : "var(--app-accent)",
+          }}
+        >
+          <span
+            className="size-1.5 rounded-full"
+            style={{ background: "currentColor" }}
+          />
+
+          {getConnectionLabel(context)}
+        </span>
       </div>
 
       <h1 className="break-words text-2xl font-semibold tracking-tight sm:text-3xl">
-        {name
-          ? `Welcome, ${name}`
-          : "Trading Dashboard"}
+        {name ? `Welcome, ${name}` : "Trading Dashboard"}
       </h1>
 
-      <p className="app-muted mt-2 text-xs leading-relaxed sm:text-sm">
-        Explore crypto and forex markets in
-        your professional trading workspace.
+      <p className="app-muted text-xs leading-relaxed sm:text-sm">
+        Explore global cryptocurrency and foreign exchange
+        markets in your professional trading workspace.
       </p>
     </section>
   );
 }
 
-// ==========================================
-// 08. DEMO WALLET BALANCE
-// ==========================================
+// 08. SYNCHRONIZED DEMO WALLET
 
-function BalanceCard({
-  wallet,
-  currency,
-}) {
+function BalanceCard({ wallet, currency }) {
   const {
     preferences,
     togglePrivacyMode,
     feedback,
   } = useAppPreferences();
 
-  const privacy =
-    preferences.privacyMode;
+  const privacy = preferences.privacyMode;
 
-  const summary =
-    wallet.walletSummary;
+  const demoAvailable =
+    wallet.ready &&
+    wallet.mode === "demo" &&
+    Boolean(wallet.wallet);
 
   const sourceCurrency =
-    summary?.currency ||
-    wallet.baseCurrency ||
-    "USD";
+    wallet.ledgerCurrency || "USD";
 
-  function displayMoney(value) {
+  function balance(key) {
     if (privacy) return "••••••";
 
-    if (
-      value === undefined ||
-      value === null ||
-      value === ""
-    ) {
-      return "—";
-    }
+    if (!demoAvailable) return "—";
 
-    try {
-      const formatted =
-        currency.formatDisplayAmount(
-          value,
-          sourceCurrency
-        );
-
-      return typeof formatted === "string"
-        ? formatted
-        : formatted?.formatted || "—";
-    } catch {
-      return "—";
-    }
+    return (
+      wallet.displayBalances?.[key]?.formatted ||
+      wallet.formattedWallet?.[key] ||
+      "—"
+    );
   }
 
-  const total =
-    summary?.totalBalance ??
-    summary?.total ??
-    summary?.balance;
+  const totalDisplay = wallet.displayBalances?.total;
 
-  const available =
-    summary?.availableBalance ??
-    summary?.available;
+  const converted =
+    demoAvailable &&
+    totalDisplay?.currency &&
+    totalDisplay.currency !== sourceCurrency &&
+    !totalDisplay.fallback;
 
-  const locked =
-    summary?.lockedBalance ??
-    summary?.locked;
+  const displayedCurrency =
+    converted
+      ? totalDisplay.currency
+      : sourceCurrency;
+
+  const items = [
+    ["Available", "available"],
+    ["Locked", "locked"],
+    ["Pending deposits", "pendingDeposits"],
+    ["Pending withdrawals", "pendingWithdrawals"],
+  ];
 
   return (
     <section
-      className="relative isolate overflow-hidden rounded-[30px] border p-6 sm:p-8"
+      className="relative isolate overflow-hidden rounded-[32px] border p-6 sm:p-8"
       style={{
         background:
           preferences.theme === "dark"
-            ? "linear-gradient(135deg,#29251a 0%,#151515 48%,#0d0e10 100%)"
-            : "linear-gradient(135deg,#fffdf6 0%,#f6ecd6 48%,#ffffff 100%)",
+            ? "linear-gradient(135deg,#29251a,#151515 48%,#0d0e10)"
+            : "linear-gradient(135deg,#fffdf6,#f6ecd6 48%,#ffffff)",
 
-        ...GOLD_BORDER,
-
-        boxShadow:
-          "0 14px 40px rgba(0,0,0,0.08)",
+        borderColor:
+          "color-mix(in srgb, var(--app-accent) 35%, var(--app-border))",
       }}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full blur-[90px]"
-        style={{
-          background:
-            "rgba(212,175,55,0.15)",
-        }}
+        className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-yellow-500/10 blur-[90px]"
       />
 
-      <div
+      <Wallet
         aria-hidden="true"
-        className="pointer-events-none absolute right-5 top-20 opacity-[0.045]"
-      >
-        <Wallet size={160} strokeWidth={1} />
-      </div>
+        size={200}
+        strokeWidth={0.6}
+        className="pointer-events-none absolute -bottom-10 -right-5 opacity-[0.05]"
+      />
 
       <div className="relative z-10">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <Wallet
-                size={17}
-                className="gold-text"
-              />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="gold-text flex items-center gap-2 text-xs font-semibold">
+            <Wallet size={19} />
+            TOTAL WALLET BALANCE
+          </span>
 
-              <span className="app-muted text-xs">
-                Total demo wallet balance
-              </span>
-            </div>
+          <div className="flex items-center gap-2">
+            <span className="gold-text rounded-full border border-current px-2.5 py-1 text-[10px]">
+              DEMO
+            </span>
 
-            <p className="break-all text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
-              {displayMoney(total)}
-            </p>
+            <IconButton
+              icon={privacy ? EyeOff : Eye}
+              label={privacy ? "Show balances" : "Hide balances"}
+              pressed={privacy}
+              onClick={() => {
+                togglePrivacyMode();
+                void feedback("click");
+              }}
+            />
           </div>
-
-          <IconButton
-            icon={privacy ? EyeOff : Eye}
-            label={
-              privacy
-                ? "Show balances"
-                : "Hide balances"
-            }
-            onClick={() => {
-              togglePrivacyMode();
-              void feedback("click");
-            }}
-          />
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span
-            className="rounded-lg border px-2.5 py-1 text-[10px] font-semibold"
-            style={{
-              color: "var(--app-accent)",
-              ...GOLD_BORDER,
-            }}
-          >
-            DEMONSTRATION FUNDS
-          </span>
+        <p className="mt-6 break-all text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
+          {balance("total")}
+        </p>
 
-          <span className="app-muted text-[10px]">
-            Display preference:{" "}
-            {preferences.currency}
-          </span>
-        </div>
+        <p className="app-muted mt-2 text-[11px]">
+          {displayedCurrency} · Demonstration funds
+        </p>
+
+        {converted && (
+          <p className="app-muted mt-2 text-[10px]">
+            Indicative conversion
+            {currency.isSample
+              ? " · Sample FX rates"
+              : currency.isStale
+                ? " · Stale FX rates"
+                : ""}
+          </p>
+        )}
 
         <div
-          className="my-6 border-t"
-          style={{
-            borderColor: "var(--app-border)",
-          }}
-        />
+          className="mt-6 grid grid-cols-2 gap-5 border-t pt-5 sm:grid-cols-4"
+          style={{ borderColor: "var(--app-border)" }}
+        >
+          {items.map(([label, key]) => (
+            <div key={key} className="min-w-0">
+              <p className="app-muted text-[10px]">
+                {label}
+              </p>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="min-w-0">
-            <p className="app-muted mb-2 text-xs">
-              Available balance
-            </p>
-
-            <p className="break-all text-lg font-semibold tabular-nums">
-              {displayMoney(available)}
-            </p>
-          </div>
-
-          <div className="min-w-0">
-            <p className="app-muted mb-2 flex items-center gap-1 text-xs">
-              <LockKeyhole size={12} />
-              Locked balance
-            </p>
-
-            <p className="break-all text-lg font-semibold tabular-nums">
-              {displayMoney(locked)}
-            </p>
-          </div>
+              <p className="mt-2 break-all text-sm font-semibold tabular-nums">
+                {balance(key)}
+              </p>
+            </div>
+          ))}
         </div>
 
-        <p className="app-muted mt-5 text-[10px] leading-relaxed">
-          Illustrative wallet funds. Currency
-          conversion may use sample rates.
-          No real money is held in this wallet.
+        <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/wallet"
+            onClick={() => void feedback("navigation")}
+            className="gold-button flex items-center gap-2 rounded-xl px-5 py-3 text-xs font-semibold"
+          >
+            Open Wallet
+            <ArrowRight size={16} />
+          </Link>
+
+          <Link
+            href="/wallet/statements"
+            className="gold-text flex items-center gap-2 text-xs"
+          >
+            <FileText size={16} />
+            Statements
+          </Link>
+        </div>
+
+        <p className="app-muted mt-5 flex items-start gap-2 text-[10px] leading-relaxed">
+          <ShieldCheck size={15} className="gold-text shrink-0" />
+
+          Demo balance only. These funds are not withdrawable.
+          Real financial operations are disabled.
         </p>
       </div>
     </section>
   );
 }
 
-// ==========================================
-// 09. QUICK ACTIONS
-// ==========================================
+// 09. WALLET QUICK ACTIONS
 
 function QuickActions() {
-  const { feedback } =
-    useAppPreferences();
-
-  const actions = [
-    {
-      id: "deposit",
-      label: "Deposit",
-      icon: ArrowDownLeft,
-      href: "/wallet/deposit",
-      enabled:
-        DASHBOARD_CONFIG.depositPageReady,
-    },
-    {
-      id: "withdraw",
-      label: "Withdraw",
-      icon: ArrowUpRight,
-      href: "/wallet/withdraw",
-      enabled:
-        DASHBOARD_CONFIG.withdrawalPageReady,
-    },
-    {
-      id: "trade",
-      label: "Trade",
-      icon: ArrowLeftRight,
-      href: "/trade",
-      enabled:
-        DASHBOARD_CONFIG.tradePageReady,
-    },
-    {
-      id: "history",
-      label: "History",
-      icon: History,
-      href: "/transactions",
-      enabled:
-        DASHBOARD_CONFIG.transactionPageReady,
-    },
-  ];
+  const {
+    feedback,
+    animationsEnabled,
+  } = useAppPreferences();
 
   return (
-    <DashboardCard className="p-4 sm:p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">
-          Quick actions
-        </h2>
+    <section className="space-y-4">
+      <SectionHeader
+        title="Quick Actions"
+        subtitle="Demonstration wallet services"
+      />
 
-        <span className="app-muted text-[10px]">
-          Coming soon
-        </span>
-      </div>
-
-      <div className="grid grid-cols-4 gap-2 sm:gap-4">
-        {actions.map((action) => {
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {QUICK_ACTIONS.map((action) => {
           const Icon = action.icon;
 
-          const content = (
-            <>
-              <div
-                className="relative flex size-12 items-center justify-center rounded-2xl border sm:size-14"
-                style={{
-                  background:
-                    "color-mix(in srgb, var(--app-accent) 8%, transparent)",
-
-                  color: "var(--app-accent)",
-
-                  ...GOLD_BORDER,
-                }}
+          return (
+            <motion.div
+              key={action.label}
+              whileTap={animationsEnabled ? { scale: 0.97 } : undefined}
+            >
+              <Link
+                href={action.href}
+                onClick={() => void feedback("navigation")}
+                className="premium-card card-interactive flex min-h-28 flex-col items-center justify-center gap-3 rounded-[22px] border p-4"
+                style={CARD_STYLE}
               >
-                <Icon
-                  size={23}
-                  strokeWidth={1.8}
-                />
+                <span
+                  className="flex size-11 items-center justify-center rounded-2xl"
+                  style={{
+                    color: "var(--app-accent)",
 
-                {!action.enabled && (
-                  <LockKeyhole
-                    size={10}
-                    className="absolute right-1 top-1"
-                  />
-                )}
-              </div>
+                    background:
+                      "color-mix(in srgb, var(--app-accent) 12%, transparent)",
+                  }}
+                >
+                  <Icon size={23} strokeWidth={1.8} />
+                </span>
 
-              <span className="text-[10px] font-medium sm:text-xs">
-                {action.label}
-              </span>
-            </>
-          );
-
-          const className =
-            "flex min-w-0 flex-col items-center gap-2 rounded-xl py-2";
-
-          return action.enabled ? (
-            <Link
-              key={action.id}
-              href={action.href}
-              className={className}
-              onClick={() => {
-                void feedback("navigation");
-              }}
-            >
-              {content}
-            </Link>
-          ) : (
-            <button
-              key={action.id}
-              type="button"
-              disabled
-              title={`${action.label} page coming soon`}
-              className={`${className} cursor-not-allowed opacity-60`}
-            >
-              {content}
-            </button>
+                <span className="text-xs font-semibold">
+                  {action.label}
+                </span>
+              </Link>
+            </motion.div>
           );
         })}
-      </div>
-    </DashboardCard>
-  );
-}
-
-// ==========================================
-// 10. MARKET STATISTICS CARD
-// ==========================================
-
-function StatisticCard({
-  icon: Icon,
-  label,
-  value,
-  description,
-  color,
-}) {
-  return (
-    <DashboardCard className="p-4">
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <span className="app-muted text-[11px]">
-          {label}
-        </span>
-
-        <Icon
-          size={18}
-          style={{
-            color:
-              color || "var(--app-accent)",
-          }}
-        />
-      </div>
-
-      <p
-        className="text-2xl font-semibold tabular-nums"
-        style={{ color }}
-      >
-        {value}
-      </p>
-
-      <p className="app-muted mt-2 text-[10px]">
-        {description}
-      </p>
-    </DashboardCard>
-  );
-}
-
-// ==========================================
-// 11. MARKET OVERVIEW
-// ==========================================
-
-function MarketOverview({ markets }) {
-  const cryptoCount =
-    markets.filter(
-      (item) => item.category === "crypto"
-    ).length;
-
-  const forexCount =
-    markets.filter(
-      (item) => item.category === "forex"
-    ).length;
-
-  const risingCount =
-    markets.filter(
-      (item) =>
-        Number(item.changePercent) > 0
-    ).length;
-
-  const fallingCount =
-    markets.filter(
-      (item) =>
-        Number(item.changePercent) < 0
-    ).length;
-
-  return (
-    <section>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold">
-          Market overview
-        </h2>
-
-        <span className="app-muted text-[10px]">
-          Sample data
-        </span>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatisticCard
-          icon={Coins}
-          label="Crypto assets"
-          value={cryptoCount}
-          description="Digital assets"
-        />
-
-        <StatisticCard
-          icon={Globe}
-          label="Forex pairs"
-          value={forexCount}
-          description="Currency markets"
-        />
-
-        <StatisticCard
-          icon={TrendingUp}
-          label="Gainers"
-          value={risingCount}
-          description="Sample price movement"
-          color="#10b981"
-        />
-
-        <StatisticCard
-          icon={TrendingDown}
-          label="Losers"
-          value={fallingCount}
-          description="Sample price movement"
-          color="#ef4444"
-        />
       </div>
     </section>
   );
 }
 
-// ==========================================
-// 12. MINI MARKET SPARKLINE
-// ==========================================
+// 10. PROVIDER CONNECTION CENTER
 
-function MarketSparkline({ market }) {
-  const values = Array.isArray(market.values)
-    ? market.values
-        .map(Number)
-        .filter(Number.isFinite)
-    : [];
-
-  if (values.length < 2) {
-    return null;
-  }
-
-  const min = Math.min(...values);
-
-  const max = Math.max(...values);
-
-  const range = max - min || 1;
-
-  const points = values.map(
-    (value, index) => {
-      const x =
-        index / (values.length - 1) * 100;
-
-      const y =
-        32 - ((value - min) / range) * 28;
-
-      return `${x},${y}`;
-    }
-  ).join(" ");
+function ConnectionCenter({
+  context,
+  notice,
+  refresh,
+  refreshing,
+  canRefresh,
+  quoteCount,
+}) {
+  const Icon = context.online ? Activity : WifiOff;
 
   return (
-    <svg
-      viewBox="0 0 100 36"
-      className="h-9 w-16 sm:w-24"
-      aria-hidden="true"
-    >
-      <polyline
-        points={points}
-        fill="none"
-        stroke={getChangeColor(
-          market.changePercent
-        )}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <Card className="space-y-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span
+            className="flex size-12 items-center justify-center rounded-2xl"
+            style={{
+              color: "var(--app-accent)",
+
+              background:
+                "color-mix(in srgb, var(--app-accent) 10%, transparent)",
+            }}
+          >
+            <Icon size={24} />
+          </span>
+
+          <div>
+            <h2 className="text-sm font-semibold">
+              Global Market Connection
+            </h2>
+
+            <p className="app-muted mt-1 text-xs">
+              {getConnectionLabel(context)}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={!canRefresh}
+          onClick={refresh}
+          className="gold-button flex items-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-40"
+        >
+          <RefreshCw size={16} />
+
+          {refreshing ? "Refreshing..." : "Refresh markets"}
+        </button>
+      </div>
+
+      <div
+        className="grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-4"
+        style={{ borderColor: "var(--app-border)" }}
+      >
+        {[
+          ["Provider", CONFIG.provider],
+          ["Quotes received", quoteCount],
+          ["Streaming", "Disabled"],
+          ["Last refresh", formatDate(context.lastRefreshAt)],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <p className="app-muted text-[10px]">
+              {label}
+            </p>
+
+            <p className="mt-2 break-words text-xs font-semibold">
+              {value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <p className="app-muted text-[10px] leading-relaxed">
+        Refresh requests are limited to four instruments
+        at a time to conserve provider API credits.
+        Quotes may be cached or delayed.
+      </p>
+
+      {(notice || context.error) && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border p-3 text-xs"
+          style={{ borderColor: "var(--app-border)" }}
+        >
+          <AlertCircle size={17} className="gold-text shrink-0" />
+
+          <span className="app-muted">
+            {notice || context.error}
+          </span>
+        </div>
+      )}
+    </Card>
   );
 }
 
-// ==========================================
-// 13. MARKET ASSET ROW
-// ==========================================
+// 11. MARKET OVERVIEW STATISTICS
+
+function MarketOverview({ markets, restricted }) {
+  const available = restricted
+    ? []
+    : markets.filter(hasQuote);
+
+  const gainers = available.filter(
+    (item) =>
+      validNumber(item.changePercent) &&
+      item.changePercent > 0
+  ).length;
+
+  const losers = available.filter(
+    (item) =>
+      validNumber(item.changePercent) &&
+      item.changePercent < 0
+  ).length;
+
+  const items = [
+    {
+      label: "Crypto instruments",
+      value: markets.filter(
+        (item) => item.category === "crypto"
+      ).length,
+      icon: Coins,
+      color: "var(--app-accent)",
+    },
+    {
+      label: "Forex instruments",
+      value: markets.filter(
+        (item) => item.category === "forex"
+      ).length,
+      icon: Globe,
+      color: "var(--app-accent)",
+    },
+    {
+      label: "Positive quotes",
+      value: available.length ? gainers : "—",
+      icon: TrendingUp,
+      color: "#10b981",
+    },
+    {
+      label: "Negative quotes",
+      value: available.length ? losers : "—",
+      icon: TrendingDown,
+      color: "#ef4444",
+    },
+  ];
+
+  return (
+    <section className="space-y-4">
+      <SectionHeader
+        title="Market Overview"
+        subtitle="Instrument catalogue and received quotes"
+        icon={Globe}
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {items.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <Card key={item.label} className="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="app-muted text-[10px]">
+                  {item.label}
+                </p>
+
+                <Icon size={19} style={{ color: item.color }} />
+              </div>
+
+              <p className="mt-4 text-2xl font-semibold tabular-nums">
+                {item.value}
+              </p>
+            </Card>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// 12. MARKET ASSET ICON
+
+function AssetIcon({ market }) {
+  return (
+    <span
+      className="flex size-11 shrink-0 items-center justify-center rounded-2xl border text-lg font-semibold"
+      style={{
+        color: "var(--app-accent)",
+
+        background:
+          "color-mix(in srgb, var(--app-accent) 10%, transparent)",
+
+        borderColor: "var(--app-border)",
+      }}
+    >
+      {market.icon || market.base?.[0] || "•"}
+    </span>
+  );
+}
+
+// 13. PREMIUM MARKET ROW
 
 function MarketRow({
   market,
-  selected,
-  favorite,
+  context,
+  restricted,
   onSelect,
-  onFavorite,
-  ready,
-  formattedPrice,
+  selected = false,
 }) {
+  const { feedback } = useAppPreferences();
+
+  const available = !restricted && hasQuote(market);
+
+  const favorite = context.isFavorite(market.id);
+
   return (
     <div
-      className="flex items-center gap-2 rounded-2xl border p-3 transition-colors sm:gap-4"
+      className="flex min-w-0 items-center gap-2 rounded-2xl border p-3 sm:gap-3"
       style={{
-        background: selected
-          ? "color-mix(in srgb, var(--app-accent) 6%, transparent)"
-          : "transparent",
-
         borderColor: selected
           ? "var(--app-accent)"
           : "var(--app-border)",
       }}
     >
-      <button
-        type="button"
-        disabled={!ready}
-        onClick={onSelect}
-        aria-pressed={selected}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      <Link
+        href={`/markets/${encodeURIComponent(market.id)}`}
+        onClick={() => {
+          context.selectMarket(market.id);
+          void feedback("navigation");
+        }}
+        className="flex min-w-0 flex-1 items-center gap-3"
       >
-        <div
-          className="flex size-11 shrink-0 items-center justify-center rounded-2xl border text-lg font-semibold"
-          style={{
-            color: "var(--app-accent)",
-
-            background:
-              "color-mix(in srgb, var(--app-accent) 8%, transparent)",
-
-            ...GOLD_BORDER,
-          }}
-        >
-          {market.icon ||
-            market.symbol?.slice(0, 1) ||
-            "•"}
-        </div>
+        <AssetIcon market={market} />
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold sm:text-sm">
-            {market.pair || market.symbol}
+          <p className="truncate text-sm font-semibold">
+            {market.pair}
           </p>
 
           <p className="app-muted mt-1 truncate text-[10px]">
             {market.name}
           </p>
+
+          <p className="app-muted mt-1 text-[10px]">
+            {restricted
+              ? "Restricted"
+              : freshnessLabel(market)}
+          </p>
         </div>
 
-        <div className="hidden shrink-0 sm:block">
-          <MarketSparkline market={market} />
-        </div>
-
-        <div className="min-w-0 shrink-0 text-right">
-          <p className="text-xs font-semibold tabular-nums sm:text-sm">
-            {formattedPrice}
+        <div className="min-w-0 text-right">
+          <p className="break-all text-xs font-semibold tabular-nums sm:text-sm">
+            {available ? formatPrice(context, market) : "—"}
           </p>
 
           <p
             className="mt-1 text-[11px] font-medium tabular-nums"
             style={{
-              color: getChangeColor(
-                market.changePercent
+              color: changeColor(
+                available ? market.changePercent : null
               ),
             }}
           >
-            {formatChange(
-              market.changePercent
-            )}
+            {available
+              ? formatChange(market.changePercent)
+              : "—"}
           </p>
         </div>
-      </button>
+      </Link>
 
-      <button
-        type="button"
-        disabled={!ready}
-        onClick={onFavorite}
-        aria-label={
-          favorite
-            ? `Remove ${market.pair} from watchlist`
-            : `Add ${market.pair} to watchlist`
-        }
-        aria-pressed={favorite}
-        className="flex size-9 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
-        style={{
-          color: favorite
-            ? "var(--app-accent)"
-            : "var(--app-text)",
-        }}
-      >
-        <Star
-          size={17}
-          fill={
-            favorite
-              ? "currentColor"
-              : "none"
-          }
+      {onSelect && (
+        <IconButton
+          icon={ChartCandlestick}
+          label={`Select ${market.pair} chart`}
+          active={selected}
+          pressed={selected}
+          onClick={() => {
+            onSelect(market.id);
+            void feedback("click");
+          }}
         />
-      </button>
+      )}
+
+      <IconButton
+        icon={Star}
+        label={favorite
+          ? `Remove ${market.pair} from watchlist`
+          : `Add ${market.pair} to watchlist`}
+        active={favorite}
+        filled={favorite}
+        pressed={favorite}
+        disabled={!context.ready}
+        onClick={() => {
+          context.toggleFavorite(market.id);
+          void feedback("click");
+        }}
+      />
     </div>
   );
 }
 
-// ==========================================
-// 14. MARKET EXPLORER
-// ==========================================
+// 14. GLOBAL MARKET MOVERS
 
-function MarketExplorer({
-  marketContext,
-}) {
-  const { feedback } =
-    useAppPreferences();
-
-  const [tab, setTab] =
-    useState("all");
-
-  const [search, setSearch] =
-    useState("");
-
-  const [sort, setSort] =
-    useState("default");
-
-  const [expanded, setExpanded] =
-    useState(false);
-
-  const {
-    markets,
-    ready,
-    loading,
-    refreshing,
-    error,
-    watchlist,
-    selectedMarketId,
-    selectMarket,
-    isFavorite,
-    toggleFavorite,
-    refreshMarkets,
-    formatPrice,
-  } = marketContext;
-
-  const filtered = useMemo(() => {
-    const query =
-      search.trim().toLowerCase();
-
-    let result = markets.filter(
-      (market) => {
-        if (
-          tab === "favorites" &&
-          !watchlist.includes(market.id)
-        ) {
-          return false;
-        }
-
-        if (
-          (tab === "crypto" ||
-            tab === "forex") &&
-          market.category !== tab
-        ) {
-          return false;
-        }
-
-        if (!query) return true;
-
-        return [
-          market.name,
-          market.symbol,
-          market.pair,
-        ].some(
-          (value) =>
-            String(value || "")
-              .toLowerCase()
-              .includes(query)
-        );
-      }
+function MarketMovers({ context, restricted }) {
+  const quoted = restricted
+    ? []
+    : context.markets.filter(
+      (item) =>
+        hasQuote(item) &&
+        validNumber(item.changePercent)
     );
 
-    if (sort === "gainers") {
-      result.sort(
-        (a, b) =>
-          Number(b.changePercent) -
-          Number(a.changePercent)
-      );
-    }
+  const gainers = quoted
+    .filter((item) => item.changePercent > 0)
+    .sort((a, b) => b.changePercent - a.changePercent)
+    .slice(0, 3);
 
-    if (sort === "losers") {
-      result.sort(
-        (a, b) =>
-          Number(a.changePercent) -
-          Number(b.changePercent)
-      );
-    }
-
-    if (sort === "name") {
-      result.sort(
-        (a, b) =>
-          String(a.name).localeCompare(
-            String(b.name)
-          )
-      );
-    }
-
-    return result;
-  }, [
-    markets,
-    tab,
-    search,
-    sort,
-    watchlist,
-  ]);
-
-  const limit = expanded
-    ? DASHBOARD_CONFIG.expandedMarketLimit
-    : DASHBOARD_CONFIG.initialMarketLimit;
-
-  const visibleMarkets =
-    filtered.slice(0, limit);
+  const losers = quoted
+    .filter((item) => item.changePercent < 0)
+    .sort((a, b) => a.changePercent - b.changePercent)
+    .slice(0, 3);
 
   return (
-    <DashboardCard
-      className="scroll-mt-24 p-4 sm:p-6"
-    >
-      <div id="markets">
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">
-              Explore markets
-            </h2>
+    <section className="space-y-4">
+      <SectionHeader
+        title="Market Movers"
+        subtitle="Ranked among received quotes only"
+        icon={Activity}
+      />
 
-            <p className="app-muted mt-1 text-xs">
-              Crypto and forex only
-            </p>
-          </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {[
+          {
+            title: "Top Gainers",
+            icon: TrendingUp,
+            color: "#10b981",
+            items: gainers,
+          },
+          {
+            title: "Top Losers",
+            icon: TrendingDown,
+            color: "#ef4444",
+            items: losers,
+          },
+        ].map((group) => {
+          const Icon = group.icon;
 
-          <button
-            type="button"
-            disabled={!ready || refreshing}
-            onClick={() => {
-              void refreshMarkets();
-            }}
-            aria-label="Refresh sample markets"
-            className="icon-button flex size-11 items-center justify-center rounded-xl disabled:opacity-40"
-          >
-            <RefreshCw
-              size={18}
-              className={
-                refreshing
-                  ? "motion-safe:animate-spin"
-                  : ""
-              }
-            />
-          </button>
-        </div>
+          return (
+            <Card key={group.title} className="space-y-3 p-5">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <Icon size={19} color={group.color} />
 
-        {/* MARKET CATEGORY TABS */}
-
-        <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
-          {MARKET_TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={tab === item.id}
-              onClick={() => {
-                setTab(item.id);
-                setExpanded(false);
-                void feedback("click");
-              }}
-              className="shrink-0 rounded-xl border px-3 py-2.5 text-xs font-medium"
-              style={{
-                color: tab === item.id
-                  ? "var(--app-accent)"
-                  : "var(--app-text)",
-
-                background: tab === item.id
-                  ? "color-mix(in srgb, var(--app-accent) 10%, transparent)"
-                  : "transparent",
-
-                borderColor: tab === item.id
-                  ? "var(--app-accent)"
-                  : "var(--app-border)",
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        {/* MARKET SEARCH */}
-
-        <div className="mb-4 flex flex-wrap gap-2">
-          <div className="relative min-w-[140px] flex-1">
-            <Search
-              size={17}
-              className="app-muted pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-            />
-
-            <input
-              type="search"
-              value={search}
-              maxLength={80}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setExpanded(false);
-              }}
-              placeholder="Search markets"
-              aria-label="Search markets"
-              className="app-input min-h-12 w-full rounded-xl !pl-10 !pr-9 text-sm"
-            />
-
-            {search && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => {
-                  setSearch("");
-                }}
-                className="absolute right-3 top-1/2 -translate-y-1/2"
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-
-          <select
-            value={sort}
-            aria-label="Sort markets"
-            onChange={(event) => {
-              setSort(event.target.value);
-            }}
-            className="app-select min-h-12 rounded-xl px-3 text-xs"
-          >
-            <option value="default">
-              Default
-            </option>
-
-            <option value="gainers">
-              Top gainers
-            </option>
-
-            <option value="losers">
-              Top losers
-            </option>
-
-            <option value="name">
-              Name A–Z
-            </option>
-          </select>
-        </div>
-
-        {/* MARKET LOADING STATE */}
-
-        {loading && (
-          <div
-            role="status"
-            className="app-muted flex items-center justify-center gap-3 py-10 text-sm"
-          >
-            <LoaderCircle
-              size={20}
-              className="motion-safe:animate-spin"
-            />
-
-            Loading markets...
-          </div>
-        )}
-
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-500"
-          >
-            <AlertCircle size={17} />
-
-            Unable to refresh market data.
-          </div>
-        )}
-
-        {/* MARKET RESULTS */}
-
-        {!loading && (
-          <div className="space-y-2">
-            {visibleMarkets.map((market) => (
-              <MarketRow
-                key={market.id}
-                market={market}
-                ready={ready}
-                selected={
-                  selectedMarketId === market.id
-                }
-                favorite={
-                  isFavorite(market.id)
-                }
-                formattedPrice={
-                  formatPrice(
-                    market,
-                    market.price
-                  )
-                }
-                onSelect={() => {
-                  selectMarket(market.id);
-                  void feedback("click");
-
-                  document
-                    .getElementById("market-chart")
-                    ?.scrollIntoView({
-                      block: "start",
-                      behavior: "auto",
-                    });
-                }}
-                onFavorite={() => {
-                  toggleFavorite(market.id);
-                  void feedback("click");
-                }}
-              />
-            ))}
-          </div>
-        )}
-
-        {!loading &&
-          visibleMarkets.length === 0 && (
-            <div className="py-10 text-center">
-              <Search
-                size={30}
-                className="app-muted mx-auto mb-3"
-              />
-
-              <h3 className="text-sm font-semibold">
-                {tab === "favorites"
-                  ? "No matching favorites"
-                  : "No markets found"}
+                {group.title}
               </h3>
 
-              <p className="app-muted mt-2 text-xs">
-                {tab === "favorites"
-                  ? "Use the star icon to add markets to your watchlist."
-                  : "Try a different search or category."}
-              </p>
-            </div>
-          )}
-
-        {filtered.length >
-          DASHBOARD_CONFIG.initialMarketLimit && (
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(!expanded);
-                void feedback("click");
-              }}
-              className="glass-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium"
-            >
-              {expanded
-                ? "Show fewer markets"
-                : `View all ${filtered.length} markets`}
-
-              <ChevronRight size={16} />
-            </button>
-          )}
-
-        <p className="app-muted mt-4 text-[10px] leading-relaxed">
-          Prices are displayed in their
-          original market quote currencies.
-          All market observations shown here
-          are illustrative, not live.
-        </p>
+              {!group.items.length ? (
+                <p className="app-muted py-5 text-center text-xs">
+                  No qualifying provider quotes available.
+                </p>
+              ) : (
+                group.items.map((market) => (
+                  <MarketRow
+                    key={market.id}
+                    market={market}
+                    context={context}
+                    restricted={restricted}
+                  />
+                ))
+              )}
+            </Card>
+          );
+        })}
       </div>
-    </DashboardCard>
+
+      <p className="app-muted text-[10px]">
+        Rankings are not market-wide and may include delayed
+        or stale quotes with different observation times.
+      </p>
+    </section>
   );
 }
 
-// ==========================================
-// 15. PROFESSIONAL CHART SECTION
-// ==========================================
+// 15. PROFESSIONAL MARKET CHART
 
 function ChartSection({
-  marketContext,
+  context,
+  restricted,
 }) {
-  const market =
-    marketContext.selectedMarket;
+  const { feedback } = useAppPreferences();
+
+  const supported = context.markets.filter(
+    (market) => market.providerSupported
+  );
+
+  const selected =
+    supported.find(
+      (market) => market.id === context.selectedMarketId
+    ) ||
+    supported[0] ||
+    null;
 
   return (
-    <section
-      id="market-chart"
-      className="min-w-0 scroll-mt-24"
-    >
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <ChartCandlestick
-              size={20}
-              className="gold-text"
-            />
+    <section className="min-w-0 space-y-4">
+      <SectionHeader
+        title="Professional Market Chart"
+        subtitle="Historical provider data"
+        icon={ChartCandlestick}
+        href={selected
+          ? `/markets/${encodeURIComponent(selected.id)}`
+          : "/markets"}
+        linkLabel="Open terminal"
+      />
 
-            Professional chart
-          </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <select
+          aria-label="Select chart instrument"
+          value={selected?.id || ""}
+          disabled={!supported.length || restricted}
+          onChange={(event) => {
+            context.selectMarket(event.target.value);
+            void feedback("click");
+          }}
+          className="app-select min-h-11 max-w-full rounded-xl border px-4 text-xs"
+          style={CARD_STYLE}
+        >
+          {!supported.length && (
+            <option value="">
+              No supported instruments
+            </option>
+          )}
 
-          <p className="app-muted mt-1 text-xs">
-            Interactive technical analysis
-          </p>
-        </div>
+          {supported.map((market) => (
+            <option
+              key={market.id}
+              value={market.id}
+            >
+              {market.pair} · {market.name}
+            </option>
+          ))}
+        </select>
 
-        <SampleStatus />
+        <span className="app-muted text-[10px]">
+          Manual historical refresh
+        </span>
       </div>
 
-      {market ? (
+      {selected ? (
         <ProfessionalChart
-          key={market.id}
-          market={market}
-          marketId={market.id}
-          height={340}
+          key={selected.id}
+          marketId={selected.id}
+          height={380}
           showHeader={true}
           showToolbar={true}
           showStatistics={true}
         />
       ) : (
-        <DashboardCard className="p-10 text-center">
+        <Card className="p-8 text-center">
           <ChartCandlestick
-            size={35}
-            className="gold-text mx-auto mb-3"
+            size={36}
+            className="gold-text mx-auto"
           />
 
-          <p className="app-muted text-sm">
-            Select a market to view its chart.
+          <p className="app-muted mt-4 text-xs">
+            No supported chart instrument available.
           </p>
-        </DashboardCard>
+        </Card>
       )}
     </section>
   );
 }
 
-// ==========================================
-// 16. SECURITY AND SYSTEM STATUS
-// ==========================================
+// 16. ADVANCED MARKET EXPLORER
 
-function SecurityPanel() {
-  const auth = useAuth();
+function MarketExplorer({
+  context,
+  restricted,
+  category,
+  setCategory,
+  query,
+  setQuery,
+  filtered,
+  expanded,
+  setExpanded,
+  refresh,
+  refreshing,
+  canRefresh,
+}) {
+  const { feedback } = useAppPreferences();
 
-  const identityVerified =
-    auth.hasVerifiedIdentity === true;
+  const limit = expanded
+    ? CONFIG.expandedMarketLimit
+    : CONFIG.initialMarketLimit;
+
+  const visible = filtered.slice(0, limit);
 
   return (
-    <DashboardCard className="p-5">
-      <div className="mb-5 flex items-center gap-3">
+    <section className="min-w-0 space-y-4">
+      <SectionHeader
+        title="Explore Markets"
+        subtitle="Crypto and forex instruments"
+        href="/markets"
+        icon={Globe}
+      />
+
+      <Card className="space-y-4 p-4 sm:p-5">
         <div
-          className="flex size-12 items-center justify-center rounded-2xl border"
+          className="flex items-center gap-3 rounded-xl border px-3"
+          style={{ borderColor: "var(--app-border)" }}
+        >
+          <Search size={18} className="gold-text shrink-0" />
+
+          <input
+            type="search"
+            value={query}
+            maxLength={80}
+            aria-label="Search market instruments"
+            placeholder="Search BTC, EUR/USD..."
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setExpanded(false);
+            }}
+            className="min-h-12 min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
+
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+            >
+              <X size={17} />
+            </button>
+          )}
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {MARKET_TABS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={category === id}
+              onClick={() => {
+                setCategory(id);
+                setExpanded(false);
+                void feedback("click");
+              }}
+              className={`shrink-0 rounded-xl px-4 py-3 text-xs font-medium ${
+                category === id
+                  ? "gold-button"
+                  : "glass-button"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="app-muted text-[10px]">
+            {visible.length} of {filtered.length} instruments
+          </p>
+
+          <button
+            type="button"
+            disabled={!canRefresh}
+            onClick={refresh}
+            className="glass-button flex items-center gap-2 rounded-xl px-3 py-2 text-xs disabled:opacity-40"
+          >
+            <RefreshCw size={15} />
+
+            {refreshing ? "Refreshing..." : "Refresh visible batch"}
+          </button>
+        </div>
+
+        {!visible.length ? (
+          <div className="py-10 text-center">
+            <Search size={34} className="gold-text mx-auto" />
+
+            <h3 className="mt-4 text-sm font-semibold">
+              No matching instruments
+            </h3>
+
+            <p className="app-muted mt-2 text-xs">
+              Change your search or add markets to your watchlist.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {visible.map((market) => (
+              <MarketRow
+                key={market.id}
+                market={market}
+                context={context}
+                restricted={restricted}
+                selected={context.selectedMarketId === market.id}
+                onSelect={context.selectMarket}
+              />
+            ))}
+          </div>
+        )}
+
+        {filtered.length > CONFIG.initialMarketLimit && (
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(!expanded);
+              void feedback("click");
+            }}
+            className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs"
+          >
+            {expanded ? "Show less" : "Show more"}
+            <ChevronRight size={16} />
+          </button>
+        )}
+
+        {filtered.length > CONFIG.expandedMarketLimit && expanded && (
+          <Link
+            href="/markets"
+            className="gold-text block text-center text-xs"
+          >
+            Open complete market catalogue
+          </Link>
+        )}
+      </Card>
+    </section>
+  );
+}
+
+// 17. SYNCHRONIZED WATCHLIST
+
+function WatchlistSection({ context, restricted }) {
+  const items = context.watchlistMarkets.slice(0, 4);
+
+  return (
+    <section className="space-y-4">
+      <SectionHeader
+        title="My Watchlist"
+        subtitle={`${context.watchlistCount} saved instruments`}
+        icon={Star}
+        href="/watchlist"
+      />
+
+      <Card className="space-y-3 p-4 sm:p-5">
+        {!items.length ? (
+          <div className="space-y-4 py-6 text-center">
+            <Star size={36} className="gold-text mx-auto" />
+
+            <h3 className="text-sm font-semibold">
+              Build your watchlist
+            </h3>
+
+            <p className="app-muted text-xs">
+              Save your preferred cryptocurrency and forex pairs.
+            </p>
+
+            <Link
+              href="/markets"
+              className="gold-button inline-flex items-center gap-2 rounded-xl px-4 py-3 text-xs"
+            >
+              Explore markets
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+        ) : (
+          items.map((market) => (
+            <MarketRow
+              key={market.id}
+              market={market}
+              context={context}
+              restricted={restricted}
+            />
+          ))
+        )}
+      </Card>
+    </section>
+  );
+}
+
+// 18. PREFERRED CURRENCY CARD
+
+function CurrencyCard({ currency }) {
+  const { preferences } = useAppPreferences();
+
+  return (
+    <Card className="p-5">
+      <div className="flex items-center gap-3">
+        <span
+          className="flex size-12 shrink-0 items-center justify-center rounded-2xl"
           style={{
             color: "var(--app-accent)",
-            ...GOLD_BORDER,
+
+            background:
+              "color-mix(in srgb, var(--app-accent) 10%, transparent)",
           }}
         >
-          <ShieldCheck size={24} />
+          <Globe size={24} />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold">
+            Display Currency
+          </h2>
+
+          <p className="app-muted mt-1 text-xs">
+            {preferences.currency} · Global preference
+          </p>
         </div>
+
+        <Link
+          href="/settings"
+          aria-label="Change display currency"
+          className="icon-button flex size-10 items-center justify-center rounded-xl"
+        >
+          <Settings2 size={19} />
+        </Link>
+      </div>
+
+      <div
+        className="mt-4 space-y-2 border-t pt-4"
+        style={{ borderColor: "var(--app-border)" }}
+      >
+        <p className="app-muted text-[11px]">
+          Conversion rates: {
+            currency.isSample
+              ? "Sample rates"
+              : currency.isStale
+                ? "Stale rates"
+                : currency.hasUsableRates
+                  ? "Available"
+                  : "Unavailable"
+          }
+        </p>
+
+        <p className="app-muted text-[10px] leading-relaxed">
+          Wallet equivalents follow your display currency.
+          Market instruments retain their original quote
+          currencies to preserve correct exchange-rate meaning.
+        </p>
+      </div>
+    </Card>
+  );
+}
+
+// 19. TRADING SECURITY CENTER
+
+function TradingSecurityCard() {
+  return (
+    <Card gold className="space-y-4 p-5">
+      <div className="flex items-center gap-3">
+        <ShieldCheck size={28} className="gold-text shrink-0" />
 
         <div>
           <h2 className="text-sm font-semibold">
-            Account security
+            Account & Trading Security
           </h2>
 
-          <p className="app-muted mt-1 text-[10px]">
-            Authentication and system status
+          <p className="app-muted mt-1 text-xs">
+            Private market testing environment
           </p>
         </div>
       </div>
 
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="app-muted text-xs">
-            Identity
-          </span>
+      <div
+        className="flex items-start gap-3 rounded-xl border p-4"
+        style={{ borderColor: "var(--app-border)" }}
+      >
+        <LockKeyhole size={20} className="gold-text shrink-0" />
 
-          <span
-            className="text-xs font-medium"
-            style={{
-              color: identityVerified
-                ? "#10b981"
-                : "var(--app-accent)",
-            }}
-          >
-            {identityVerified
-              ? "Session verified"
-              : "Not verified"}
-          </span>
-        </div>
+        <div>
+          <p className="text-xs font-semibold">
+            Real execution disabled
+          </p>
 
-        <div className="flex items-center justify-between gap-3">
-          <span className="app-muted text-xs">
-            Email verification
-          </span>
-
-          <span className="text-xs font-medium">
-            {identityVerified &&
-              auth.emailVerified
-                ? "Verified"
-                : "Not confirmed"}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <span className="app-muted text-xs">
-            Session assurance
-          </span>
-
-          <span className="text-xs font-medium">
-            {identityVerified
-              ? String(
-                  auth.assuranceLevel || "Unknown"
-                ).toUpperCase()
-              : "Unavailable"}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <span className="app-muted text-xs">
-            Real financial operations
-          </span>
-
-          <span className="flex items-center gap-1 text-xs font-medium">
-            <LockKeyhole size={12} />
-            Disabled
-          </span>
+          <p className="app-muted mt-2 text-[11px] leading-relaxed">
+            Provider data access does not authorize real-money
+            trading, deposits or withdrawals.
+          </p>
         </div>
       </div>
 
       <Link
-        href="/settings"
-        className="glass-button mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs font-medium"
+        href="/profile/security"
+        className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs"
       >
-        <Settings size={16} />
-
-        Application settings
-
-        <ArrowRight size={15} />
+        <ShieldCheck size={17} />
+        Open Security Center
+        <ChevronRight size={15} />
       </Link>
-    </DashboardCard>
+    </Card>
   );
 }
 
-// ==========================================
-// 17. DEMONSTRATION DISCLOSURE
-// ==========================================
+// 20. DASHBOARD FOOTER
 
-function DemoDisclosure() {
+function DashboardFooter() {
+  return (
+    <footer
+      className="space-y-4 border-t py-6 text-center"
+      style={{ borderColor: "var(--app-border)" }}
+    >
+      <p className="gold-text flex items-center justify-center gap-2 text-[10px] font-semibold tracking-[0.18em]">
+        <Sparkles size={15} />
+        SPL TRADEX PRO
+      </p>
+
+      <p className="app-muted text-[10px] leading-relaxed">
+        Market data supplied by Twelve Data when available
+        for authorized private testing. Quotes may be
+        delayed, cached or stale. Wallet funds are
+        demonstrative only. No real order execution.
+      </p>
+
+      <div className="flex flex-wrap justify-center gap-4">
+        <Link href="/terms" className="app-muted text-[10px]">
+          Terms
+        </Link>
+
+        <Link href="/privacy" className="app-muted text-[10px]">
+          Privacy
+        </Link>
+
+        <Link
+          href="/risk-disclosure"
+          className="app-muted text-[10px]"
+        >
+          Risk Disclosure
+        </Link>
+      </div>
+    </footer>
+  );
+}
+
+// 21. DASHBOARD LOADING
+
+function LoadingState() {
   return (
     <div
-      className="flex items-start gap-3 rounded-2xl border p-4"
-      style={{
-        ...GOLD_BORDER,
-
-        background:
-          "color-mix(in srgb, var(--app-accent) 4%, transparent)",
-      }}
+      role="status"
+      className="flex min-h-[65dvh] flex-col items-center justify-center gap-4"
     >
-      <AlertCircle
-        size={20}
-        className="gold-text shrink-0"
+      <LoaderCircle
+        size={36}
+        className="gold-text motion-safe:animate-spin"
       />
 
-      <div>
-        <p className="text-xs font-semibold">
-          Demonstration environment
-        </p>
-
-        <p className="app-muted mt-2 text-[11px] leading-relaxed">
-          Wallet balances, market prices,
-          candles and exchange rates may be
-          synthetic or illustrative.
-          Real trading, deposits and
-          withdrawals are not enabled.
-          This dashboard must not be used
-          as a live financial data source.
-        </p>
-      </div>
+      <p className="app-muted text-sm">
+        Preparing your trading workspace...
+      </p>
     </div>
   );
 }
 
-// ==========================================
-// 18. MAIN HOME DASHBOARD
-// ==========================================
+// 22. AUTHORIZED DASHBOARD WORKSPACE
 
-export default function HomePage() {
-  const auth = useAuth();
-
-  const marketContext = useMarket();
-
+function DashboardWorkspace() {
+  const context = useMarket();
   const wallet = useWallet();
-
   const currency = useCurrency();
 
   const {
-    ready: preferencesReady,
     animationsEnabled,
+    feedback,
   } = useAppPreferences();
 
-  const accountReady =
-    auth.ready &&
-    !auth.isVerifying &&
+  const [category, setCategory] = useState("all");
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
+
+  const mountedRef = useRef(false);
+  const requestLockRef = useRef(false);
+
+  const restricted =
+    context.connectionStatus?.status === "restricted";
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // 23. LOCAL DASHBOARD FILTERS
+
+  const filtered = useMemo(() => {
+    const search = query
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+
+    return context.markets.filter((market) => {
+      if (
+        category === "crypto" ||
+        category === "forex"
+      ) {
+        if (market.category !== category) return false;
+      }
+
+      if (
+        category === "favorites" &&
+        !context.watchlist.includes(market.id)
+      ) {
+        return false;
+      }
+
+      if (!search) return true;
+
+      const searchable = [
+        market.id,
+        market.name,
+        market.pair,
+        market.base,
+        market.quote,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+
+      return searchable.includes(search);
+    });
+  }, [
+    context.markets,
+    context.watchlist,
+    category,
+    query,
+  ]);
+
+  const visible = filtered.slice(
+    0,
+    expanded
+      ? CONFIG.expandedMarketLimit
+      : CONFIG.initialMarketLimit
+  );
+
+  const quoteCount = restricted
+    ? 0
+    : context.markets.filter(hasQuote).length;
+
+  const refreshing = manualBusy || context.refreshing;
+
+  const refreshIds = [
+    ...new Set(
+      visible
+        .filter((market) => market.providerSupported)
+        .map((market) => market.id)
+    ),
+  ].slice(0, CONFIG.refreshBatchSize);
+
+  const canRefresh = Boolean(
+    context.ready &&
+    context.online &&
+    !restricted &&
+    !refreshing &&
+    refreshIds.length
+  );
+
+  // 24. SECURE PROVIDER QUOTE REFRESH
+
+  async function refreshDashboard() {
+    if (!canRefresh || requestLockRef.current) return;
+
+    requestLockRef.current = true;
+
+    setManualBusy(true);
+    setNotice("");
+
+    try {
+      const result = await context.refreshMarkets({
+        marketIds: refreshIds,
+        playFeedback: true,
+      });
+
+      if (!mountedRef.current) return;
+
+      if (result.success) {
+        setNotice(
+          `${result.count ?? 0} provider quotes received${
+            result.partial ? " · Partial response" : ""
+          }.`
+        );
+      } else {
+        setNotice(
+          result.reason === "cooldown"
+            ? "Please wait before requesting another quote batch."
+            : result.reason === "busy"
+              ? "Another market request is in progress."
+              : "Provider quotes unavailable. Check your access and connection."
+        );
+      }
+    } catch {
+      if (mountedRef.current) {
+        setNotice("Unable to refresh market data.");
+        void feedback("error");
+      }
+    } finally {
+      requestLockRef.current = false;
+
+      if (mountedRef.current) {
+        setManualBusy(false);
+      }
+    }
+  }
+
+  // 25. COMPLETE PREMIUM DASHBOARD
+
+  return (
+    <MotionConfig
+      reducedMotion={animationsEnabled ? "user" : "always"}
+    >
+      <motion.main
+        initial={
+          animationsEnabled
+            ? { opacity: 0, y: 10 }
+            : false
+        }
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: animationsEnabled ? 0.3 : 0,
+        }}
+        className="app-page mx-auto w-full max-w-[1440px] space-y-6 px-3 py-5 sm:px-6"
+      >
+
+        {/* PREMIUM HEADER */}
+
+        <DashboardHeader />
+
+        {/* WELCOME */}
+
+        <WelcomeSection context={context} />
+
+        {/* WALLET AND QUICK ACTIONS */}
+
+        <BalanceCard
+          wallet={wallet}
+          currency={currency}
+        />
+
+        <QuickActions />
+
+        {/* MARKET DATA CONNECTION */}
+
+        <ConnectionCenter
+          context={context}
+          notice={notice}
+          refresh={refreshDashboard}
+          refreshing={refreshing}
+          canRefresh={canRefresh}
+          quoteCount={quoteCount}
+        />
+
+        {/* MARKET OVERVIEW */}
+
+        <MarketOverview
+          markets={context.markets}
+          restricted={restricted}
+        />
+
+        {/* PROFESSIONAL CHART */}
+
+        <ChartSection
+          context={context}
+          restricted={restricted}
+        />
+
+        {/* MARKET EXPLORER */}
+
+        <MarketExplorer
+          context={context}
+          restricted={restricted}
+          category={category}
+          setCategory={setCategory}
+          query={query}
+          setQuery={setQuery}
+          filtered={filtered}
+          expanded={expanded}
+          setExpanded={setExpanded}
+          refresh={refreshDashboard}
+          refreshing={refreshing}
+          canRefresh={canRefresh}
+        />
+
+        {/* MARKET MOVERS */}
+
+        <MarketMovers
+          context={context}
+          restricted={restricted}
+        />
+
+        {/* WATCHLIST */}
+
+        <WatchlistSection
+          context={context}
+          restricted={restricted}
+        />
+
+        {/* PREFERENCES AND SECURITY */}
+
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <CurrencyCard currency={currency} />
+
+          <TradingSecurityCard />
+        </div>
+
+        {/* FOOTER */}
+
+        <DashboardFooter />
+
+      </motion.main>
+    </MotionConfig>
+  );
+}
+
+// 26. MAIN HOME PAGE
+
+export default function HomePage() {
+  const auth = useAuth();
+  const context = useMarket();
+
+  const {
+    ready: preferencesReady,
+  } = useAppPreferences();
+
+  if (
+    !preferencesReady ||
+    !auth.ready ||
+    auth.isVerifying ||
+    !context.ready
+  ) {
+    return <LoadingState />;
+  }
+
+  const authorized = Boolean(
+    auth.isAuthenticated &&
     auth.hasVerifiedIdentity &&
     auth.canAccessAccount &&
     auth.emailVerified &&
     !auth.requiresMfa &&
-    !auth.recoveryMode;
+    !auth.recoveryMode &&
+    auth.userId
+  );
 
-  const loading =
-    !preferencesReady ||
-    !auth.ready ||
-    auth.isVerifying;
-
-  // Frontend display guard only.
-  // Server-side authorization remains required.
-
-  if (loading) {
-    return (
-      <div
-        role="status"
-        className="flex min-h-[65dvh] flex-col items-center justify-center gap-4"
-      >
-        <LoaderCircle
-          size={36}
-          className="gold-text motion-safe:animate-spin"
-        />
-
-        <p className="app-muted text-sm">
-          Preparing your trading workspace...
-        </p>
-      </div>
-    );
-  }
-
-  if (!accountReady) {
-    const destination =
-      auth.hasVerifiedIdentity &&
-      auth.requiresMfa
-        ? "/auth/mfa"
-        : auth.hasVerifiedIdentity &&
-          auth.recoveryMode
-          ? "/reset-password"
-          : auth.hasVerifiedIdentity &&
-            !auth.emailVerified
-            ? "/verify-email"
-            : "/login";
-
+  if (!authorized) {
     return (
       <div className="mx-auto flex min-h-[65dvh] max-w-md items-center px-4">
-        <DashboardCard
-          gold
-          className="w-full space-y-5 p-7 text-center"
-        >
+        <Card gold className="w-full space-y-5 p-7 text-center">
           <ShieldCheck
-            size={42}
+            size={44}
             className="gold-text mx-auto"
           />
 
           <h1 className="text-xl font-semibold">
-            Account verification required
+            Verified account required
           </h1>
 
           <p className="app-muted text-sm leading-relaxed">
-            Complete authentication before
-            accessing your trading workspace.
+            Complete account authentication before opening
+            your trading dashboard.
           </p>
 
           <Link
-            href={destination}
-            className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+            href={
+              auth.requiresMfa
+                ? "/auth/mfa"
+                : auth.recoveryMode
+                  ? "/reset-password"
+                  : auth.requiresEmailVerification
+                    ? "/verify-email"
+                    : "/login"
+            }
+            className="gold-button flex min-h-12 items-center justify-center rounded-xl text-sm"
           >
-            Continue securely
-            <ArrowRight size={18} />
+            Continue authentication
           </Link>
-        </DashboardCard>
+        </Card>
       </div>
     );
   }
 
   return (
-    <MotionConfig
-      reducedMotion={
-        animationsEnabled
-          ? "user"
-          : "always"
-      }
-    >
-      <main className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6">
-
-        <DashboardHeader />
-
-        <motion.div
-          initial={
-            animationsEnabled
-              ? { opacity: 0, y: 10 }
-              : false
-          }
-          animate={{
-            opacity: 1,
-            y: 0,
-          }}
-          transition={{
-            duration:
-              animationsEnabled ? 0.3 : 0,
-          }}
-          className="space-y-6"
-        >
-
-          {/* WELCOME */}
-
-          <WelcomeSection />
-
-          {/* WALLET AND QUICK ACTIONS */}
-
-          <div className="grid min-w-0 gap-4 xl:grid-cols-[1.4fr_1fr]">
-            <BalanceCard
-              wallet={wallet}
-              currency={currency}
-            />
-
-            <div className="flex min-w-0 flex-col gap-4">
-              <QuickActions />
-
-              <DemoDisclosure />
-            </div>
-          </div>
-
-          {/* MARKET OVERVIEW */}
-
-          <MarketOverview
-            markets={marketContext.markets}
-          />
-
-          {/* CHART AND MARKET EXPLORER */}
-
-          <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[1.15fr_1fr]">
-            <ChartSection
-              marketContext={marketContext}
-            />
-
-            <MarketExplorer
-              marketContext={marketContext}
-            />
-          </div>
-
-          {/* SECURITY */}
-
-          <SecurityPanel />
-
-          {/* DASHBOARD FOOTER */}
-
-          <footer
-            className="space-y-3 border-t py-5 text-center"
-            style={{
-              borderColor: "var(--app-border)",
-            }}
-          >
-            <p className="gold-text flex items-center justify-center gap-2 text-[10px] font-semibold tracking-[0.18em]">
-              <Activity size={14} />
-
-              SPL TRADEX PRO
-            </p>
-
-            <p className="app-muted text-[10px]">
-              Professional crypto and forex
-              trading workspace
-            </p>
-          </footer>
-
-        </motion.div>
-      </main>
-    </MotionConfig>
+    <DashboardWorkspace key={auth.userId} />
   );
 }
 
-// ==========================================
 // END — SPL TRADEX PRO
-// ULTRA PREMIUM HOME DASHBOARD V3
-// ==========================================
+// ULTRA PREMIUM HOME DASHBOARD V4.0
