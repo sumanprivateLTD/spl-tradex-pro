@@ -1,14 +1,13 @@
 
 "use client";
 
-// ==========================================
 // SPL TRADEX PRO
-// ADVANCED PREMIUM WATCHLIST PAGE
-// VERSION 1.0
-// ==========================================
+// ULTRA PREMIUM REAL MARKET WATCHLIST V2.0
 
 import {
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -23,8 +22,6 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUpRight,
-  ArrowDownRight,
   Star,
   Search,
   X,
@@ -47,65 +44,62 @@ import {
   CheckCircle2,
   LockKeyhole,
   Sparkles,
+  Clock3,
+  WifiOff,
 } from "lucide-react";
 
 import {
   useAppPreferences,
 } from "@/context/AppPreferencesContext";
 
-import {
-  useMarket,
-} from "@/context/MarketContext";
+import { useMarket } from "@/context/MarketContext";
+import { useAuth } from "@/context/AuthContext";
 
-// ==========================================
 // 01. WATCHLIST CONFIGURATION
-// ==========================================
 
-const WATCHLIST_CONFIG = Object.freeze({
-  version: 1,
-
-  applicationName: "SPL Tradex Pro",
-
-  marketDetailsReady: true,
-
+const CONFIG = Object.freeze({
+  version: "2.0.0",
+  provider: "Twelve Data",
   pageSize: 12,
-
+  refreshBatchSize: 4,
   cloudSyncEnabled: false,
-
-  liveMarketDataEnabled: false,
-
+  streamingEnabled: false,
   realTradingEnabled: false,
 });
 
 const CATEGORIES = [
-  { id: "all", label: "All assets" },
-  { id: "crypto", label: "Crypto" },
-  { id: "forex", label: "Forex" },
+  ["all", "All Assets"],
+  ["crypto", "Crypto"],
+  ["forex", "Forex"],
 ];
 
 const SORT_OPTIONS = [
-  { id: "default", label: "Default order" },
-  { id: "name", label: "Name A–Z" },
-  { id: "gainers", label: "Top gainers" },
-  { id: "losers", label: "Top losers" },
+  ["default", "Saved order"],
+  ["name", "Name A–Z"],
+  ["gainers", "Highest change"],
+  ["losers", "Lowest change"],
+  ["freshness", "Newest quote"],
 ];
 
 const CARD_STYLE = {
   background: "var(--app-surface)",
-
   borderColor: "var(--app-border)",
 };
 
-// ==========================================
-// 02. UTILITY FUNCTIONS
-// ==========================================
+// 02. SAFE MARKET UTILITIES
 
 function validNumber(value) {
-  return (
-    value !== null &&
-    value !== undefined &&
-    value !== "" &&
-    Number.isFinite(Number(value))
+  return typeof value === "number" &&
+    Number.isFinite(value);
+}
+
+function hasQuote(market) {
+  return Boolean(
+    market &&
+    market.source === "twelve_data" &&
+    market.synthetic === false &&
+    validNumber(market.price) &&
+    market.price > 0
   );
 }
 
@@ -114,29 +108,34 @@ function changeColor(value) {
     return "var(--app-text)";
   }
 
-  return Number(value) > 0
+  return value > 0
     ? "#10b981"
-    : Number(value) < 0
+    : value < 0
       ? "#ef4444"
       : "var(--app-text)";
 }
 
 function formatChange(value) {
-  if (!validNumber(value)) {
-    return "—";
-  }
+  if (!validNumber(value)) return "—";
 
-  const number = Number(value);
-
-  return `${number > 0 ? "+" : ""}${number.toFixed(2)}%`;
+  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
-function formatPriceSafe(
-  marketContext,
-  market
-) {
+function formatDate(value) {
+  if (!value) return "Unavailable";
+
+  const date = new Date(value);
+
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleString()
+    : "Unavailable";
+}
+
+function formatPrice(context, market) {
+  if (!hasQuote(market)) return "—";
+
   try {
-    return marketContext.formatPrice(
+    return context.formatPrice(
       market,
       market.price
     );
@@ -145,32 +144,80 @@ function formatPriceSafe(
   }
 }
 
-function getMarketUrl(marketId) {
-  return `/markets/${encodeURIComponent(marketId)}`;
+function freshnessLabel(market) {
+  if (!market.providerSupported) {
+    return "Provider unavailable";
+  }
+
+  if (!hasQuote(market)) {
+    return "Awaiting quote";
+  }
+
+  switch (market.freshness) {
+    case "recent":
+      return "Recent quote";
+
+    case "delayed":
+      return "Delayed quote";
+
+    case "stale":
+      return "Stale quote";
+
+    default:
+      return "Quote time unverified";
+  }
+}
+
+function normalizeSearch(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
 }
 
 function matchesSearch(market, search) {
-  const query =
-    search.trim().toLowerCase();
+  const query = normalizeSearch(search);
 
   if (!query) return true;
 
   return [
+    market.id,
     market.name,
     market.symbol,
     market.pair,
     market.base,
     market.quote,
   ].some((value) =>
-    String(value || "")
-      .toLowerCase()
-      .includes(query)
+    normalizeSearch(value).includes(query)
   );
 }
 
-// ==========================================
+function getConnectionLabel(context) {
+  switch (context.connectionStatus?.status) {
+    case "restricted":
+      return "Private access required";
+
+    case "offline":
+      return "Offline";
+
+    case "rate_limited":
+      return "API limit reached";
+
+    case "connected":
+      return "Provider connected";
+
+    case "partial":
+      return "Partial provider data";
+
+    case "unavailable":
+      return "Provider unavailable";
+
+    default:
+      return "Awaiting provider";
+  }
+}
+
 // 03. PREMIUM CARD
-// ==========================================
 
 function Card({
   children,
@@ -183,12 +230,10 @@ function Card({
       style={{
         ...CARD_STYLE,
 
-        ...(gold
-          ? {
-              borderColor:
-                "color-mix(in srgb, var(--app-accent) 30%, var(--app-border))",
-            }
-          : {}),
+        ...(gold ? {
+          borderColor:
+            "color-mix(in srgb, var(--app-accent) 30%, var(--app-border))",
+        } : {}),
       }}
     >
       {children}
@@ -196,9 +241,7 @@ function Card({
   );
 }
 
-// ==========================================
 // 04. PREMIUM ICON BUTTON
-// ==========================================
 
 function IconButton({
   icon: Icon,
@@ -207,15 +250,19 @@ function IconButton({
   disabled = false,
   active = false,
   danger = false,
+  filled = false,
+  spinning = false,
+  pressed,
 }) {
   return (
     <button
       type="button"
       title={label}
       aria-label={label}
+      aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className="icon-button flex size-11 shrink-0 items-center justify-center rounded-xl border disabled:opacity-40"
+      className="icon-button flex size-10 shrink-0 items-center justify-center rounded-xl border disabled:cursor-not-allowed disabled:opacity-40"
       style={{
         color: danger
           ? "#ef4444"
@@ -226,23 +273,21 @@ function IconButton({
         borderColor: active
           ? "var(--app-accent)"
           : "var(--app-border)",
-
-        background: active
-          ? "color-mix(in srgb, var(--app-accent) 8%, transparent)"
-          : "transparent",
       }}
     >
       <Icon
-        size={19}
+        size={18}
         strokeWidth={1.8}
+        fill={filled ? "currentColor" : "none"}
+        className={
+          spinning ? "motion-safe:animate-spin" : ""
+        }
       />
     </button>
   );
 }
 
-// ==========================================
-// 05. ASSET ICON
-// ==========================================
+// 05. PREMIUM ASSET ICON
 
 function AssetIcon({ market }) {
   return (
@@ -252,87 +297,111 @@ function AssetIcon({ market }) {
         color: "var(--app-accent)",
 
         background:
-          "color-mix(in srgb, var(--app-accent) 8%, transparent)",
+          "color-mix(in srgb, var(--app-accent) 10%, transparent)",
 
         borderColor:
           "color-mix(in srgb, var(--app-accent) 25%, var(--app-border))",
       }}
     >
-      {market.icon ||
-        market.base?.slice(0, 1) ||
-        "•"}
+      {market.icon || market.base?.[0] || "•"}
     </div>
   );
 }
 
-// ==========================================
-// 06. MINI SPARKLINE CHART
-// ==========================================
+// 06. ACTUAL HISTORICAL SPARKLINE
 
 function Sparkline({
   market,
-  className = "h-10 w-20",
+  restricted,
+  className = "h-10 w-24",
 }) {
-  const values = Array.isArray(market.values)
-    ? market.values
-        .filter(validNumber)
-        .map(Number)
-    : [];
-
-  if (values.length < 2) {
+  if (
+    restricted ||
+    market.chartSource !== "twelve_data" ||
+    !Array.isArray(market.candles)
+  ) {
     return null;
   }
 
-  const min = Math.min(...values);
+  const unique = new Map();
 
-  const max = Math.max(...values);
-
-  const range = max - min || 1;
-
-  const points = values.map(
-    (value, index) => {
-      const x =
-        2 + index / (values.length - 1) * 116;
-
-      const y =
-        38 - ((value - min) / range) * 34;
-
-      return `${x},${y}`;
+  for (const candle of market.candles) {
+    if (
+      candle.synthetic !== true &&
+      Number.isSafeInteger(candle.time) &&
+      candle.time > 0 &&
+      candle.time <= Date.now() / 1000 + 60 &&
+      validNumber(candle.close) &&
+      candle.close > 0
+    ) {
+      unique.set(candle.time, candle.close);
     }
-  ).join(" ");
+  }
+
+  const values = [...unique.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .slice(-40)
+    .map((entry) => entry[1]);
+
+  if (values.length < 2) return null;
+
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min;
+
+  const points = values.map((value, index) => {
+    const x =
+      2 + index / (values.length - 1) * 116;
+
+    const y = range === 0
+      ? 21
+      : 38 - ((value - min) / range) * 34;
+
+    return `${x},${y}`;
+  }).join(" ");
+
+  const direction =
+    values.at(-1) - values[0];
 
   return (
-    <svg
-      viewBox="0 0 120 42"
-      className={className}
-      aria-hidden="true"
-    >
-      <polyline
-        points={points}
-        fill="none"
-        stroke={changeColor(
-          market.changePercent
-        )}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <div>
+      <svg
+        viewBox="0 0 120 42"
+        className={className}
+        role="img"
+        aria-label="Historical provider closing prices"
+      >
+        <polyline
+          points={points}
+          fill="none"
+          stroke={changeColor(direction)}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+
+      <p className="app-muted text-center text-[9px]">
+        {market.chartTimeframe || "Historical"} candles
+      </p>
+    </div>
   );
 }
 
-// ==========================================
-// 07. WATCHLIST HEADER
-// ==========================================
+// 07. PREMIUM WATCHLIST HEADER
 
 function WatchlistHeader({
-  marketContext,
+  context,
   count,
   onAdd,
+  onRefresh,
+  refreshing,
+  canRefresh,
 }) {
   const {
     preferences,
     feedback,
+    animationsEnabled,
   } = useAppPreferences();
 
   return (
@@ -340,41 +409,33 @@ function WatchlistHeader({
       <div className="flex items-center justify-between gap-3">
         <Link
           href="/markets"
-          className="glass-button flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs"
-          onClick={() => {
-            void feedback("navigation");
-          }}
+          className="glass-button flex items-center gap-2 rounded-xl px-4 py-3 text-xs"
+          onClick={() => void feedback("navigation")}
         >
           <ArrowLeft size={17} />
-
           Markets
         </Link>
 
         <div className="flex gap-2">
           <IconButton
             icon={RefreshCw}
-            label="Refresh sample markets"
-            disabled={
-              !marketContext.ready ||
-              marketContext.refreshing
-            }
-            onClick={() => {
-              void marketContext.refreshMarkets();
-            }}
+            label="Refresh saved market quotes"
+            disabled={!canRefresh}
+            spinning={refreshing && animationsEnabled}
+            onClick={onRefresh}
           />
 
           <IconButton
             icon={Plus}
-            label="Add assets"
+            label="Add instruments"
             active
-            disabled={!marketContext.ready}
             onClick={onAdd}
           />
         </div>
       </div>
 
       <section
-        className="relative isolate overflow-hidden rounded-[30px] border p-6 sm:p-8"
+        className="relative isolate overflow-hidden rounded-[32px] border p-6 sm:p-8"
         style={{
           background:
             preferences.theme === "dark"
@@ -382,23 +443,19 @@ function WatchlistHeader({
               : "linear-gradient(135deg,#fffdf6,#f6ecd6 55%,#ffffff)",
 
           borderColor:
-            "color-mix(in srgb, var(--app-accent) 30%, var(--app-border))",
+            "color-mix(in srgb, var(--app-accent) 35%, var(--app-border))",
         }}
       >
-        <div
+        <Star
           aria-hidden="true"
-          className="gold-text pointer-events-none absolute -right-8 -top-8 opacity-[0.08]"
-        >
-          <Star
-            size={210}
-            strokeWidth={0.8}
-          />
-        </div>
+          size={220}
+          strokeWidth={0.7}
+          className="gold-text pointer-events-none absolute -right-8 -top-8 opacity-[0.07]"
+        />
 
         <div className="relative">
-          <p className="gold-text mb-3 flex items-center gap-2 text-[10px] font-semibold tracking-[0.2em]">
+          <p className="gold-text mb-3 flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em]">
             <Sparkles size={14} />
-
             PERSONAL MARKET TERMINAL
           </p>
 
@@ -407,51 +464,47 @@ function WatchlistHeader({
           </h1>
 
           <p className="app-muted mt-3 max-w-md text-xs leading-relaxed sm:text-sm">
-            Follow your favourite crypto assets
-            and global currency pairs in one
+            Monitor your favourite cryptocurrency assets
+            and global forex instruments in one
             professional workspace.
           </p>
 
-          <div className="mt-6 flex items-center gap-4">
+          <div className="mt-7 flex items-center gap-4">
             <div
-              className="flex size-14 items-center justify-center rounded-2xl border"
+              className="flex size-16 items-center justify-center rounded-2xl border"
               style={{
                 color: "var(--app-accent)",
 
+                background:
+                  "color-mix(in srgb, var(--app-accent) 10%, transparent)",
+
                 borderColor:
                   "color-mix(in srgb, var(--app-accent) 35%, transparent)",
-
-                background:
-                  "color-mix(in srgb, var(--app-accent) 8%, transparent)",
               }}
             >
-              <Star
-                size={26}
-                fill="currentColor"
-              />
+              <Star size={29} fill="currentColor" />
             </div>
 
             <div>
-              <p className="text-3xl font-semibold tabular-nums">
+              <p className="text-4xl font-semibold tabular-nums">
                 {count}
               </p>
 
-              <p className="app-muted text-xs">
+              <p className="app-muted mt-1 text-xs">
                 Saved instruments
               </p>
             </div>
           </div>
 
           <div className="mt-6 flex flex-wrap gap-2">
-            <span className="gold-text rounded-full border border-current px-3 py-1.5 text-[10px]">
-              SAMPLE MARKET DATA
+            <span className="gold-text flex items-center gap-2 rounded-full border border-current px-3 py-1.5 text-[10px]">
+              <Activity size={13} />
+              {getConnectionLabel(context)}
             </span>
 
             <span
               className="app-muted rounded-full border px-3 py-1.5 text-[10px]"
-              style={{
-                borderColor: "var(--app-border)",
-              }}
+              style={{ borderColor: "var(--app-border)" }}
             >
               Local watchlist
             </span>
@@ -462,109 +515,261 @@ function WatchlistHeader({
   );
 }
 
-// ==========================================
 // 08. WATCHLIST STATISTICS
-// ==========================================
 
-function WatchlistStatistics({ markets }) {
+function WatchlistStatistics({
+  markets,
+  restricted,
+}) {
+  const quoted = restricted
+    ? []
+    : markets.filter(hasQuote);
+
   const items = [
     {
       label: "Crypto assets",
-
       value: markets.filter(
-        (market) =>
-          market.category === "crypto"
+        (m) => m.category === "crypto"
       ).length,
-
       icon: Coins,
-
       color: "var(--app-accent)",
     },
     {
       label: "Forex pairs",
-
       value: markets.filter(
-        (market) =>
-          market.category === "forex"
+        (m) => m.category === "forex"
       ).length,
-
       icon: Globe,
-
       color: "var(--app-accent)",
     },
     {
-      label: "Rising assets",
-
-      value: markets.filter(
-        (market) =>
-          validNumber(market.changePercent) &&
-          Number(market.changePercent) > 0
-      ).length,
-
+      label: "Rising quotes",
+      value: quoted.length
+        ? quoted.filter(
+            (m) => validNumber(m.changePercent) &&
+              m.changePercent > 0
+          ).length
+        : "—",
       icon: TrendingUp,
-
       color: "#10b981",
     },
     {
-      label: "Falling assets",
-
-      value: markets.filter(
-        (market) =>
-          validNumber(market.changePercent) &&
-          Number(market.changePercent) < 0
-      ).length,
-
+      label: "Falling quotes",
+      value: quoted.length
+        ? quoted.filter(
+            (m) => validNumber(m.changePercent) &&
+              m.changePercent < 0
+          ).length
+        : "—",
       icon: TrendingDown,
-
       color: "#ef4444",
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {items.map((item) => {
-        const Icon = item.icon;
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">
+        Watchlist Overview
+      </h2>
 
-        return (
-          <Card
-            key={item.label}
-            className="p-4 sm:p-5"
-          >
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <span className="app-muted text-[11px]">
-                {item.label}
-              </span>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {items.map((item) => {
+          const Icon = item.icon;
 
-              <Icon
-                size={20}
-                style={{
-                  color: item.color,
-                }}
-              />
-            </div>
+          return (
+            <Card key={item.label} className="p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="app-muted text-[11px]">
+                  {item.label}
+                </span>
 
-            <p
-              className="text-3xl font-semibold tabular-nums"
-              style={{
-                color: item.color,
-              }}
-            >
-              {item.value}
+                <Icon size={20} style={{ color: item.color }} />
+              </div>
+
+              <p className="mt-4 text-3xl font-semibold tabular-nums">
+                {item.value}
+              </p>
+            </Card>
+          );
+        })}
+      </div>
+
+      <p className="app-muted text-[10px]">
+        {quoted.length} of {markets.length} saved instruments
+        have received provider quotes. Prices may be delayed.
+      </p>
+    </section>
+  );
+}
+
+// 09. MARKET CONNECTION CENTER
+
+function ConnectionCenter({
+  context,
+  refreshing,
+  canRefresh,
+  onRefresh,
+  batch,
+  notice,
+}) {
+  const Icon = context.online ? Activity : WifiOff;
+
+  return (
+    <Card className="space-y-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Icon size={27} className="gold-text" />
+
+          <div>
+            <h2 className="text-sm font-semibold">
+              Market Data Connection
+            </h2>
+
+            <p className="app-muted mt-1 text-xs">
+              {getConnectionLabel(context)}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={!canRefresh}
+          onClick={onRefresh}
+          className="gold-button flex items-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-40"
+        >
+          <RefreshCw size={16} />
+
+          {refreshing ? "Refreshing..." : "Refresh batch"}
+        </button>
+      </div>
+
+      <div
+        className="grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-3"
+        style={{ borderColor: "var(--app-border)" }}
+      >
+        {[
+          ["Provider", CONFIG.provider],
+          ["Streaming", "Disabled"],
+          ["Last refresh", formatDate(context.lastRefreshAt)],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <p className="app-muted text-[10px]">
+              {label}
             </p>
 
-            <p className="app-muted mt-2 text-[10px]">
-              Saved market universe
+            <p className="mt-2 break-words text-xs font-semibold">
+              {value}
             </p>
-          </Card>
-        );
-      })}
+          </div>
+        ))}
+      </div>
+
+      <div
+        className="rounded-xl border p-3"
+        style={{ borderColor: "var(--app-border)" }}
+      >
+        <p className="app-muted text-[10px]">
+          Next quote batch
+        </p>
+
+        <p className="mt-2 text-xs font-medium">
+          {batch.length
+            ? batch.map((m) => m.pair).join(" · ")
+            : "No supported saved instruments"}
+        </p>
+      </div>
+
+      <p className="app-muted text-[10px] leading-relaxed">
+        Each request refreshes up to four saved instruments.
+        Successful requests advance to the next batch.
+        Cached provider data may be returned.
+      </p>
+
+      {(notice || context.error) && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border p-3 text-xs"
+          style={{ borderColor: "var(--app-border)" }}
+        >
+          <AlertCircle size={17} className="gold-text shrink-0" />
+
+          <span className="app-muted">
+            {notice || context.error}
+          </span>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// 10. CATEGORY SELECTOR
+
+function CategorySelector({ value, onChange }) {
+  const { feedback } = useAppPreferences();
+
+  return (
+    <div className="flex gap-2 overflow-x-auto pb-1">
+      {CATEGORIES.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          onClick={() => {
+            onChange(id);
+            void feedback("click");
+          }}
+          className={`shrink-0 rounded-xl px-4 py-3 text-xs font-medium ${
+            value === id
+              ? "gold-button"
+              : "glass-button"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }
 
-// ==========================================
-// 09. WATCHLIST FILTERS
-// ==========================================
+// 11. SEARCH INPUT
+
+function SearchInput({
+  value,
+  onChange,
+  placeholder,
+  label,
+}) {
+  return (
+    <div
+      className="flex items-center gap-3 rounded-xl border px-3"
+      style={{ borderColor: "var(--app-border)" }}
+    >
+      <Search size={18} className="gold-text shrink-0" />
+
+      <input
+        type="search"
+        aria-label={label}
+        value={value}
+        maxLength={80}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-h-12 min-w-0 flex-1 bg-transparent text-sm outline-none"
+      />
+
+      {value && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => onChange("")}
+        >
+          <X size={17} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+// 12. WATCHLIST FILTERS
 
 function WatchlistFilters({
   category,
@@ -578,171 +783,53 @@ function WatchlistFilters({
   manageMode,
   setManageMode,
 }) {
-  const { feedback } =
-    useAppPreferences();
-
-  const [showFilters, setShowFilters] =
-    useState(false);
+  const { feedback } = useAppPreferences();
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        {CATEGORIES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={
-              category === item.id
-            }
-            onClick={() => {
-              setCategory(item.id);
+      <CategorySelector
+        value={category}
+        onChange={setCategory}
+      />
 
-              void feedback("click");
-            }}
-            className="shrink-0 rounded-xl border px-4 py-3 text-xs font-medium"
-            style={{
-              color:
-                category === item.id
-                  ? "var(--app-accent)"
-                  : "var(--app-text)",
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        label="Search watchlist"
+        placeholder="Search BTC, ETH, EUR/USD..."
+      />
 
-              borderColor:
-                category === item.id
-                  ? "var(--app-accent)"
-                  : "var(--app-border)",
-
-              background:
-                category === item.id
-                  ? "color-mix(in srgb, var(--app-accent) 10%, transparent)"
-                  : "transparent",
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <Search
-            size={18}
-            className="app-muted pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-          />
-
-          <input
-            type="search"
-            aria-label="Search watchlist"
-            value={search}
-            maxLength={80}
-            onChange={(event) => {
-              setSearch(event.target.value);
-            }}
-            placeholder="Search saved assets"
-            className="app-input min-h-12 w-full rounded-xl !pl-10 !pr-9 text-sm"
-          />
-
-          {search && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setSearch("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-
-        <IconButton
-          icon={SlidersHorizontal}
-          label="Watchlist sorting"
-          active={showFilters}
-          onClick={() => {
-            setShowFilters(!showFilters);
-
-            void feedback("click");
-          }}
-        />
-      </div>
-
-      {showFilters && (
-        <div
-          className="space-y-3 rounded-2xl border p-4"
-          style={{
-            borderColor: "var(--app-border)",
-          }}
-        >
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-[150px] flex-1">
           <label
             htmlFor="watchlist-sort"
-            className="app-muted block text-xs"
+            className="app-muted mb-2 block text-[10px]"
           >
-            Sort saved assets
+            Sort instruments
           </label>
 
           <select
             id="watchlist-sort"
             value={sort}
-            onChange={(event) => {
-              setSort(event.target.value);
-            }}
-            className="app-select min-h-12 w-full rounded-xl px-3 text-sm"
+            onChange={(event) => setSort(event.target.value)}
+            className="app-select min-h-11 w-full rounded-xl px-3 text-xs"
           >
-            {SORT_OPTIONS.map((item) => (
-              <option
-                key={item.id}
-                value={item.id}
-              >
-                {item.label}
+            {SORT_OPTIONS.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
               </option>
             ))}
           </select>
-
-          <button
-            type="button"
-            className="glass-button min-h-10 w-full rounded-xl text-xs"
-            onClick={() => {
-              setSearch("");
-              setCategory("all");
-              setSort("default");
-
-              void feedback("click");
-            }}
-          >
-            Reset filters
-          </button>
         </div>
-      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          aria-pressed={manageMode}
-          onClick={() => {
-            setManageMode(!manageMode);
-
-            void feedback("click");
-          }}
-          className="glass-button flex min-h-11 items-center gap-2 rounded-xl px-4 text-xs"
-        >
-          {manageMode ? (
-            <CheckCircle2 size={16} />
-          ) : (
-            <SlidersHorizontal size={16} />
-          )}
-
-          {manageMode
-            ? "Done"
-            : "Manage watchlist"}
-        </button>
-
-        <div className="flex gap-2">
+        <div className="flex self-end gap-2">
           <IconButton
             icon={List}
             label="List view"
             active={view === "list"}
+            pressed={view === "list"}
             onClick={() => {
               setView("list");
-
               void feedback("click");
             }}
           />
@@ -751,92 +838,113 @@ function WatchlistFilters({
             icon={LayoutGrid}
             label="Grid view"
             active={view === "grid"}
+            pressed={view === "grid"}
             onClick={() => {
               setView("grid");
-
               void feedback("click");
             }}
           />
         </div>
       </div>
 
-      {manageMode && (
-        <p
-          role="status"
-          className="app-muted text-xs leading-relaxed"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          aria-pressed={manageMode}
+          onClick={() => {
+            setManageMode(!manageMode);
+            void feedback("click");
+          }}
+          className="glass-button flex min-h-11 items-center gap-2 rounded-xl px-4 text-xs"
         >
-          Select the remove icon beside an asset
-          to remove it from your watchlist.
-          You can add it again at any time.
-        </p>
-      )}
+          {manageMode
+            ? <CheckCircle2 size={17} />
+            : <SlidersHorizontal size={17} />}
+
+          {manageMode ? "Done" : "Manage watchlist"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setCategory("all");
+            setSearch("");
+            setSort("default");
+            void feedback("click");
+          }}
+          className="gold-text text-xs"
+        >
+          Reset filters
+        </button>
+      </div>
     </div>
   );
 }
 
-// ==========================================
-// 10. REMOVE ASSET BUTTON
-// ==========================================
+// 13. PROVIDER QUOTE DISPLAY
 
-function RemoveAssetButton({
+function QuoteDisplay({
   market,
-  onRemove,
-  disabled,
-  manageMode,
+  context,
+  restricted,
+  large = false,
 }) {
-  const Icon =
-    manageMode ? Trash2 : Star;
+  const available = !restricted && hasQuote(market);
 
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      aria-label={`Remove ${market.pair} from watchlist`}
-      title="Remove from watchlist"
-      onClick={() => onRemove(market)}
-      className="flex size-10 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
-      style={{
-        color: manageMode
-          ? "#ef4444"
-          : "var(--app-accent)",
-      }}
-    >
-      <Icon
-        size={19}
-        strokeWidth={1.8}
-        fill={
-          manageMode
-            ? "none"
-            : "currentColor"
-        }
-      />
-    </button>
+    <div className="min-w-0">
+      <p
+        className={`break-all font-semibold tabular-nums ${
+          large ? "text-xl" : "text-sm"
+        }`}
+      >
+        {available
+          ? formatPrice(context, market)
+          : "—"}
+      </p>
+
+      <p
+        className="mt-1 text-xs font-medium tabular-nums"
+        style={{
+          color: changeColor(
+            available ? market.changePercent : null
+          ),
+        }}
+      >
+        {available
+          ? formatChange(market.changePercent)
+          : "—"}
+      </p>
+
+      <p className="app-muted mt-2 text-[10px]">
+        {restricted
+          ? "Restricted"
+          : freshnessLabel(market)}
+      </p>
+    </div>
   );
 }
 
-// ==========================================
-// 11. WATCHLIST LIST ITEM
-// ==========================================
+// 14. PREMIUM WATCHLIST ROW
 
 function WatchlistRow({
   market,
-  marketContext,
+  context,
+  restricted,
   manageMode,
   onRemove,
 }) {
-  const { feedback } =
-    useAppPreferences();
+  const { feedback } = useAppPreferences();
 
   return (
     <article
-      className="flex items-center gap-2 rounded-2xl border p-3 sm:gap-4 sm:p-4"
-      style={{
-        borderColor: "var(--app-border)",
-      }}
+      className="flex min-w-0 items-center gap-2 rounded-2xl border p-3 sm:gap-4"
+      style={{ borderColor: "var(--app-border)" }}
     >
       <Link
-        href={getMarketUrl(market.id)}
+        href={`/markets/${encodeURIComponent(market.id)}`}
         onClick={() => {
+          context.selectMarket(market.id);
           void feedback("navigation");
         }}
         className="flex min-w-0 flex-1 items-center gap-3"
@@ -857,129 +965,119 @@ function WatchlistRow({
           </p>
         </div>
 
-        <div className="hidden shrink-0 sm:block">
-          <Sparkline market={market} />
+        <div className="hidden shrink-0 md:block">
+          <Sparkline
+            market={market}
+            restricted={restricted}
+          />
         </div>
 
-        <div className="shrink-0 text-right">
-          <p className="text-xs font-semibold tabular-nums sm:text-sm">
-            {formatPriceSafe(
-              marketContext,
-              market
-            )}
-          </p>
-
-          <p
-            className="mt-1 text-[11px] font-medium tabular-nums"
-            style={{
-              color: changeColor(
-                market.changePercent
-              ),
-            }}
-          >
-            {formatChange(
-              market.changePercent
-            )}
-          </p>
+        <div className="text-right">
+          <QuoteDisplay
+            market={market}
+            context={context}
+            restricted={restricted}
+          />
         </div>
       </Link>
 
-      <RemoveAssetButton
-        market={market}
-        manageMode={manageMode}
-        disabled={!marketContext.ready}
-        onRemove={onRemove}
+      <IconButton
+        icon={manageMode ? Trash2 : Star}
+        label={`Remove ${market.pair}`}
+        danger={manageMode}
+        active={!manageMode}
+        filled={!manageMode}
+        onClick={() => onRemove(market)}
       />
     </article>
   );
 }
 
-// ==========================================
-// 12. WATCHLIST GRID ITEM
-// ==========================================
+// 15. PREMIUM WATCHLIST GRID CARD
 
 function WatchlistGridCard({
   market,
-  marketContext,
+  context,
+  restricted,
   manageMode,
   onRemove,
 }) {
-  const { feedback } =
-    useAppPreferences();
+  const { feedback } = useAppPreferences();
+
+  const available = !restricted && hasQuote(market);
 
   return (
-    <article
-      className="min-w-0 rounded-[24px] border p-4"
-      style={CARD_STYLE}
-    >
+    <Card className="space-y-4 p-4">
       <div className="flex items-center justify-between gap-2">
         <AssetIcon market={market} />
 
-        <RemoveAssetButton
-          market={market}
-          manageMode={manageMode}
-          disabled={!marketContext.ready}
-          onRemove={onRemove}
+        <IconButton
+          icon={manageMode ? Trash2 : Star}
+          label={`Remove ${market.pair}`}
+          danger={manageMode}
+          active={!manageMode}
+          filled={!manageMode}
+          onClick={() => onRemove(market)}
         />
       </div>
 
       <Link
-        href={getMarketUrl(market.id)}
+        href={`/markets/${encodeURIComponent(market.id)}`}
         onClick={() => {
+          context.selectMarket(market.id);
           void feedback("navigation");
         }}
-        className="mt-4 block"
+        className="block min-w-0 space-y-4"
       >
-        <p className="truncate text-sm font-semibold">
-          {market.pair}
-        </p>
+        <div>
+          <h3 className="break-words text-base font-semibold">
+            {market.pair}
+          </h3>
 
-        <p className="app-muted mt-1 truncate text-[10px]">
-          {market.name}
-        </p>
+          <p className="app-muted mt-1 text-[10px]">
+            {market.name}
+          </p>
+        </div>
+
+        <QuoteDisplay
+          market={market}
+          context={context}
+          restricted={restricted}
+          large
+        />
 
         <Sparkline
           market={market}
-          className="my-4 h-14 w-full"
+          restricted={restricted}
+          className="h-14 w-full"
         />
 
-        <p className="break-all text-base font-semibold tabular-nums">
-          {formatPriceSafe(
-            marketContext,
-            market
-          )}
-        </p>
+        <div
+          className="space-y-2 border-t pt-3"
+          style={{ borderColor: "var(--app-border)" }}
+        >
+          <p className="app-muted flex items-start gap-1 text-[10px]">
+            <Clock3 size={12} className="shrink-0" />
 
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <span
-            className="text-xs font-medium"
-            style={{
-              color: changeColor(
-                market.changePercent
-              ),
-            }}
-          >
-            {formatChange(
-              market.changePercent
-            )}
+            {available
+              ? formatDate(market.updatedAt)
+              : "Quote time unavailable"}
+          </p>
+
+          <span className="gold-text flex items-center gap-1 text-xs">
+            Open terminal
+            <ChevronRight size={14} />
           </span>
-
-          <ChevronRight
-            size={16}
-            className="gold-text"
-          />
         </div>
       </Link>
-    </article>
+    </Card>
   );
 }
 
-// ==========================================
-// 13. ADD ASSETS PANEL
-// ==========================================
+// 16. ADD ASSETS PANEL
 
 function AddAssetsPanel({
-  marketContext,
+  context,
   onClose,
   onStatus,
 }) {
@@ -988,162 +1086,80 @@ function AddAssetsPanel({
     animationsEnabled,
   } = useAppPreferences();
 
-  const [search, setSearch] =
-    useState("");
+  const [category, setCategory] = useState("all");
+  const [search, setSearch] = useState("");
 
-  const [category, setCategory] =
-    useState("all");
-
-  const availableMarkets = useMemo(() => {
-    return marketContext.markets.filter(
-      (market) =>
-        !marketContext.watchlist.includes(
-          market.id
-        ) &&
-        (
-          category === "all" ||
-          market.category === category
-        ) &&
-        matchesSearch(market, search)
-    );
-  }, [
-    marketContext.markets,
-    marketContext.watchlist,
-    category,
-    search,
-  ]);
+  const available = context.markets.filter(
+    (market) =>
+      !context.watchlist.includes(market.id) &&
+      (category === "all" || market.category === category) &&
+      matchesSearch(market, search)
+  );
 
   function addAsset(market) {
     if (
-      !marketContext.ready ||
-      marketContext.isFavorite(market.id)
-    ) {
-      return;
-    }
+      !context.ready ||
+      context.isFavorite(market.id)
+    ) return;
 
-    marketContext.toggleFavorite(
-      market.id
-    );
+    context.addToWatchlist(market.id);
 
-    onStatus(
-      `${market.pair} added to watchlist.`
-    );
+    onStatus(`${market.pair}: add requested.`);
 
-    void feedback("success");
+    void feedback("click");
   }
 
   return (
     <motion.section
-      id="add-watchlist-assets"
-      initial={
-        animationsEnabled
-          ? { opacity: 0, y: 8 }
-          : false
-      }
-      animate={{
-        opacity: 1,
-        y: 0,
-      }}
-      exit={
-        animationsEnabled
-          ? { opacity: 0, y: 8 }
-          : { opacity: 1 }
-      }
-      transition={{
-        duration:
-          animationsEnabled ? 0.2 : 0,
-      }}
-      className="scroll-mt-24"
+      initial={animationsEnabled
+        ? { opacity: 0, y: 8 }
+        : false}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: animationsEnabled ? 0.2 : 0 }}
     >
-      <Card
-        gold
-        className="space-y-5 p-5 sm:p-6"
-      >
+      <Card gold className="space-y-5 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Plus
-                size={20}
-                className="gold-text"
-              />
-
-              Add assets
+              <Plus size={20} className="gold-text" />
+              Add Instruments
             </h2>
 
             <p className="app-muted mt-1 text-xs">
-              Discover more instruments
+              Build your personal market collection
             </p>
           </div>
 
           <IconButton
             icon={X}
-            label="Close add assets panel"
+            label="Close add instruments"
             onClick={onClose}
           />
         </div>
 
-        <div className="flex gap-2 overflow-x-auto">
-          {CATEGORIES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={
-                category === item.id
-              }
-              onClick={() => {
-                setCategory(item.id);
+        <CategorySelector
+          value={category}
+          onChange={setCategory}
+        />
 
-                void feedback("click");
-              }}
-              className="shrink-0 rounded-xl border px-4 py-2.5 text-xs"
-              style={{
-                color:
-                  category === item.id
-                    ? "var(--app-accent)"
-                    : "var(--app-text)",
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          label="Search available instruments"
+          placeholder="Find crypto or forex"
+        />
 
-                borderColor:
-                  category === item.id
-                    ? "var(--app-accent)"
-                    : "var(--app-border)",
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative">
-          <Search
-            size={18}
-            className="app-muted pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-          />
-
-          <input
-            type="search"
-            aria-label="Search available assets"
-            value={search}
-            maxLength={80}
-            onChange={(event) => {
-              setSearch(event.target.value);
-            }}
-            placeholder="Find crypto or forex"
-            className="app-input min-h-12 w-full rounded-xl !pl-10 text-sm"
-          />
-        </div>
-
-        <div className="app-muted text-xs">
-          {availableMarkets.length} available assets
-        </div>
+        <p className="app-muted text-xs">
+          {available.length} available instruments
+        </p>
 
         <div className="max-h-[420px] space-y-2 overflow-y-auto">
-          {availableMarkets.map((market) => (
+          {available.map((market) => (
             <div
               key={market.id}
               className="flex items-center gap-3 rounded-2xl border p-3"
-              style={{
-                borderColor: "var(--app-border)",
-              }}
+              style={{ borderColor: "var(--app-border)" }}
             >
               <AssetIcon market={market} />
 
@@ -1155,27 +1171,32 @@ function AddAssetsPanel({
                 <p className="app-muted mt-1 truncate text-[10px]">
                   {market.name}
                 </p>
+
+                <p className="app-muted mt-1 text-[10px]">
+                  {market.providerSupported
+                    ? "Provider-supported instrument"
+                    : "Quote integration unavailable"}
+                </p>
               </div>
 
               <IconButton
                 icon={Plus}
                 label={`Add ${market.pair}`}
                 active
-                disabled={!marketContext.ready}
                 onClick={() => addAsset(market)}
               />
             </div>
           ))}
 
-          {availableMarkets.length === 0 && (
+          {!available.length && (
             <div className="py-8 text-center">
               <CheckCircle2
-                size={32}
-                className="gold-text mx-auto mb-3"
+                size={34}
+                className="gold-text mx-auto"
               />
 
-              <p className="app-muted text-xs">
-                No additional matching assets.
+              <p className="app-muted mt-3 text-xs">
+                No additional matching instruments.
               </p>
             </div>
           )}
@@ -1187,7 +1208,6 @@ function AddAssetsPanel({
           className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold"
         >
           <CheckCircle2 size={17} />
-
           Done
         </button>
       </Card>
@@ -1195,9 +1215,7 @@ function AddAssetsPanel({
   );
 }
 
-// ==========================================
-// 14. REMOVE CONFIRMATION PANEL
-// ==========================================
+// 17. REMOVE CONFIRMATION
 
 function RemoveConfirmation({
   market,
@@ -1205,24 +1223,21 @@ function RemoveConfirmation({
   onConfirm,
 }) {
   return (
-    <Card
-      gold
-      className="space-y-4 p-5"
-    >
+    <Card gold className="space-y-4 p-5">
       <div className="flex items-start gap-3">
         <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-red-500/10 text-red-500">
-          <Trash2 size={22} />
+          <Trash2 size={23} />
         </div>
 
-        <div className="min-w-0">
+        <div>
           <h3 className="text-sm font-semibold">
             Remove {market.pair}?
           </h3>
 
           <p className="app-muted mt-2 text-xs leading-relaxed">
-            This instrument will be removed
-            from your saved watchlist.
-            You can add it again later.
+            This instrument will be removed from your
+            synchronized local watchlist. You can add
+            it again at any time.
           </p>
         </div>
       </div>
@@ -1231,7 +1246,7 @@ function RemoveConfirmation({
         <button
           type="button"
           onClick={onCancel}
-          className="glass-button min-h-12 rounded-xl text-xs font-medium"
+          className="glass-button min-h-12 rounded-xl text-xs"
         >
           Cancel
         </button>
@@ -1241,200 +1256,221 @@ function RemoveConfirmation({
           onClick={onConfirm}
           className="min-h-12 rounded-xl border border-red-500/30 bg-red-500/10 text-xs font-semibold text-red-500"
         >
-          Remove asset
+          Remove instrument
         </button>
       </div>
     </Card>
   );
 }
 
-// ==========================================
-// 15. EMPTY WATCHLIST STATE
-// ==========================================
+// 18. EMPTY WATCHLIST
 
 function EmptyWatchlist({ onAdd }) {
   return (
     <div className="px-4 py-12 text-center">
       <div
-        className="mx-auto mb-5 flex size-20 items-center justify-center rounded-[28px] border"
+        className="mx-auto flex size-20 items-center justify-center rounded-[28px] border"
         style={{
           color: "var(--app-accent)",
 
-          borderColor:
-            "color-mix(in srgb, var(--app-accent) 30%, var(--app-border))",
-
           background:
             "color-mix(in srgb, var(--app-accent) 8%, transparent)",
+
+          borderColor:
+            "color-mix(in srgb, var(--app-accent) 30%, var(--app-border))",
         }}
       >
         <Star size={36} strokeWidth={1.4} />
       </div>
 
-      <h3 className="text-lg font-semibold">
+      <h3 className="mt-5 text-lg font-semibold">
         Your watchlist is empty
       </h3>
 
       <p className="app-muted mx-auto mt-3 max-w-xs text-xs leading-relaxed">
-        Add your favourite crypto assets
-        and forex pairs to start building
-        your personal market workspace.
+        Add cryptocurrency assets and forex pairs
+        to create your personal market workspace.
       </p>
 
       <button
         type="button"
         onClick={onAdd}
-        className="gold-button mx-auto mt-6 flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold"
+        className="gold-button mx-auto mt-6 flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm"
       >
         <Plus size={18} />
-
-        Add your first asset
+        Add your first instrument
       </button>
     </div>
   );
 }
 
-// ==========================================
-// 16. WATCHLIST DISCLOSURE
-// ==========================================
+// 19. STORAGE AND DATA TRANSPARENCY
 
-function WatchlistDisclosure({
-  storageAvailable,
-}) {
+function WatchlistDisclosure({ context }) {
   return (
     <Card className="space-y-5 p-5">
       <div className="flex items-start gap-3">
-        <ShieldCheck
-          size={23}
-          className="gold-text shrink-0"
-        />
+        <ShieldCheck size={24} className="gold-text shrink-0" />
 
         <div>
           <h3 className="text-sm font-semibold">
-            Watchlist storage
+            Watchlist Storage
           </h3>
 
           <p className="app-muted mt-2 text-xs leading-relaxed">
-            {storageAvailable
-              ? "Your watchlist is stored locally in this browser. It is not yet synchronized with your account across devices."
-              : "Persistent browser storage is unavailable. Changes may be lost when this session ends."}
+            {context.storageAvailable
+              ? "Your saved instruments are synchronized across app pages using local browser storage. Cloud synchronization across devices is not enabled."
+              : "Persistent browser storage is unavailable. Watchlist changes may be lost when the session ends."}
           </p>
         </div>
       </div>
 
       <div
-        className="border-t pt-4"
-        style={{
-          borderColor: "var(--app-border)",
-        }}
+        className="flex items-start gap-3 border-t pt-5"
+        style={{ borderColor: "var(--app-border)" }}
       >
-        <div className="flex items-start gap-3">
-          <LockKeyhole
-            size={20}
-            className="gold-text shrink-0"
-          />
+        <Activity size={23} className="gold-text shrink-0" />
 
-          <div>
-            <h3 className="text-sm font-semibold">
-              Market data transparency
-            </h3>
+        <div>
+          <h3 className="text-sm font-semibold">
+            Provider Data Transparency
+          </h3>
 
-            <p className="app-muted mt-2 text-xs leading-relaxed">
-              All prices and charts are sample
-              observations. Live market feeds
-              and real trading are not enabled.
-            </p>
+          <p className="app-muted mt-2 text-xs leading-relaxed">
+            Quotes and historical candles are supplied by
+            Twelve Data when available for authorized
+            private testing. Missing values remain blank.
+            Mini charts appear only when actual historical
+            candles have already been loaded.
+          </p>
 
-            <Link
-              href="/risk-disclosure"
-              className="gold-text mt-3 inline-flex items-center gap-1 text-xs"
-            >
-              Risk disclosure
+          <p className="app-muted mt-2 text-xs leading-relaxed">
+            Prices retain their original quote currencies.
+            Data may be delayed, cached or stale.
+          </p>
+        </div>
+      </div>
 
-              <ArrowRight size={14} />
-            </Link>
-          </div>
+      <div
+        className="flex items-start gap-3 border-t pt-5"
+        style={{ borderColor: "var(--app-border)" }}
+      >
+        <LockKeyhole size={21} className="gold-text shrink-0" />
+
+        <div>
+          <h3 className="text-sm font-semibold">
+            Trading Restrictions
+          </h3>
+
+          <p className="app-muted mt-2 text-xs leading-relaxed">
+            Continuous streaming, real-money trading
+            and provider-based price alerts are disabled.
+          </p>
+
+          <Link
+            href="/risk-disclosure"
+            className="gold-text mt-3 inline-flex items-center gap-1 text-xs"
+          >
+            Risk disclosure
+            <ArrowRight size={14} />
+          </Link>
         </div>
       </div>
     </Card>
   );
 }
 
-// ==========================================
-// 17. MAIN WATCHLIST PAGE
-// ==========================================
+// 20. WATCHLIST WORKSPACE
 
-export default function WatchlistPage() {
-  const marketContext = useMarket();
+function WatchlistWorkspace() {
+  const context = useMarket();
 
   const {
-    ready: preferencesReady,
     animationsEnabled,
     feedback,
   } = useAppPreferences();
 
-  const [category, setCategory] =
-    useState("all");
+  const [category, setCategory] = useState("all");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("default");
+  const [view, setView] = useState("list");
+  const [page, setPage] = useState(1);
 
-  const [search, setSearch] =
-    useState("");
+  const [manageMode, setManageMode] = useState(false);
+  const [showAddAssets, setShowAddAssets] = useState(false);
+  const [pendingRemoval, setPendingRemoval] = useState(null);
 
-  const [sort, setSort] =
-    useState("default");
+  const [notice, setNotice] = useState("");
+  const [status, setStatus] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
+  const [batchCursor, setBatchCursor] = useState(0);
 
-  const [view, setView] =
-    useState("list");
+  const mountedRef = useRef(false);
+  const requestLockRef = useRef(false);
 
-  const [page, setPage] =
-    useState(1);
+  const restricted =
+    context.connectionStatus?.status === "restricted";
 
-  const [manageMode, setManageMode] =
-    useState(false);
+  const savedMarkets = context.watchlistMarkets;
 
-  const [showAddAssets, setShowAddAssets] =
-    useState(false);
+  useEffect(() => {
+    mountedRef.current = true;
 
-  const [pendingRemoval, setPendingRemoval] =
-    useState(null);
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
-  const [status, setStatus] =
-    useState("");
+  // 21. ADVANCED FILTERING AND SORTING
 
-  const savedMarkets =
-    marketContext.watchlistMarkets;
-
-  const filteredMarkets = useMemo(() => {
+  const filtered = useMemo(() => {
     const result = savedMarkets.filter(
       (market) =>
-        (
-          category === "all" ||
-          market.category === category
-        ) &&
+        (category === "all" || market.category === category) &&
         matchesSearch(market, search)
     );
 
     if (sort === "name") {
-      result.sort(
-        (a, b) =>
-          String(a.name).localeCompare(
-            String(b.name)
-          )
+      result.sort((a, b) =>
+        String(a.name).localeCompare(String(b.name))
       );
     }
 
-    if (sort === "gainers") {
-      result.sort(
-        (a, b) =>
-          Number(b.changePercent) -
-          Number(a.changePercent)
-      );
+    if (
+      !restricted &&
+      (sort === "gainers" || sort === "losers")
+    ) {
+      result.sort((a, b) => {
+        const validA =
+          hasQuote(a) && validNumber(a.changePercent);
+
+        const validB =
+          hasQuote(b) && validNumber(b.changePercent);
+
+        if (!validA && !validB) return 0;
+        if (!validA) return 1;
+        if (!validB) return -1;
+
+        return sort === "gainers"
+          ? b.changePercent - a.changePercent
+          : a.changePercent - b.changePercent;
+      });
     }
 
-    if (sort === "losers") {
-      result.sort(
-        (a, b) =>
-          Number(a.changePercent) -
-          Number(b.changePercent)
-      );
+    if (!restricted && sort === "freshness") {
+      result.sort((a, b) => {
+        const timestampA =
+          hasQuote(a) && validNumber(a.timestamp)
+            ? a.timestamp
+            : 0;
+
+        const timestampB =
+          hasQuote(b) && validNumber(b.timestamp)
+            ? b.timestamp
+            : 0;
+
+        return timestampB - timestampA;
+      });
     }
 
     return result;
@@ -1443,175 +1479,198 @@ export default function WatchlistPage() {
     category,
     search,
     sort,
+    restricted,
   ]);
+
+  // 22. PAGINATION
 
   const pageCount = Math.max(
     1,
-    Math.ceil(
-      filteredMarkets.length /
-      WATCHLIST_CONFIG.pageSize
-    )
+    Math.ceil(filtered.length / CONFIG.pageSize)
   );
 
-  const currentPage =
-    Math.min(page, pageCount);
+  const currentPage = Math.min(page, pageCount);
 
   const start =
-    (currentPage - 1) *
-    WATCHLIST_CONFIG.pageSize;
+    (currentPage - 1) * CONFIG.pageSize;
 
-  const visibleMarkets =
-    filteredMarkets.slice(
-      start,
-      start + WATCHLIST_CONFIG.pageSize
-    );
+  const visibleMarkets = filtered.slice(
+    start,
+    start + CONFIG.pageSize
+  );
 
-  const ItemComponent =
-    view === "grid"
-      ? WatchlistGridCard
-      : WatchlistRow;
+  // 23. ROTATING QUOTE BATCHES
+
+  const supportedMarkets = savedMarkets.filter(
+    (market) => market.providerSupported
+  );
+
+  const safeCursor =
+    supportedMarkets.length
+      ? batchCursor % supportedMarkets.length
+      : 0;
+
+  const batch = supportedMarkets.slice(
+    safeCursor,
+    safeCursor + CONFIG.refreshBatchSize
+  );
+
+  const refreshing =
+    manualBusy || context.refreshing;
+
+  const canRefresh = Boolean(
+    context.ready &&
+    context.online &&
+    !restricted &&
+    !refreshing &&
+    batch.length
+  );
+
+  async function refreshWatchlist() {
+    if (!canRefresh || requestLockRef.current) return;
+
+    requestLockRef.current = true;
+
+    setManualBusy(true);
+    setNotice("");
+
+    try {
+      const result = await context.refreshMarkets({
+        marketIds: batch.map((market) => market.id),
+        playFeedback: true,
+      });
+
+      if (!mountedRef.current) return;
+
+      if (result.success) {
+        setNotice(
+          `${result.count ?? 0} provider quotes received${
+            result.partial ? " · Partial response" : ""
+          }.`
+        );
+
+        setBatchCursor(
+          (safeCursor + batch.length) %
+          supportedMarkets.length
+        );
+      } else {
+        setNotice(
+          result.reason === "cooldown"
+            ? "Please wait at least 60 seconds between quote requests."
+            : result.reason === "busy"
+              ? "Another market request is in progress."
+              : "Provider quotes unavailable. Check your access and API limits."
+        );
+      }
+    } catch {
+      if (mountedRef.current) {
+        setNotice("Unable to refresh saved markets.");
+        void feedback("error");
+      }
+    } finally {
+      requestLockRef.current = false;
+
+      if (mountedRef.current) {
+        setManualBusy(false);
+      }
+    }
+  }
+
+  // 24. WATCHLIST MANAGEMENT
 
   function openAddAssets() {
     setPendingRemoval(null);
-
     setShowAddAssets(true);
-
     setStatus("");
-
-    void feedback("click");
-  }
-
-  function closeAddAssets() {
-    setShowAddAssets(false);
 
     void feedback("click");
   }
 
   function requestRemove(market) {
     setShowAddAssets(false);
-
     setPendingRemoval(market);
-
     setStatus("");
 
     void feedback("click");
   }
 
   function confirmRemove() {
-    if (
-      !pendingRemoval ||
-      !marketContext.ready
-    ) {
-      return;
-    }
+    if (!pendingRemoval || !context.ready) return;
 
-    if (
-      marketContext.isFavorite(
-        pendingRemoval.id
-      )
-    ) {
-      marketContext.toggleFavorite(
-        pendingRemoval.id
-      );
+    if (context.isFavorite(pendingRemoval.id)) {
+      context.removeFromWatchlist(pendingRemoval.id);
 
       setStatus(
-        `${pendingRemoval.pair} removed from watchlist.`
+        `${pendingRemoval.pair}: removal requested.`
       );
 
-      void feedback("success");
+      void feedback("click");
     }
 
     setPendingRemoval(null);
+    setBatchCursor(0);
   }
 
-  if (
-    !preferencesReady ||
-    !marketContext.ready ||
-    marketContext.loading
-  ) {
-    return (
-      <div
-        role="status"
-        className="flex min-h-[65dvh] flex-col items-center justify-center gap-4"
-      >
-        <LoaderCircle
-          size={36}
-          className="gold-text motion-safe:animate-spin"
-        />
+  const ItemComponent =
+    view === "grid"
+      ? WatchlistGridCard
+      : WatchlistRow;
 
-        <p className="app-muted text-sm">
-          Preparing your watchlist...
-        </p>
-      </div>
-    );
-  }
+  // 25. COMPLETE PREMIUM WORKSPACE
 
   return (
     <MotionConfig
-      reducedMotion={
-        animationsEnabled
-          ? "user"
-          : "always"
-      }
+      reducedMotion={animationsEnabled ? "user" : "always"}
     >
       <motion.main
-        initial={
-          animationsEnabled
-            ? { opacity: 0, y: 10 }
-            : false
-        }
-        animate={{
-          opacity: 1,
-          y: 0,
-        }}
+        initial={animationsEnabled
+          ? { opacity: 0, y: 10 }
+          : false}
+        animate={{ opacity: 1, y: 0 }}
         transition={{
-          duration:
-            animationsEnabled ? 0.3 : 0,
+          duration: animationsEnabled ? 0.3 : 0,
         }}
-        className="mx-auto w-full max-w-[1440px] space-y-6 px-3 py-5 sm:px-6"
+        className="app-page mx-auto w-full max-w-[1440px] space-y-6 px-3 py-5 sm:px-6"
       >
+
         {/* PREMIUM HEADER */}
 
         <WatchlistHeader
-          marketContext={marketContext}
+          context={context}
           count={savedMarkets.length}
           onAdd={openAddAssets}
+          onRefresh={refreshWatchlist}
+          refreshing={refreshing}
+          canRefresh={canRefresh}
         />
 
-        {/* CONNECTION ERROR */}
+        {/* MARKET CONNECTION */}
 
-        {marketContext.error && (
-          <div
-            role="alert"
-            className="flex items-center gap-3 rounded-2xl border border-red-500/20 bg-red-500/5 p-4 text-xs text-red-500"
-          >
-            <AlertCircle
-              size={20}
-              className="shrink-0"
-            />
-
-            Market refresh failed.
-            Please try again.
-          </div>
-        )}
+        <ConnectionCenter
+          context={context}
+          refreshing={refreshing}
+          canRefresh={canRefresh}
+          onRefresh={refreshWatchlist}
+          batch={batch}
+          notice={notice}
+        />
 
         {/* WATCHLIST STATISTICS */}
 
         <WatchlistStatistics
           markets={savedMarkets}
+          restricted={restricted}
         />
 
-        {/* STATUS MESSAGE */}
+        {/* ACTION STATUS */}
 
         {status && (
           <div
             role="status"
-            className="flex items-center gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-xs text-emerald-500"
+            className="flex items-center gap-3 rounded-2xl border p-4 text-xs"
+            style={{ borderColor: "var(--app-border)" }}
           >
-            <CheckCircle2
-              size={19}
-              className="shrink-0"
-            />
+            <CheckCircle2 size={19} className="gold-text shrink-0" />
 
             <span className="flex-1">
               {status}
@@ -1627,15 +1686,18 @@ export default function WatchlistPage() {
           </div>
         )}
 
-        {/* ADD ASSETS PANEL */}
+        {/* ADD INSTRUMENTS */}
 
         <AnimatePresence initial={false}>
           {showAddAssets && (
             <AddAssetsPanel
               key="add-assets"
-              marketContext={marketContext}
-              onClose={closeAddAssets}
+              context={context}
               onStatus={setStatus}
+              onClose={() => {
+                setShowAddAssets(false);
+                void feedback("click");
+              }}
             />
           )}
         </AnimatePresence>
@@ -1645,37 +1707,29 @@ export default function WatchlistPage() {
         {pendingRemoval && (
           <RemoveConfirmation
             market={pendingRemoval}
-            onCancel={() => {
-              setPendingRemoval(null);
-
-              void feedback("click");
-            }}
+            onCancel={() => setPendingRemoval(null)}
             onConfirm={confirmRemove}
           />
         )}
 
-        {/* WATCHLIST EXPLORER */}
+        {/* SAVED MARKETS */}
 
-        <Card className="p-4 sm:p-6">
-          <div className="mb-5 flex items-center justify-between gap-3">
+        <Card className="space-y-5 p-4 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <Star
-                  size={19}
-                  className="gold-text"
-                />
-
-                Saved markets
+                <Star size={20} className="gold-text" />
+                Saved Markets
               </h2>
 
               <p className="app-muted mt-1 text-xs">
-                Manage your favourite instruments
+                Your personal market collection
               </p>
             </div>
 
             <IconButton
               icon={Plus}
-              label="Add more assets"
+              label="Add more instruments"
               active
               onClick={openAddAssets}
             />
@@ -1703,35 +1757,29 @@ export default function WatchlistPage() {
             setManageMode={setManageMode}
           />
 
-          <p className="app-muted my-4 text-[11px]">
-            {filteredMarkets.length} matching assets
+          <p className="app-muted text-[11px]">
+            {filtered.length} matching instruments
           </p>
 
-          {savedMarkets.length === 0 ? (
-            <EmptyWatchlist
-              onAdd={openAddAssets}
-            />
-          ) : visibleMarkets.length === 0 ? (
-            <div className="py-12 text-center">
-              <Search
-                size={34}
-                className="gold-text mx-auto mb-4"
-              />
+          {!savedMarkets.length ? (
+            <EmptyWatchlist onAdd={openAddAssets} />
+          ) : !visibleMarkets.length ? (
+            <div className="py-10 text-center">
+              <Search size={34} className="gold-text mx-auto" />
 
-              <h3 className="text-sm font-semibold">
-                No matching assets
+              <h3 className="mt-4 text-sm font-semibold">
+                No matching instruments
               </h3>
 
               <p className="app-muted mt-2 text-xs">
-                Try a different search
-                or market category.
+                Try another search or category.
               </p>
             </div>
           ) : (
             <div
               className={
                 view === "grid"
-                  ? "grid grid-cols-2 gap-3 lg:grid-cols-3"
+                  ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
                   : "space-y-2"
               }
             >
@@ -1739,7 +1787,8 @@ export default function WatchlistPage() {
                 <ItemComponent
                   key={market.id}
                   market={market}
-                  marketContext={marketContext}
+                  context={context}
+                  restricted={restricted}
                   manageMode={manageMode}
                   onRemove={requestRemove}
                 />
@@ -1750,14 +1799,13 @@ export default function WatchlistPage() {
           {/* PAGINATION */}
 
           {pageCount > 1 && (
-            <div className="mt-5 flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               <IconButton
                 icon={ArrowLeft}
                 label="Previous page"
                 disabled={currentPage <= 1}
                 onClick={() => {
                   setPage(currentPage - 1);
-
                   void feedback("click");
                 }}
               />
@@ -1769,12 +1817,9 @@ export default function WatchlistPage() {
               <IconButton
                 icon={ArrowRight}
                 label="Next page"
-                disabled={
-                  currentPage >= pageCount
-                }
+                disabled={currentPage >= pageCount}
                 onClick={() => {
                   setPage(currentPage + 1);
-
                   void feedback("click");
                 }}
               />
@@ -1782,64 +1827,50 @@ export default function WatchlistPage() {
           )}
         </Card>
 
-        {/* EXPLORE MARKETS */}
+        {/* DISCOVER MARKETS */}
 
-        <Card
-          gold
-          className="p-5"
-        >
+        <Card gold className="space-y-5 p-5">
           <div className="flex items-start gap-3">
             <ChartCandlestick
-              size={27}
+              size={29}
               className="gold-text shrink-0"
             />
 
-            <div className="min-w-0 flex-1">
+            <div>
               <h2 className="text-base font-semibold">
-                Discover global markets
+                Discover Global Markets
               </h2>
 
               <p className="app-muted mt-2 text-xs leading-relaxed">
-                Explore the complete crypto
-                and forex market terminal,
-                professional charts and
-                individual asset information.
+                Explore cryptocurrency and forex instruments,
+                actual provider quotes, historical charts
+                and professional market information.
               </p>
             </div>
           </div>
 
           <Link
             href="/markets"
-            onClick={() => {
-              void feedback("navigation");
-            }}
-            className="gold-button mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold"
+            onClick={() => void feedback("navigation")}
+            className="gold-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold"
           >
-            Explore all markets
-
+            Explore All Markets
             <ArrowRight size={17} />
           </Link>
         </Card>
 
         {/* STORAGE AND DATA DISCLOSURE */}
 
-        <WatchlistDisclosure
-          storageAvailable={
-            marketContext.storageAvailable
-          }
-        />
+        <WatchlistDisclosure context={context} />
 
         {/* PREMIUM FOOTER */}
 
         <footer
           className="space-y-2 border-t py-6 text-center"
-          style={{
-            borderColor: "var(--app-border)",
-          }}
+          style={{ borderColor: "var(--app-border)" }}
         >
           <p className="gold-text flex items-center justify-center gap-2 text-[10px] font-semibold tracking-[0.18em]">
             <Sparkles size={14} />
-
             SPL TRADEX PRO
           </p>
 
@@ -1847,12 +1878,96 @@ export default function WatchlistPage() {
             Personal Global Market Workspace
           </p>
         </footer>
+
       </motion.main>
     </MotionConfig>
   );
 }
 
-// ==========================================
+// 26. MAIN AUTHORIZED WATCHLIST PAGE
+
+export default function WatchlistPage() {
+  const auth = useAuth();
+  const context = useMarket();
+
+  const {
+    ready: preferencesReady,
+  } = useAppPreferences();
+
+  if (
+    !preferencesReady ||
+    !auth.ready ||
+    auth.isVerifying ||
+    !context.ready ||
+    context.loading
+  ) {
+    return (
+      <div
+        role="status"
+        className="flex min-h-[65dvh] flex-col items-center justify-center gap-4"
+      >
+        <LoaderCircle
+          size={36}
+          className="gold-text motion-safe:animate-spin"
+        />
+
+        <p className="app-muted text-sm">
+          Preparing your watchlist...
+        </p>
+      </div>
+    );
+  }
+
+  const authorized = Boolean(
+    auth.isAuthenticated &&
+    auth.hasVerifiedIdentity &&
+    auth.canAccessAccount &&
+    auth.emailVerified &&
+    !auth.requiresMfa &&
+    !auth.recoveryMode &&
+    auth.userId
+  );
+
+  if (!authorized) {
+    return (
+      <div className="mx-auto flex min-h-[65dvh] max-w-md items-center px-4">
+        <Card gold className="w-full space-y-5 p-7 text-center">
+          <ShieldCheck
+            size={44}
+            className="gold-text mx-auto"
+          />
+
+          <h1 className="text-xl font-semibold">
+            Verified account required
+          </h1>
+
+          <p className="app-muted text-sm">
+            Complete authentication to access your watchlist.
+          </p>
+
+          <Link
+            href={
+              auth.requiresMfa
+                ? "/auth/mfa"
+                : auth.recoveryMode
+                  ? "/reset-password"
+                  : auth.requiresEmailVerification
+                    ? "/verify-email"
+                    : "/login"
+            }
+            className="gold-button flex min-h-12 items-center justify-center rounded-xl text-sm"
+          >
+            Continue authentication
+          </Link>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <WatchlistWorkspace key={auth.userId} />
+  );
+}
+
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM WATCHLIST PAGE V1
-// ==========================================
+// ULTRA PREMIUM REAL MARKET WATCHLIST V2.0
