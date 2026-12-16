@@ -2,10 +2,12 @@
 "use client";
 
 // SPL TRADEX PRO
-// ADVANCED TRANSACTION HISTORY V2.0
+// ADVANCED TRANSACTION HISTORY V2.1
+// FINANCIAL STATEMENTS INTEGRATION
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
+import Decimal from "decimal.js";
 import { motion, MotionConfig } from "motion/react";
 
 import {
@@ -37,6 +39,8 @@ import {
   ChartCandlestick,
   Inbox,
   X,
+  Download,
+  WifiOff,
 } from "lucide-react";
 
 import { useWallet } from "@/context/WalletContext";
@@ -44,7 +48,14 @@ import { useAuth } from "@/context/AuthContext";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useAppPreferences } from "@/context/AppPreferencesContext";
 
-const PAGE_SIZE = 10;
+const CONFIG = Object.freeze({
+  version: "2.1",
+  pageSize: 10,
+  statementsReady: true,
+  transactionDetailsReady: true,
+  realTransactionsEnabled: false,
+  officialStatementsEnabled: false,
+});
 
 const INITIAL_FILTERS = {
   search: "",
@@ -102,17 +113,31 @@ function formatDate(value) {
 }
 
 function formatMoney(value, currency) {
-  if (
-    value == null ||
-    value === "" ||
-    !Number.isFinite(Number(value))
-  ) return "Unavailable";
+  if (value == null || value === "" || !currency) {
+    return "Unavailable";
+  }
 
   try {
-    return new Intl.NumberFormat("en-US", {
+    const amount = new Decimal(value);
+
+    if (!amount.isFinite()) {
+      return "Unavailable";
+    }
+
+    const digits = new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: currency || "USD",
-    }).format(value);
+      currency,
+    }).resolvedOptions().maximumFractionDigits;
+
+    const fixed = amount.toFixed(digits);
+    const parts = fixed.split(".");
+
+    parts[0] = parts[0].replace(
+      /\B(?=(\d{3})+(?!\d))/g,
+      ","
+    );
+
+    return `${currency} ${parts.join(".")}`;
   } catch {
     return "Unavailable";
   }
@@ -148,7 +173,7 @@ function DetailRow({ title, value, color }) {
       </span>
 
       <span
-        className="max-w-[65%] break-words text-right text-xs font-semibold"
+        className="max-w-[65%] break-words text-right text-xs font-semibold tabular-nums"
         style={{ color }}
       >
         {value ?? "Unavailable"}
@@ -157,7 +182,12 @@ function DetailRow({ title, value, color }) {
   );
 }
 
-function Notice({ icon: Icon, title, children, color }) {
+function Notice({
+  icon: Icon = ShieldAlert,
+  title,
+  children,
+  color,
+}) {
   return (
     <div
       className="flex items-start gap-3 rounded-2xl border p-4"
@@ -173,7 +203,10 @@ function Notice({ icon: Icon, title, children, color }) {
       />
 
       <div className="space-y-2">
-        <h3 className="text-xs font-bold" style={{ color }}>
+        <h3
+          className="text-xs font-bold"
+          style={{ color }}
+        >
           {title}
         </h3>
 
@@ -182,6 +215,28 @@ function Notice({ icon: Icon, title, children, color }) {
         </p>
       </div>
     </div>
+  );
+}
+
+function IconButton({
+  icon: Icon,
+  title,
+  onClick,
+  pressed,
+  gold,
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={title}
+      aria-pressed={pressed}
+      title={title}
+      onClick={onClick}
+      className="glass-button flex size-10 items-center justify-center rounded-xl"
+      style={{ color: gold }}
+    >
+      <Icon size={19} />
+    </button>
   );
 }
 
@@ -194,7 +249,7 @@ function StatCard({
 }) {
   return (
     <div
-      className="space-y-3 rounded-[22px] border p-4"
+      className="min-w-0 space-y-3 rounded-[22px] border p-4"
       style={cardStyle}
     >
       <div
@@ -212,7 +267,7 @@ function StatCard({
       </p>
 
       <p
-        className="text-2xl font-bold tabular-nums"
+        className="break-words text-2xl font-bold tabular-nums"
         style={{ color }}
       >
         {value}
@@ -364,6 +419,8 @@ function TransactionCard({
         </div>
       </div>
 
+      {/* TRANSACTION ACTIONS */}
+
       <div
         className="grid grid-cols-2 gap-3 border-t p-3"
         style={{
@@ -377,10 +434,13 @@ function TransactionCard({
           className="glass-button flex min-h-11 items-center justify-center gap-2 rounded-xl text-[11px]"
         >
           <Receipt size={16} />
-          {expanded ? "Hide Preview" : "Quick Preview"}
+
+          {expanded
+            ? "Hide Preview"
+            : "Quick Preview"}
         </button>
 
-        {validId ? (
+        {validId && CONFIG.transactionDetailsReady ? (
           <Link
             href={`/wallet/transactions/${encodeURIComponent(transaction.id)}`}
             onClick={() => void feedback("navigation")}
@@ -401,8 +461,16 @@ function TransactionCard({
         )}
       </div>
 
+      {/* QUICK TRANSACTION PREVIEW */}
+
       {expanded && (
-        <div
+        <motion.div
+          initial={
+            animationsEnabled
+              ? { opacity: 0 }
+              : false
+          }
+          animate={{ opacity: 1 }}
           className="space-y-4 border-t p-5"
           style={{
             borderColor: `${colors.gold}25`,
@@ -442,6 +510,11 @@ function TransactionCard({
           />
 
           <DetailRow
+            title="Created at"
+            value={formatDate(transaction.createdAt)}
+          />
+
+          <DetailRow
             title="Last updated"
             value={formatDate(transaction.updatedAt)}
           />
@@ -451,13 +524,149 @@ function TransactionCard({
             value="Demo only"
             color={colors.warning}
           />
-        </div>
+        </motion.div>
       )}
     </motion.article>
   );
 }
 
-function HistoryWorkspace({ wallet, currency, auth, ui }) {
+function StatementShortcut({ ui }) {
+  const {
+    colors,
+    dark,
+    animationsEnabled,
+    feedback,
+  } = ui;
+
+  return (
+    <motion.section
+      initial={
+        animationsEnabled
+          ? { opacity: 0, y: 8 }
+          : false
+      }
+      animate={{ opacity: 1, y: 0 }}
+      className="relative isolate overflow-hidden rounded-[28px] border p-5"
+      style={{
+        background: dark
+          ? "linear-gradient(135deg,#382b18,#191a1d)"
+          : "linear-gradient(135deg,#fff1c7,#ffffff)",
+        borderColor: `${colors.gold}50`,
+        boxShadow: `0 12px 35px ${colors.gold}10`,
+      }}
+    >
+      <FileText
+        size={190}
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-12 -right-10 opacity-[0.06]"
+        style={{ color: colors.gold }}
+      />
+
+      <div className="relative space-y-5">
+        <div className="flex items-center gap-3">
+          <div
+            className="flex size-14 shrink-0 items-center justify-center rounded-2xl"
+            style={{
+              background:
+                "linear-gradient(145deg,#fff0b0,#d4af37,#94651d)",
+              color: "#17130b",
+            }}
+          >
+            <FileText size={28} />
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="text-sm font-bold">
+              Financial Statements
+            </h2>
+
+            <p className="app-muted text-[11px]">
+              Premium reporting and export center
+            </p>
+          </div>
+        </div>
+
+        <div
+          className="space-y-4 rounded-2xl border p-4"
+          style={{
+            background: `${colors.gold}06`,
+            borderColor: `${colors.gold}25`,
+          }}
+        >
+          <DetailRow
+            title="Statement generation"
+            value="Demo"
+            color={colors.gold}
+          />
+
+          <DetailRow
+            title="Custom reporting period"
+            value="Supported"
+            color={colors.green}
+          />
+
+          <DetailRow
+            title="Transaction filters"
+            value="Supported"
+            color={colors.green}
+          />
+
+          <DetailRow
+            title="Statement preview"
+            value="Supported"
+            color={colors.green}
+          />
+
+          <DetailRow
+            title="CSV export"
+            value="Demo records"
+            color={colors.gold}
+          />
+
+          <DetailRow
+            title="Official financial documents"
+            value="Unavailable"
+            color={colors.warning}
+          />
+        </div>
+
+        {CONFIG.statementsReady ? (
+          <Link
+            href="/wallet/statements"
+            onClick={() => void feedback("navigation")}
+            className="gold-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl text-xs font-bold"
+          >
+            <Download size={20} />
+            Open Financial Statements
+            <ChevronRight size={18} />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs opacity-40"
+          >
+            <LockKeyhole size={18} />
+            Statement Center Unavailable
+          </button>
+        )}
+
+        <p className="app-muted text-[11px] leading-relaxed">
+          Configure reporting dates and export illustrative
+          transaction records. Official financial statements
+          require verified ledger and backend integration.
+        </p>
+      </div>
+    </motion.section>
+  );
+}
+
+function HistoryWorkspace({
+  wallet,
+  currency,
+  auth,
+  ui,
+}) {
   const {
     colors,
     cardStyle,
@@ -472,13 +681,24 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
   const [message, setMessage] = useState("");
 
   const refreshLock = useRef(false);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const records = useMemo(() => {
     if (
       wallet.isDemo !== true ||
       !wallet.wallet?.id ||
       !Array.isArray(wallet.transactions)
-    ) return [];
+    ) {
+      return [];
+    }
 
     return wallet.transactions.filter(
       (item) =>
@@ -492,9 +712,19 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
   ]);
 
   const invalidDates = Boolean(
-    filters.startDate &&
-    filters.endDate &&
-    filters.startDate > filters.endDate
+    (
+      filters.startDate &&
+      !Number.isFinite(Date.parse(filters.startDate))
+    ) ||
+    (
+      filters.endDate &&
+      !Number.isFinite(Date.parse(filters.endDate))
+    ) ||
+    (
+      filters.startDate &&
+      filters.endDate &&
+      filters.startDate > filters.endDate
+    )
   );
 
   const filtered = useMemo(() => {
@@ -511,28 +741,36 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
         if (
           filters.status !== "all" &&
           item.status !== filters.status
-        ) return false;
+        ) {
+          return false;
+        }
 
         const date = Date.parse(item.createdAt);
 
         if (
           (filters.startDate || filters.endDate) &&
           !Number.isFinite(date)
-        ) return false;
+        ) {
+          return false;
+        }
 
         if (
           filters.startDate &&
           date < Date.parse(
             `${filters.startDate}T00:00:00Z`
           )
-        ) return false;
+        ) {
+          return false;
+        }
 
         if (
           filters.endDate &&
           date >= Date.parse(
             `${filters.endDate}T00:00:00Z`
           ) + 86400000
-        ) return false;
+        ) {
+          return false;
+        }
 
         if (query) {
           const searchable = [
@@ -543,6 +781,7 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
             item.currency,
             item.method,
             label(item.type),
+            label(item.status),
           ]
             .filter(Boolean)
             .join(" ")
@@ -564,7 +803,11 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
           ? -difference
           : difference;
       });
-  }, [records, filters, invalidDates]);
+  }, [
+    records,
+    filters,
+    invalidDates,
+  ]);
 
   const statuses = [
     "all",
@@ -587,15 +830,31 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
 
   const pageCount = Math.max(
     1,
-    Math.ceil(filtered.length / PAGE_SIZE)
+    Math.ceil(filtered.length / CONFIG.pageSize)
   );
 
   const currentPage = Math.min(page, pageCount);
 
   const visibleRecords = filtered.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE
+    (currentPage - 1) * CONFIG.pageSize,
+    currentPage * CONFIG.pageSize
   );
+
+  const activeFilterCount = [
+    Boolean(filters.search.trim()),
+    filters.type !== "all",
+    filters.status !== "all",
+    filters.sort !== "newest",
+    Boolean(filters.startDate),
+    Boolean(filters.endDate),
+  ].filter(Boolean).length;
+
+  const busy =
+    refreshing ||
+    wallet.refreshing ||
+    wallet.loading ||
+    auth.isBusy ||
+    auth.isVerifying;
 
   function updateFilter(key, value) {
     setFilters((previous) => ({
@@ -611,18 +870,22 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
     setFilters(INITIAL_FILTERS);
     setPage(1);
     setExpanded(null);
+    setMessage("");
+
     void feedback("click");
   }
 
   async function refreshHistory() {
     if (
       refreshLock.current ||
-      wallet.refreshing ||
-      wallet.loading ||
+      busy ||
       !auth.online
-    ) return;
+    ) {
+      return;
+    }
 
     refreshLock.current = true;
+
     setRefreshing(true);
     setMessage("");
 
@@ -630,6 +893,8 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
       const result = await wallet.refreshWallet({
         playFeedback: false,
       });
+
+      if (!mounted.current) return;
 
       setMessage(
         result?.success
@@ -641,11 +906,16 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
         result?.success ? "success" : "error"
       );
     } catch {
-      setMessage("Transaction service unavailable.");
-      void feedback("error");
+      if (mounted.current) {
+        setMessage("Transaction service unavailable.");
+        void feedback("error");
+      }
     } finally {
       refreshLock.current = false;
-      setRefreshing(false);
+
+      if (mounted.current) {
+        setRefreshing(false);
+      }
     }
   }
 
@@ -655,8 +925,25 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
     color: colors.text,
   };
 
+  const inputClass =
+    "min-h-12 w-full rounded-xl border p-3 text-xs outline-none";
+
   return (
     <div className="space-y-6">
+
+      {/* OFFLINE CONNECTION STATUS */}
+
+      {!auth.online && (
+        <Notice
+          icon={WifiOff}
+          title="Offline connection"
+          color={colors.warning}
+        >
+          Reconnect to refresh transaction history.
+          Currently available demo records may still
+          be displayed.
+        </Notice>
+      )}
 
       {/* PREMIUM HISTORY SUMMARY */}
 
@@ -667,6 +954,7 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
             ? "linear-gradient(135deg,#3b2d16,#211d16,#101113)"
             : "linear-gradient(135deg,#fff0b8,#f9e8bd,#ffffff)",
           borderColor: `${colors.gold}55`,
+          boxShadow: `0 15px 45px ${colors.gold}12`,
         }}
       >
         <Receipt
@@ -700,8 +988,9 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
             Financial Transaction History
           </h2>
 
-          <p className="app-muted text-xs">
-            Review your illustrative financial records.
+          <p className="app-muted text-xs leading-relaxed">
+            Review, search and manage your illustrative
+            financial transaction records.
           </p>
 
           <p
@@ -716,7 +1005,7 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
           </p>
 
           <span
-            className="inline-flex rounded-full border px-3 py-1 text-[10px] font-bold"
+            className="inline-flex rounded-full border px-3 py-1.5 text-[10px] font-bold"
             style={{
               color: colors.warning,
               borderColor: `${colors.warning}40`,
@@ -724,71 +1013,111 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
           >
             DEMO FINANCIAL RECORDS
           </span>
+
+          <div
+            className="space-y-4 rounded-2xl border p-4"
+            style={{
+              background: `${colors.gold}08`,
+              borderColor: `${colors.gold}25`,
+            }}
+          >
+            <DetailRow
+              title="Account authentication"
+              value="Verified"
+              color={colors.green}
+            />
+
+            <DetailRow
+              title="Display currency"
+              value={currency.activeCurrency || "Unavailable"}
+              color={colors.gold}
+            />
+
+            <DetailRow
+              title="Financial environment"
+              value="Demo"
+              color={colors.warning}
+            />
+          </div>
         </div>
       </section>
 
       <Notice
-        icon={ShieldAlert}
         title="Demo financial environment"
         color={colors.warning}
       >
         These records are illustrative. They do not
-        represent actual payments or verified
-        financial activity.
+        represent actual payments or verified financial
+        activity. Converted amounts are indicative.
       </Notice>
 
       {/* TRANSACTION STATISTICS */}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          icon={Receipt}
-          title="Total Records"
-          value={records.length}
-          color={colors.gold}
-          cardStyle={cardStyle}
-        />
+      <section className="space-y-4">
+        <h2
+          className="text-xs font-bold uppercase tracking-widest"
+          style={{ color: colors.gold }}
+        >
+          Transaction Overview
+        </h2>
 
-        <StatCard
-          icon={CheckCircle2}
-          title="Completed"
-          value={completedCount}
-          color={colors.green}
-          cardStyle={cardStyle}
-        />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard
+            icon={Receipt}
+            title="Total Records"
+            value={records.length}
+            color={colors.gold}
+            cardStyle={cardStyle}
+          />
 
-        <StatCard
-          icon={Clock3}
-          title="Pending"
-          value={pendingCount}
-          color={colors.warning}
-          cardStyle={cardStyle}
-        />
+          <StatCard
+            icon={CheckCircle2}
+            title="Completed"
+            value={completedCount}
+            color={colors.green}
+            cardStyle={cardStyle}
+          />
 
-        <StatCard
-          icon={ShieldAlert}
-          title="Unsuccessful"
-          value={failedCount}
-          color={colors.red}
-          cardStyle={cardStyle}
-        />
-      </div>
+          <StatCard
+            icon={Clock3}
+            title="Pending"
+            value={pendingCount}
+            color={colors.warning}
+            cardStyle={cardStyle}
+          />
 
-      {/* SEARCH AND FILTERS */}
+          <StatCard
+            icon={ShieldAlert}
+            title="Unsuccessful"
+            value={failedCount}
+            color={colors.red}
+            cardStyle={cardStyle}
+          />
+        </div>
+      </section>
+
+      {/* SEARCH AND ADVANCED FILTERS */}
 
       <section
         className="space-y-5 rounded-[26px] border p-5"
         style={cardStyle}
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-bold">
-            Search & Filters
-          </h2>
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold">
+              Search & Filters
+            </h2>
+
+            <p className="app-muted text-[10px]">
+              {activeFilterCount} active filters
+            </p>
+          </div>
 
           <button
             type="button"
             aria-expanded={showFilters}
             onClick={() => {
-              setShowFilters(!showFilters);
+              setShowFilters((previous) => !previous);
               void feedback("click");
             }}
             className="glass-button flex items-center gap-2 rounded-xl px-3 py-2 text-xs"
@@ -803,7 +1132,11 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
           className="flex items-center gap-3 rounded-xl border p-3"
           style={inputStyle}
         >
-          <Search size={20} style={{ color: colors.gold }} />
+          <Search
+            size={20}
+            className="shrink-0"
+            style={{ color: colors.gold }}
+          />
 
           <input
             type="search"
@@ -811,7 +1144,10 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
             maxLength={150}
             value={filters.search}
             onChange={(event) =>
-              updateFilter("search", event.target.value)
+              updateFilter(
+                "search",
+                event.target.value
+              )
             }
             placeholder="Search transaction or reference..."
             className="min-w-0 flex-1 bg-transparent text-xs outline-none"
@@ -828,12 +1164,19 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
           )}
         </div>
 
+        {/* TRANSACTION TYPE FILTER */}
+
         <div className="flex gap-2 overflow-x-auto pb-2">
           {TYPES.map(([value, title]) => (
-            <button
+            <motion.button
               key={value}
               type="button"
               aria-pressed={filters.type === value}
+              whileTap={
+                ui.animationsEnabled
+                  ? { scale: 0.97 }
+                  : undefined
+              }
               onClick={() => {
                 updateFilter("type", value);
                 void feedback("click");
@@ -855,12 +1198,22 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
               }}
             >
               {title}
-            </button>
+            </motion.button>
           ))}
         </div>
 
+        {/* ADVANCED FILTER PANEL */}
+
         {showFilters && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <motion.div
+            initial={
+              ui.animationsEnabled
+                ? { opacity: 0, y: -4 }
+                : false
+            }
+            animate={{ opacity: 1, y: 0 }}
+            className="grid gap-4 sm:grid-cols-2"
+          >
             <label className="space-y-2">
               <span className="app-muted text-xs">
                 Transaction Status
@@ -869,9 +1222,12 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
               <select
                 value={filters.status}
                 onChange={(event) =>
-                  updateFilter("status", event.target.value)
+                  updateFilter(
+                    "status",
+                    event.target.value
+                  )
                 }
-                className="w-full rounded-xl border p-3 text-xs"
+                className={inputClass}
                 style={inputStyle}
               >
                 {statuses.map((status) => (
@@ -892,9 +1248,12 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
               <select
                 value={filters.sort}
                 onChange={(event) =>
-                  updateFilter("sort", event.target.value)
+                  updateFilter(
+                    "sort",
+                    event.target.value
+                  )
                 }
-                className="w-full rounded-xl border p-3 text-xs"
+                className={inputClass}
                 style={inputStyle}
               >
                 <option value="newest">
@@ -918,9 +1277,12 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
                 value={filters.startDate}
                 max={filters.endDate || undefined}
                 onChange={(event) =>
-                  updateFilter("startDate", event.target.value)
+                  updateFilter(
+                    "startDate",
+                    event.target.value
+                  )
                 }
-                className="w-full rounded-xl border p-3 text-xs"
+                className={inputClass}
                 style={inputStyle}
               />
             </label>
@@ -936,13 +1298,16 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
                 value={filters.endDate}
                 min={filters.startDate || undefined}
                 onChange={(event) =>
-                  updateFilter("endDate", event.target.value)
+                  updateFilter(
+                    "endDate",
+                    event.target.value
+                  )
                 }
-                className="w-full rounded-xl border p-3 text-xs"
+                className={inputClass}
                 style={inputStyle}
               />
             </label>
-          </div>
+          </motion.div>
         )}
 
         {invalidDates && (
@@ -951,7 +1316,7 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
             className="text-xs"
             style={{ color: colors.red }}
           >
-            End date must not precede start date.
+            Select a valid transaction date range.
           </p>
         )}
 
@@ -975,18 +1340,21 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
             </h2>
 
             <p className="app-muted text-[10px]">
-              Select Full Details to open a transaction
+              Open a transaction to review its details
             </p>
           </div>
 
-          <span className="app-muted text-xs">
+          <span
+            className="shrink-0 text-xs font-semibold"
+            style={{ color: colors.gold }}
+          >
             {filtered.length} records
           </span>
         </div>
 
         {wallet.loading ? (
           <div
-            className="rounded-2xl border p-8 text-center"
+            className="space-y-3 rounded-2xl border p-8 text-center"
             style={cardStyle}
           >
             <LoaderCircle
@@ -994,6 +1362,10 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
               className="mx-auto motion-safe:animate-spin"
               style={{ color: colors.gold }}
             />
+
+            <p className="app-muted text-xs">
+              Loading demo transactions...
+            </p>
           </div>
         ) : visibleRecords.length > 0 ? (
           visibleRecords.map((transaction) => (
@@ -1004,8 +1376,8 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
               ui={ui}
               expanded={expanded === transaction.id}
               onToggle={() => {
-                setExpanded(
-                  expanded === transaction.id
+                setExpanded((previous) =>
+                  previous === transaction.id
                     ? null
                     : transaction.id
                 );
@@ -1030,7 +1402,7 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
             </h3>
 
             <p className="app-muted text-xs">
-              Change your search or reset filters.
+              Change your search or reset the filters.
             </p>
 
             <button
@@ -1043,85 +1415,184 @@ function HistoryWorkspace({ wallet, currency, auth, ui }) {
           </div>
         )}
 
+        {/* PAGINATION */}
+
         {filtered.length > 0 && (
           <div
-            className="flex items-center justify-between rounded-2xl border p-3"
+            className="space-y-3 rounded-2xl border p-3"
             style={cardStyle}
           >
-            <button
-              type="button"
-              aria-label="Previous page"
-              disabled={currentPage <= 1}
-              onClick={() => {
-                setPage(currentPage - 1);
-                setExpanded(null);
-                void feedback("click");
-              }}
-              className="glass-button flex size-10 items-center justify-center rounded-xl disabled:opacity-30"
-            >
-              <ChevronLeft size={19} />
-            </button>
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                aria-label="Previous page"
+                disabled={currentPage <= 1}
+                onClick={() => {
+                  setPage(currentPage - 1);
+                  setExpanded(null);
+                  void feedback("click");
+                }}
+                className="glass-button flex size-10 items-center justify-center rounded-xl disabled:opacity-30"
+              >
+                <ChevronLeft size={19} />
+              </button>
 
-            <span className="app-muted text-xs">
-              Page {currentPage} of {pageCount}
-            </span>
+              <span className="app-muted text-xs">
+                Page {currentPage} of {pageCount}
+              </span>
 
-            <button
-              type="button"
-              aria-label="Next page"
-              disabled={currentPage >= pageCount}
-              onClick={() => {
-                setPage(currentPage + 1);
-                setExpanded(null);
-                void feedback("click");
-              }}
-              className="glass-button flex size-10 items-center justify-center rounded-xl disabled:opacity-30"
-            >
-              <ChevronRight size={19} />
-            </button>
+              <button
+                type="button"
+                aria-label="Next page"
+                disabled={currentPage >= pageCount}
+                onClick={() => {
+                  setPage(currentPage + 1);
+                  setExpanded(null);
+                  void feedback("click");
+                }}
+                className="glass-button flex size-10 items-center justify-center rounded-xl disabled:opacity-30"
+              >
+                <ChevronRight size={19} />
+              </button>
+            </div>
+
+            <p className="app-muted text-center text-[10px]">
+              Showing{" "}
+              {(currentPage - 1) * CONFIG.pageSize + 1}
+              {" – "}
+              {Math.min(
+                currentPage * CONFIG.pageSize,
+                filtered.length
+              )}
+              {" of "}
+              {filtered.length} records
+            </p>
           </div>
         )}
       </section>
 
-      {/* REFRESH HISTORY */}
+      {/* FINANCIAL STATEMENTS INTEGRATION */}
 
-      {message && (
-        <p
-          role="status"
-          className="rounded-xl border p-4 text-xs"
-          style={{
-            color: colors.gold,
-            borderColor: `${colors.gold}30`,
-          }}
-        >
-          {message}
-        </p>
-      )}
+      <StatementShortcut ui={ui} />
 
-      <button
-        type="button"
-        disabled={
-          refreshing ||
-          wallet.refreshing ||
-          wallet.loading ||
-          !auth.online
-        }
-        onClick={refreshHistory}
-        className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold disabled:opacity-40"
+      {/* CURRENCY INFORMATION */}
+
+      <section
+        className="space-y-4 rounded-[26px] border p-5"
+        style={cardStyle}
       >
-        <RefreshCw
-          size={18}
-          className={
-            refreshing || wallet.refreshing
-              ? "motion-safe:animate-spin"
-              : ""
+        <div className="flex items-center gap-3">
+          <ArrowLeftRight
+            size={25}
+            style={{ color: colors.gold }}
+          />
+
+          <h2 className="text-sm font-bold">
+            Currency Information
+          </h2>
+        </div>
+
+        <DetailRow
+          title="Preferred display currency"
+          value={currency.activeCurrency || "Unavailable"}
+          color={colors.gold}
+        />
+
+        <DetailRow
+          title="Exchange rate status"
+          value={
+            !currency.hasUsableRates
+              ? "Unavailable"
+              : currency.isSample
+                ? "Sample rates"
+                : currency.isStale
+                  ? "Stale indicative rates"
+                  : currency.isLive
+                    ? "Live indicative rates"
+                    : "Indicative rates"
           }
         />
 
-        {refreshing || wallet.refreshing
-          ? "Refreshing History..."
-          : "Refresh Demo History"}
-      </button>
+        <DetailRow
+          title="Rate provider"
+          value={currency.rateProvider || "Unavailable"}
+        />
+
+        <DetailRow
+          title="Rate timestamp"
+          value={formatDate(currency.rateTimestamp)}
+        />
+
+        <p className="app-muted text-[11px] leading-relaxed">
+          Original transaction amounts remain unchanged.
+          Converted amounts are display estimates only
+          and do not represent currency exchanges.
+        </p>
+
+        <Link
+          href="/settings"
+          onClick={() => void feedback("navigation")}
+          className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs"
+        >
+          Currency Settings
+          <ChevronRight size={17} />
+        </Link>
+      </section>
+
+      {/* REFRESH HISTORY */}
+
+      <section
+        className="space-y-4 rounded-[26px] border p-5"
+        style={cardStyle}
+      >
+        <DetailRow
+          title="Last wallet refresh"
+          value={formatDate(wallet.lastRefreshAt)}
+        />
+
+        <DetailRow
+          title="Connection status"
+          value={auth.online ? "Online" : "Offline"}
+          color={
+            auth.online
+              ? colors.green
+              : colors.warning
+          }
+        />
+
+        <button
+          type="button"
+          disabled={busy || !auth.online}
+          onClick={refreshHistory}
+          className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold disabled:opacity-40"
+        >
+          <RefreshCw
+            size={18}
+            className={
+              refreshing || wallet.refreshing
+                ? "motion-safe:animate-spin"
+                : ""
+            }
+          />
+
+          {refreshing || wallet.refreshing
+            ? "Refreshing History..."
+            : "Refresh Demo History"}
+        </button>
+
+        {message && (
+          <p
+            role="status"
+            className="rounded-xl border p-4 text-xs"
+            style={{
+              color: colors.gold,
+              borderColor: `${colors.gold}30`,
+            }}
+          >
+            {message}
+          </p>
+        )}
+      </section>
     </div>
   );
 }
@@ -1161,6 +1632,14 @@ export default function TransactionHistoryPage() {
       : "0 8px 30px rgba(148,101,29,.06)",
   };
 
+  const ui = {
+    dark,
+    colors,
+    cardStyle,
+    animationsEnabled,
+    feedback,
+  };
+
   const verified = Boolean(
     auth.ready &&
     auth.isAuthenticated &&
@@ -1172,6 +1651,8 @@ export default function TransactionHistoryPage() {
     !auth.requiresEmailVerification &&
     !auth.recoveryMode
   );
+
+  /* ACCOUNT INITIALIZATION */
 
   if (
     !auth.ready ||
@@ -1199,6 +1680,8 @@ export default function TransactionHistoryPage() {
     );
   }
 
+  /* ACCOUNT AUTHENTICATION GATE */
+
   if (!verified) {
     const requiredRoute =
       auth.hasVerifiedIdentity && auth.requiresMfa
@@ -1213,7 +1696,6 @@ export default function TransactionHistoryPage() {
     return (
       <main className="app-page mx-auto max-w-lg space-y-5 p-5">
         <Notice
-          icon={ShieldAlert}
           title="Verified account required"
           color={colors.warning}
         >
@@ -1230,6 +1712,8 @@ export default function TransactionHistoryPage() {
       </main>
     );
   }
+
+  /* WALLET INITIALIZATION */
 
   if (!wallet.ready) {
     return (
@@ -1254,6 +1738,9 @@ export default function TransactionHistoryPage() {
       }
     >
       <main className="app-page relative isolate min-h-[75vh] overflow-hidden px-4 pb-12 pt-5 sm:px-6">
+
+        {/* PREMIUM AMBIENT BACKGROUND */}
+
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-32 -top-32 size-[400px] rounded-full blur-[130px]"
@@ -1300,50 +1787,35 @@ export default function TransactionHistoryPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label="Toggle financial privacy"
-                aria-pressed={privacy}
+              <IconButton
+                icon={privacy ? EyeOff : Eye}
+                title="Toggle financial privacy"
+                pressed={privacy}
                 onClick={togglePrivacyMode}
-                className="glass-button flex size-10 items-center justify-center rounded-xl"
-                style={{ color: colors.gold }}
-              >
-                {privacy
-                  ? <EyeOff size={18} />
-                  : <Eye size={18} />}
-              </button>
+                gold={colors.gold}
+              />
 
-              <button
-                type="button"
-                aria-label="Change theme"
+              <IconButton
+                icon={dark ? Sun : Moon}
+                title="Change theme"
                 onClick={() => {
                   toggleTheme();
                   void feedback("click");
                 }}
-                className="glass-button flex size-10 items-center justify-center rounded-xl"
-                style={{ color: colors.gold }}
-              >
-                {dark
-                  ? <Sun size={18} />
-                  : <Moon size={18} />}
-              </button>
+                gold={colors.gold}
+              />
 
-              <button
-                type="button"
-                aria-label="Toggle sound"
-                aria-pressed={sound}
+              <IconButton
+                icon={sound ? Volume2 : VolumeX}
+                title="Toggle sound"
+                pressed={sound}
                 onClick={() => setSound(!sound)}
-                className="glass-button flex size-10 items-center justify-center rounded-xl"
-                style={{ color: colors.gold }}
-              >
-                {sound
-                  ? <Volume2 size={18} />
-                  : <VolumeX size={18} />}
-              </button>
+                gold={colors.gold}
+              />
             </div>
           </header>
 
-          {/* FINANCIAL PRIVACY */}
+          {/* FINANCIAL PRIVACY PROTECTION */}
 
           {privacy ? (
             <section
@@ -1362,7 +1834,8 @@ export default function TransactionHistoryPage() {
 
               <p className="app-muted text-xs leading-relaxed">
                 Transaction records, amounts, identifiers,
-                statistics and search information are hidden.
+                statistics, statement shortcuts and search
+                information are hidden.
               </p>
 
               <button
@@ -1379,31 +1852,36 @@ export default function TransactionHistoryPage() {
               wallet={wallet}
               currency={currency}
               auth={auth}
-              ui={{
-                dark,
-                colors,
-                cardStyle,
-                animationsEnabled,
-                feedback,
-              }}
+              ui={ui}
             />
           )}
 
-          {/* FINANCIAL SECURITY */}
+          {/* FINANCIAL SECURITY CENTER */}
 
           <section
             className="space-y-5 rounded-[26px] border p-5"
             style={cardStyle}
           >
             <div className="flex items-center gap-3">
-              <ShieldCheck
-                size={26}
-                style={{ color: colors.gold }}
-              />
+              <div
+                className="flex size-12 items-center justify-center rounded-2xl"
+                style={{
+                  background: `${colors.gold}12`,
+                  color: colors.gold,
+                }}
+              >
+                <ShieldCheck size={26} />
+              </div>
 
-              <h2 className="text-sm font-bold">
-                Transaction Security
-              </h2>
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold">
+                  Transaction Security
+                </h2>
+
+                <p className="app-muted text-[10px]">
+                  Financial protection and verification
+                </p>
+              </div>
             </div>
 
             <DetailRow
@@ -1414,6 +1892,12 @@ export default function TransactionHistoryPage() {
 
             <DetailRow
               title="Transaction details"
+              value="Demo navigation enabled"
+              color={colors.gold}
+            />
+
+            <DetailRow
+              title="Financial statements"
               value="Demo navigation enabled"
               color={colors.gold}
             />
@@ -1433,6 +1917,24 @@ export default function TransactionHistoryPage() {
               value="Unavailable"
             />
 
+            <DetailRow
+              title="Real financial execution"
+              value="Disabled"
+              color={colors.warning}
+            />
+
+            <Notice
+              icon={ShieldCheck}
+              title="Financial execution protection"
+              color={colors.gold}
+            >
+              Real transactions and official financial
+              documents remain disabled until the
+              required financial database, authorization,
+              reconciliation and provider integrations
+              are implemented and verified.
+            </Notice>
+
             <Link
               href="/profile/security"
               onClick={() => void feedback("navigation")}
@@ -1442,40 +1944,6 @@ export default function TransactionHistoryPage() {
               Open Security Center
               <ChevronRight size={16} />
             </Link>
-          </section>
-
-          {/* FINANCIAL STATEMENTS */}
-
-          <section
-            className="space-y-4 rounded-[26px] border p-5"
-            style={cardStyle}
-          >
-            <div className="flex items-center gap-3">
-              <FileText
-                size={26}
-                style={{ color: colors.gold }}
-              />
-
-              <h2 className="text-sm font-bold">
-                Financial Statements
-              </h2>
-            </div>
-
-            <p className="app-muted text-xs leading-relaxed">
-              Official financial statements require
-              verified ledger records and secure
-              backend integration.
-            </p>
-
-            <button
-              type="button"
-              disabled
-              className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs opacity-40"
-            >
-              <FileText size={17} />
-              Export Official Statement
-              <LockKeyhole size={14} />
-            </button>
           </section>
 
           {/* RETURN TO WALLET */}
@@ -1493,7 +1961,7 @@ export default function TransactionHistoryPage() {
 
           <footer className="space-y-3 py-6 text-center">
             <Receipt
-              size={32}
+              size={34}
               className="mx-auto"
               style={{ color: colors.gold }}
             />
@@ -1510,7 +1978,8 @@ export default function TransactionHistoryPage() {
             </p>
 
             <p className="app-muted text-[10px]">
-              Transaction History V2.0 · Demo Mode
+              Transaction History V{CONFIG.version}
+              {" · Demo Mode"}
             </p>
           </footer>
         </motion.div>
@@ -1520,4 +1989,4 @@ export default function TransactionHistoryPage() {
 }
 
 // END — SPL TRADEX PRO
-// TRANSACTION HISTORY V2.0
+// ADVANCED TRANSACTION HISTORY V2.1
