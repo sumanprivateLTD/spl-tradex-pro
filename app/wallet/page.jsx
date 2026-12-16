@@ -2,8 +2,8 @@
 "use client";
 
 // SPL TRADEX PRO
-// ADVANCED PREMIUM WALLET V2.0
-// COMPLETE WALLET NAVIGATION INTEGRATION
+// ADVANCED PREMIUM WALLET V2.1
+// COMPLETE WALLET SERVICE NAVIGATION
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -16,7 +16,6 @@ import {
   ArrowLeftRight,
   Wallet,
   Landmark,
-  CreditCard,
   Bitcoin,
   ShieldCheck,
   ShieldAlert,
@@ -27,12 +26,9 @@ import {
   RefreshCw,
   LoaderCircle,
   ChartCandlestick,
-  Clock3,
   Receipt,
   History,
   Globe,
-  CheckCircle2,
-  Layers,
   FileText,
   WifiOff,
   CircleDollarSign,
@@ -42,7 +38,7 @@ import {
   VolumeX,
   Settings,
   Inbox,
-  Info,
+  Layers,
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -51,18 +47,15 @@ import { useCurrency } from "@/context/CurrencyContext";
 import { useAppPreferences } from "@/context/AppPreferencesContext";
 
 const CONFIG = Object.freeze({
-  version: "2.0",
-
+  version: "2.1",
   depositPageReady: true,
   withdrawalPageReady: true,
   transferPageReady: true,
   conversionPageReady: true,
-
   transactionsPageReady: true,
   transactionDetailsReady: true,
-
   paymentMethodsReady: true,
-  statementsPageReady: false,
+  statementsPageReady: true,
 
   realWalletEnabled: false,
   realDepositsEnabled: false,
@@ -89,7 +82,7 @@ const ACTIONS = [
   {
     icon: ArrowLeftRight,
     title: "Transfer",
-    description: "Transfer preview",
+    description: "Internal transfer preview",
     href: "/wallet/transfer",
     ready: CONFIG.transferPageReady,
   },
@@ -106,22 +99,23 @@ const SERVICES = [
   {
     icon: History,
     title: "Transaction History",
-    description: "Search and review transactions",
+    description: "Search and review financial records",
     href: "/wallet/transactions",
     ready: CONFIG.transactionsPageReady,
   },
   {
-    icon: Landmark,
-    title: "Bank & Payment Methods",
-    description: "Manage financial service preferences",
-    href: "/profile/payment-methods",
-    ready: CONFIG.paymentMethodsReady,
-  },
-  {
     icon: FileText,
     title: "Financial Statements",
-    description: "Verified statement export unavailable",
+    description: "Generate statements and export demo CSV",
+    href: "/wallet/statements",
     ready: CONFIG.statementsPageReady,
+  },
+  {
+    icon: Landmark,
+    title: "Bank & Payment Methods",
+    description: "Financial service preferences",
+    href: "/profile/payment-methods",
+    ready: CONFIG.paymentMethodsReady,
   },
   {
     icon: ShieldCheck,
@@ -161,17 +155,19 @@ function formatDate(value) {
   }
 }
 
-function originalMoney(value, code) {
+function originalMoney(value, currency) {
   if (
     value == null ||
     value === "" ||
     !Number.isFinite(Number(value))
-  ) return "Unavailable";
+  ) {
+    return "Unavailable";
+  }
 
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: code || "USD",
+      currency: currency || "USD",
     }).format(value);
   } catch {
     return "Unavailable";
@@ -244,7 +240,7 @@ function SectionHeader({
 }
 
 function Notice({
-  icon: Icon = Info,
+  icon: Icon = ShieldAlert,
   title,
   children,
   color,
@@ -279,6 +275,30 @@ function Notice({
   );
 }
 
+function IconButton({
+  icon: Icon,
+  title,
+  onClick,
+  pressed,
+  disabled,
+  gold,
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={title}
+      aria-pressed={pressed}
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+      className="glass-button flex size-10 items-center justify-center rounded-xl disabled:opacity-40"
+      style={{ color: gold }}
+    >
+      <Icon size={19} />
+    </button>
+  );
+}
+
 function BalanceTile({
   icon: Icon,
   title,
@@ -293,13 +313,13 @@ function BalanceTile({
       style={cardStyle}
     >
       <div
-        className="flex size-10 items-center justify-center rounded-xl"
+        className="flex size-11 items-center justify-center rounded-xl"
         style={{
           color,
           background: `${color}12`,
         }}
       >
-        <Icon size={21} />
+        <Icon size={22} />
       </div>
 
       <p className="app-muted text-[11px]">
@@ -320,13 +340,7 @@ function BalanceTile({
   );
 }
 
-function WalletAction({
-  action,
-  gold,
-  cardStyle,
-  animationsEnabled,
-  feedback,
-}) {
+function WalletAction({ action, ui }) {
   const Icon = action.icon;
 
   const content = (
@@ -334,9 +348,9 @@ function WalletAction({
       <div
         className="flex size-12 items-center justify-center rounded-2xl border"
         style={{
-          color: gold,
-          background: `${gold}12`,
-          borderColor: `${gold}35`,
+          color: ui.gold,
+          background: `${ui.gold}12`,
+          borderColor: `${ui.gold}35`,
         }}
       >
         <Icon size={25} strokeWidth={1.8} />
@@ -353,18 +367,18 @@ function WalletAction({
   );
 
   const className =
-    "flex min-h-[135px] w-full flex-col items-center justify-center gap-3 rounded-[22px] border p-3 text-center";
+    "flex min-h-[140px] w-full flex-col items-center justify-center gap-3 rounded-[22px] border p-3 text-center";
 
-  if (!action.ready) {
+  if (!action.ready || !action.href) {
     return (
       <button
         type="button"
         disabled
         className={`${className} opacity-40`}
-        style={cardStyle}
+        style={ui.cardStyle}
       >
         {content}
-        <LockKeyhole size={13} />
+        <LockKeyhole size={14} />
       </button>
     );
   }
@@ -372,17 +386,23 @@ function WalletAction({
   return (
     <motion.div
       whileHover={
-        animationsEnabled ? { y: -3 } : undefined
+        ui.animationsEnabled
+          ? { y: -3 }
+          : undefined
       }
       whileTap={
-        animationsEnabled ? { scale: 0.96 } : undefined
+        ui.animationsEnabled
+          ? { scale: 0.97 }
+          : undefined
       }
     >
       <Link
         href={action.href}
         className={className}
-        style={cardStyle}
-        onClick={() => void feedback("navigation")}
+        style={ui.cardStyle}
+        onClick={() =>
+          void ui.feedback("navigation")
+        }
       >
         {content}
       </Link>
@@ -390,12 +410,7 @@ function WalletAction({
   );
 }
 
-function ServiceCard({
-  service,
-  gold,
-  cardStyle,
-  feedback,
-}) {
+function ServiceCard({ service, ui }) {
   const Icon = service.icon;
 
   const content = (
@@ -403,8 +418,8 @@ function ServiceCard({
       <div
         className="flex size-12 shrink-0 items-center justify-center rounded-2xl"
         style={{
-          color: gold,
-          background: `${gold}12`,
+          color: ui.gold,
+          background: `${ui.gold}12`,
         }}
       >
         <Icon size={23} />
@@ -420,9 +435,17 @@ function ServiceCard({
         </p>
       </div>
 
-      {service.ready
-        ? <ChevronRight size={18} style={{ color: gold }} />
-        : <LockKeyhole size={17} className="app-muted" />}
+      {service.ready ? (
+        <ChevronRight
+          size={19}
+          style={{ color: ui.gold }}
+        />
+      ) : (
+        <LockKeyhole
+          size={17}
+          className="app-muted"
+        />
+      )}
     </>
   );
 
@@ -434,8 +457,8 @@ function ServiceCard({
       <button
         type="button"
         disabled
-        className={`${className} opacity-60`}
-        style={cardStyle}
+        className={`${className} opacity-50`}
+        style={ui.cardStyle}
       >
         {content}
       </button>
@@ -443,23 +466,36 @@ function ServiceCard({
   }
 
   return (
-    <Link
-      href={service.href}
-      onClick={() => void feedback("navigation")}
-      className={className}
-      style={cardStyle}
+    <motion.div
+      whileHover={
+        ui.animationsEnabled
+          ? { y: -2 }
+          : undefined
+      }
+      whileTap={
+        ui.animationsEnabled
+          ? { scale: 0.99 }
+          : undefined
+      }
     >
-      {content}
-    </Link>
+      <Link
+        href={service.href}
+        className={className}
+        style={ui.cardStyle}
+        onClick={() =>
+          void ui.feedback("navigation")
+        }
+      >
+        {content}
+      </Link>
+    </motion.div>
   );
 }
 
 function TransactionRow({
   transaction,
-  colors,
-  cardStyle,
-  feedback,
-  displayAmount,
+  currency,
+  ui,
 }) {
   const credit = [
     "deposit",
@@ -482,20 +518,20 @@ function TransactionRow({
       : ArrowLeftRight;
 
   const color = credit
-    ? colors.green
+    ? ui.green
     : debit
-      ? colors.red
-      : colors.gold;
+      ? ui.red
+      : ui.gold;
 
   const statusColor =
     transaction.status === "completed"
-      ? colors.green
+      ? ui.green
       : ["failed", "rejected", "cancelled"]
           .includes(transaction.status)
-        ? colors.red
-        : colors.warning;
+        ? ui.red
+        : ui.warning;
 
-  let amount = originalMoney(
+  const amount = originalMoney(
     transaction.amount,
     transaction.currency
   );
@@ -503,22 +539,28 @@ function TransactionRow({
   let convertedLabel = "";
 
   try {
-    const converted = displayAmount(
+    const result = currency.displayAmount(
       transaction.amount,
       transaction.currency
     );
 
     if (
-      converted?.formatted &&
-      converted.currency &&
-      converted.currency !== transaction.currency &&
-      !converted.fallback
+      result?.formatted &&
+      result.currency &&
+      result.currency !== transaction.currency &&
+      !result.fallback
     ) {
-      convertedLabel = converted.formatted;
+      convertedLabel = result.formatted;
     }
   } catch {
     convertedLabel = "";
   }
+
+  const validId =
+    typeof transaction.id === "string" &&
+    /^[a-zA-Z0-9_-]{1,128}$/.test(
+      transaction.id
+    );
 
   const content = (
     <>
@@ -565,24 +607,25 @@ function TransactionRow({
         </p>
       </div>
 
-      <ChevronRight
-        size={17}
-        className="shrink-0"
-        style={{ color: colors.gold }}
-      />
+      {validId && CONFIG.transactionDetailsReady && (
+        <ChevronRight
+          size={17}
+          className="shrink-0"
+          style={{ color: ui.gold }}
+        />
+      )}
     </>
   );
-
-  const validId =
-    typeof transaction.id === "string" &&
-    /^[a-zA-Z0-9_-]{1,128}$/.test(transaction.id);
 
   const className =
     "flex w-full items-center gap-3 rounded-2xl border p-4 text-left";
 
-  if (!CONFIG.transactionDetailsReady || !validId) {
+  if (!validId || !CONFIG.transactionDetailsReady) {
     return (
-      <div className={className} style={cardStyle}>
+      <div
+        className={className}
+        style={ui.cardStyle}
+      >
         {content}
       </div>
     );
@@ -592,26 +635,22 @@ function TransactionRow({
     <Link
       href={`/wallet/transactions/${encodeURIComponent(transaction.id)}`}
       className={className}
-      style={cardStyle}
-      onClick={() => void feedback("navigation")}
+      style={ui.cardStyle}
+      onClick={() =>
+        void ui.feedback("navigation")
+      }
     >
       {content}
     </Link>
   );
 }
 
-function WalletWorkspace({ auth, wallet, currency, ui }) {
-  const {
-    dark,
-    privacy,
-    colors,
-    cardStyle,
-    preferences,
-    animationsEnabled,
-    feedback,
-    togglePrivacyMode,
-  } = ui;
-
+function WalletWorkspace({
+  auth,
+  wallet,
+  currency,
+  ui,
+}) {
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -630,7 +669,9 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
     wallet.isDemo === true &&
     wallet.wallet?.mode === "demo";
 
-  const data = demoAvailable ? wallet.wallet : null;
+  const data = demoAvailable
+    ? wallet.wallet
+    : null;
 
   const ledgerCurrency =
     data?.currency || "USD";
@@ -653,10 +694,14 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
           : "Indicative rates";
 
   function balance(key, originalValue) {
-    if (privacy) return "••••••";
-    if (!demoAvailable) return "Unavailable";
+    if (ui.privacy) return "••••••";
 
-    const converted = wallet.displayBalances?.[key];
+    if (!demoAvailable) {
+      return "Unavailable";
+    }
+
+    const converted =
+      wallet.displayBalances?.[key];
 
     if (
       converted?.formatted &&
@@ -700,14 +745,16 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
     demoAvailable &&
     Array.isArray(wallet.transactions)
       ? wallet.transactions
-          .filter((item) =>
-            item.mode === "demo" &&
-            item.walletId === data.id
+          .filter(
+            (item) =>
+              item.mode === "demo" &&
+              item.walletId === data.id
           )
           .slice()
-          .sort((a, b) =>
-            Date.parse(b.createdAt) -
-            Date.parse(a.createdAt)
+          .sort(
+            (a, b) =>
+              (Date.parse(b.createdAt) || 0) -
+              (Date.parse(a.createdAt) || 0)
           )
           .slice(0, 5)
       : [];
@@ -717,7 +764,9 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
       refreshLock.current ||
       busy ||
       !auth.online
-    ) return;
+    ) {
+      return;
+    }
 
     refreshLock.current = true;
     setRefreshing(true);
@@ -736,13 +785,13 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
           : "Unable to refresh demo wallet."
       );
 
-      void feedback(
+      void ui.feedback(
         result?.success ? "success" : "error"
       );
     } catch {
       if (mounted.current) {
         setMessage("Wallet service unavailable.");
-        void feedback("error");
+        void ui.feedback("error");
       }
     } finally {
       refreshLock.current = false;
@@ -756,65 +805,72 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
   return (
     <div className="space-y-6">
 
-      {/* PREMIUM ULTRA GOLD WALLET CARD */}
+      {/* OFFLINE STATUS */}
+
+      {!auth.online && (
+        <Notice
+          icon={WifiOff}
+          title="Offline connection"
+          color={ui.warning}
+        >
+          Some wallet services may be unavailable.
+          Reconnect to refresh your account.
+        </Notice>
+      )}
+
+      {/* PREMIUM GOLD WALLET CARD */}
 
       <section
         className="relative isolate overflow-hidden rounded-[32px] border p-6"
         style={{
-          background: dark
+          background: ui.dark
             ? "linear-gradient(135deg,#493617,#292318,#101113)"
             : "linear-gradient(135deg,#fff2bc,#f5e1ac,#ffffff)",
-          borderColor: `${colors.gold}65`,
-          boxShadow: `0 15px 45px ${colors.gold}12`,
+          borderColor: `${ui.gold}65`,
+          boxShadow: `0 15px 45px ${ui.gold}12`,
         }}
       >
         <Wallet
           size={260}
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-16 -right-12 opacity-[0.06]"
-          style={{ color: colors.gold }}
+          style={{ color: ui.gold }}
         />
 
         <div className="relative space-y-6">
-
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div
               className="flex items-center gap-2 text-[10px] font-bold tracking-widest"
-              style={{ color: colors.gold }}
+              style={{ color: ui.gold }}
             >
-              <ChartCandlestick size={23} />
+              <ChartCandlestick size={24} />
               SPL TRADEX PRO
             </div>
 
-            <Status color={colors.warning}>
+            <Status color={ui.warning}>
               DEMO WALLET
             </Status>
           </div>
 
           <div className="flex items-center justify-between">
             <div
-              className="flex size-14 items-center justify-center rounded-[20px]"
+              className="flex size-16 items-center justify-center rounded-[22px]"
               style={{
                 background:
                   "linear-gradient(145deg,#fff0b0,#d4af37,#94651d)",
                 color: "#17130b",
               }}
             >
-              <Wallet size={30} />
+              <Wallet size={32} />
             </div>
 
-            <button
-              type="button"
-              aria-label="Toggle balance privacy"
-              aria-pressed={privacy}
-              onClick={togglePrivacyMode}
-              className="glass-button flex size-11 items-center justify-center rounded-xl"
-              style={{ color: colors.gold }}
-            >
-              {privacy
-                ? <EyeOff size={21} />
-                : <Eye size={21} />}
-            </button>
+            <IconButton
+              icon={ui.privacy ? EyeOff : Eye}
+              title="Toggle balance privacy"
+              pressed={ui.privacy}
+              onClick={ui.togglePrivacyMode}
+              gold={ui.gold}
+            />
           </div>
 
           <div className="space-y-3">
@@ -824,12 +880,12 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
 
             <p
               className="break-words text-4xl font-bold tabular-nums sm:text-5xl"
-              style={{ color: colors.gold }}
+              style={{ color: ui.gold }}
             >
               {totalBalance}
             </p>
 
-            {!privacy && data && (
+            {!ui.privacy && data && (
               <p className="app-muted text-xs">
                 Original balance:{" "}
                 {originalMoney(
@@ -843,8 +899,8 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
           <div
             className="grid grid-cols-2 gap-4 rounded-2xl border p-4"
             style={{
-              background: `${colors.gold}08`,
-              borderColor: `${colors.gold}30`,
+              background: `${ui.gold}08`,
+              borderColor: `${ui.gold}30`,
             }}
           >
             <div className="min-w-0 space-y-2">
@@ -854,7 +910,7 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
 
               <p
                 className="break-words text-sm font-bold"
-                style={{ color: colors.green }}
+                style={{ color: ui.green }}
               >
                 {availableBalance}
               </p>
@@ -867,7 +923,7 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
 
               <p
                 className="break-words text-sm font-bold"
-                style={{ color: colors.warning }}
+                style={{ color: ui.warning }}
               >
                 {lockedBalance}
               </p>
@@ -877,7 +933,7 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
           <div className="flex items-center gap-2">
             <ShieldCheck
               size={18}
-              style={{ color: colors.gold }}
+              style={{ color: ui.gold }}
             />
 
             <span className="app-muted text-[10px]">
@@ -888,22 +944,21 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
       </section>
 
       <Notice
-        icon={ShieldAlert}
         title="Demo financial environment"
-        color={colors.warning}
+        color={ui.warning}
       >
-        Wallet balances and transactions are sample
-        data. Real funds cannot be deposited,
-        withdrawn, transferred or exchanged yet.
+        Wallet balances and transactions are sample data.
+        Real funds cannot be deposited, withdrawn,
+        transferred or exchanged yet.
       </Notice>
 
-      {/* WALLET QUICK ACTIONS */}
+      {/* QUICK ACTIONS */}
 
       <section className="space-y-4">
         <SectionHeader
           title="Quick Actions"
           description="Access your wallet service pages"
-          gold={colors.gold}
+          gold={ui.gold}
         />
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -911,22 +966,19 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
             <WalletAction
               key={action.title}
               action={action}
-              gold={colors.gold}
-              cardStyle={cardStyle}
-              animationsEnabled={animationsEnabled}
-              feedback={feedback}
+              ui={ui}
             />
           ))}
         </div>
       </section>
 
-      {/* BALANCE BREAKDOWN */}
+      {/* BALANCE OVERVIEW */}
 
       <section className="space-y-4">
         <SectionHeader
           title="Balance Overview"
-          description="Illustrative wallet breakdown"
-          gold={colors.gold}
+          description="Detailed demo wallet breakdown"
+          gold={ui.gold}
         />
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -935,8 +987,8 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
             title="Available Balance"
             value={availableBalance}
             description="Demo usable balance"
-            color={colors.green}
-            cardStyle={cardStyle}
+            color={ui.green}
+            cardStyle={ui.cardStyle}
           />
 
           <BalanceTile
@@ -944,8 +996,8 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
             title="Locked Balance"
             value={lockedBalance}
             description="Demo reserved funds"
-            color={colors.gold}
-            cardStyle={cardStyle}
+            color={ui.gold}
+            cardStyle={ui.cardStyle}
           />
 
           <BalanceTile
@@ -953,8 +1005,8 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
             title="Pending Deposits"
             value={pendingDeposits}
             description="Illustrative incoming funds"
-            color={colors.warning}
-            cardStyle={cardStyle}
+            color={ui.warning}
+            cardStyle={ui.cardStyle}
           />
 
           <BalanceTile
@@ -962,8 +1014,8 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
             title="Pending Withdrawals"
             value={pendingWithdrawals}
             description="Illustrative outgoing funds"
-            color={colors.warning}
-            cardStyle={cardStyle}
+            color={ui.warning}
+            cardStyle={ui.cardStyle}
           />
         </div>
       </section>
@@ -972,12 +1024,12 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
 
       <section
         className="space-y-5 rounded-[26px] border p-5"
-        style={cardStyle}
+        style={ui.cardStyle}
       >
         <div className="flex items-center gap-3">
           <Globe
-            size={27}
-            style={{ color: colors.gold }}
+            size={28}
+            style={{ color: ui.gold }}
           />
 
           <div className="space-y-1">
@@ -993,8 +1045,8 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
 
         <DetailRow
           title="Preferred display currency"
-          value={preferences.currency || "USD"}
-          color={colors.gold}
+          value={ui.preferences.currency || "USD"}
+          color={ui.gold}
         />
 
         <DetailRow
@@ -1009,8 +1061,8 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
             currency.isLive &&
             !currency.isSample &&
             !currency.isStale
-              ? colors.green
-              : colors.warning
+              ? ui.green
+              : ui.warning
           }
         />
 
@@ -1024,18 +1076,19 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
           value={formatDate(currency.rateTimestamp)}
         />
 
-        <p className="app-muted text-[10px] leading-relaxed">
-          Display currency conversion is indicative.
-          It does not exchange actual wallet funds.
-          Original currency is retained when
-          conversion is unavailable.
+        <p className="app-muted text-[11px] leading-relaxed">
+          Currency conversion is indicative and does not
+          exchange actual wallet funds. Original currency
+          is retained when conversion is unavailable.
         </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Link
             href="/settings"
+            onClick={() =>
+              void ui.feedback("navigation")
+            }
             className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs"
-            onClick={() => void feedback("navigation")}
           >
             <Settings size={17} />
             Currency Settings
@@ -1043,8 +1096,10 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
 
           <Link
             href="/wallet/convert"
+            onClick={() =>
+              void ui.feedback("navigation")
+            }
             className="gold-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs font-bold"
-            onClick={() => void feedback("navigation")}
           >
             <ArrowLeftRight size={17} />
             Convert Currency
@@ -1057,20 +1112,20 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
       <section className="space-y-4">
         <SectionHeader
           title="Asset Balances"
-          description="Fiat and crypto wallet overview"
-          gold={colors.gold}
+          description="Fiat and cryptocurrency overview"
+          gold={ui.gold}
         />
 
         <div
           className="space-y-5 rounded-[26px] border p-5"
-          style={cardStyle}
+          style={ui.cardStyle}
         >
           <div className="flex items-center gap-3">
             <div
               className="flex size-12 items-center justify-center rounded-2xl"
               style={{
-                background: `${colors.gold}12`,
-                color: colors.gold,
+                color: ui.gold,
+                background: `${ui.gold}12`,
               }}
             >
               <CircleDollarSign size={26} />
@@ -1078,131 +1133,235 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
 
             <div className="min-w-0 flex-1 space-y-1">
               <h3 className="text-sm font-bold">
-                {ledgerCurrency} Wallet
+                Fiat Wallet
               </h3>
 
               <p className="app-muted text-[10px]">
-                Demo fiat account
+                {ledgerCurrency} · Demo balance
               </p>
             </div>
 
-            <div className="max-w-[45%] text-right">
-              <p
-                className="break-words text-sm font-bold"
-                style={{ color: colors.gold }}
+            <p
+              className="break-words text-sm font-bold"
+              style={{ color: ui.gold }}
+            >
+              {availableBalance}
+            </p>
+          </div>
+
+          <div
+            className="border-t pt-5"
+            style={{
+              borderColor: `${ui.gold}20`,
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className="flex size-12 items-center justify-center rounded-2xl"
+                style={{
+                  color: ui.gold,
+                  background: `${ui.gold}12`,
+                }}
               >
-                {privacy
-                  ? "••••••"
-                  : originalMoney(
-                      data?.totalBalance,
-                      ledgerCurrency
-                    )}
+                <Bitcoin size={26} />
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-1">
+                <h3 className="text-sm font-bold">
+                  Cryptocurrency Wallet
+                </h3>
+
+                <p className="app-muted text-[10px]">
+                  Custody integration required
+                </p>
+              </div>
+
+              <LockKeyhole
+                size={19}
+                className="app-muted"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FINANCIAL STATEMENTS SHORTCUT */}
+
+      <motion.section
+        initial={
+          ui.animationsEnabled
+            ? { opacity: 0, y: 8 }
+            : false
+        }
+        animate={{ opacity: 1, y: 0 }}
+        className="relative isolate overflow-hidden rounded-[28px] border p-5"
+        style={{
+          background: ui.dark
+            ? "linear-gradient(135deg,#322719,#191a1d)"
+            : "linear-gradient(135deg,#fff4d7,#ffffff)",
+          borderColor: `${ui.gold}50`,
+        }}
+      >
+        <FileText
+          size={180}
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-10 -right-10 opacity-[0.06]"
+          style={{ color: ui.gold }}
+        />
+
+        <div className="relative space-y-5">
+          <div className="flex items-center gap-3">
+            <div
+              className="flex size-14 items-center justify-center rounded-2xl"
+              style={{
+                background:
+                  "linear-gradient(145deg,#fff0b0,#d4af37,#94651d)",
+                color: "#17130b",
+              }}
+            >
+              <FileText size={28} />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <h2 className="text-sm font-bold">
+                Financial Statements
+              </h2>
+
+              <p className="app-muted text-[11px]">
+                Advanced reporting center
               </p>
             </div>
           </div>
 
           <div
-            className="border-t"
-            style={{ borderColor: `${colors.gold}25` }}
-          />
+            className="space-y-4 rounded-2xl border p-4"
+            style={{
+              borderColor: `${ui.gold}25`,
+              background: `${ui.gold}05`,
+            }}
+          >
+            <DetailRow
+              title="Statement preview"
+              value="Available"
+              color={ui.green}
+            />
 
-          <div className="flex items-center gap-3">
-            <div
-              className="flex size-12 items-center justify-center rounded-2xl"
-              style={{
-                background: `${colors.gold}12`,
-                color: colors.gold,
-              }}
-            >
-              <Bitcoin size={26} />
-            </div>
+            <DetailRow
+              title="Demo CSV export"
+              value="Available"
+              color={ui.green}
+            />
 
-            <div className="min-w-0 flex-1 space-y-1">
-              <h3 className="text-sm font-bold">
-                Crypto Assets
-              </h3>
+            <DetailRow
+              title="Custom date filters"
+              value="Available"
+              color={ui.green}
+            />
 
-              <p className="app-muted text-[10px]">
-                Custody integration pending
-              </p>
-            </div>
-
-            <LockKeyhole
-              size={19}
-              className="app-muted"
+            <DetailRow
+              title="Official PDF statements"
+              value="Not connected"
+              color={ui.warning}
             />
           </div>
 
-          <Notice
-            title="Real asset balances unavailable"
-            color={colors.gold}
+          <Link
+            href="/wallet/statements"
+            onClick={() =>
+              void ui.feedback("navigation")
+            }
+            className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl text-xs font-bold"
           >
-            No verified fiat or cryptocurrency
-            holdings are connected to this wallet.
-          </Notice>
-        </div>
-      </section>
+            <FileText size={20} />
+            Open Statement Center
+            <ChevronRight size={18} />
+          </Link>
 
-      {/* RECENT TRANSACTION HISTORY */}
+          <p className="app-muted text-[10px] leading-relaxed">
+            Export illustrative transaction reports.
+            Official financial documents require a
+            verified financial ledger.
+          </p>
+        </div>
+      </motion.section>
+
+      {/* RECENT TRANSACTIONS */}
 
       <section className="space-y-4">
         <SectionHeader
           title="Recent Transactions"
-          description="Illustrative transaction records"
-          gold={colors.gold}
+          description="Latest demo financial records"
+          gold={ui.gold}
         >
-          {!privacy && (
-            <Link
-              href="/wallet/transactions"
-              className="flex shrink-0 items-center gap-1 text-[11px] font-bold"
-              style={{ color: colors.gold }}
-              onClick={() => void feedback("navigation")}
-            >
-              View All
-              <ChevronRight size={16} />
-            </Link>
-          )}
+          <Link
+            href="/wallet/transactions"
+            onClick={() =>
+              void ui.feedback("navigation")
+            }
+            className="flex shrink-0 items-center gap-1 text-[11px] font-semibold"
+            style={{ color: ui.gold }}
+          >
+            View All
+            <ChevronRight size={16} />
+          </Link>
         </SectionHeader>
 
-        {privacy ? (
-          <Notice
-            icon={EyeOff}
-            title="Transaction history hidden"
-            color={colors.gold}
+        {ui.privacy ? (
+          <div
+            className="space-y-4 rounded-[26px] border p-7 text-center"
+            style={ui.cardStyle}
           >
-            Disable privacy mode to view
-            recent transaction records.
-          </Notice>
+            <EyeOff
+              size={40}
+              className="mx-auto"
+              style={{ color: ui.gold }}
+            />
+
+            <h3 className="text-sm font-bold">
+              Financial Privacy Enabled
+            </h3>
+
+            <p className="app-muted text-xs">
+              Transaction records and amounts are hidden.
+            </p>
+
+            <button
+              type="button"
+              onClick={ui.togglePrivacyMode}
+              className="glass-button min-h-11 rounded-xl px-5 text-xs"
+            >
+              Show Financial Records
+            </button>
+          </div>
         ) : wallet.loading ? (
           <div
-            className="rounded-2xl border p-8 text-center"
-            style={cardStyle}
+            className="rounded-2xl border p-7 text-center"
+            style={ui.cardStyle}
           >
             <LoaderCircle
+              size={30}
               className="mx-auto motion-safe:animate-spin"
-              style={{ color: colors.gold }}
+              style={{ color: ui.gold }}
             />
           </div>
-        ) : recentTransactions.length > 0 ? (
+        ) : recentTransactions.length ? (
           recentTransactions.map((transaction) => (
             <TransactionRow
               key={transaction.id}
               transaction={transaction}
-              colors={colors}
-              cardStyle={cardStyle}
-              feedback={feedback}
-              displayAmount={currency.displayAmount}
+              currency={currency}
+              ui={ui}
             />
           ))
         ) : (
           <div
-            className="space-y-3 rounded-2xl border p-8 text-center"
-            style={cardStyle}
+            className="space-y-3 rounded-[26px] border p-7 text-center"
+            style={ui.cardStyle}
           >
             <Inbox
               size={40}
               className="mx-auto"
-              style={{ color: colors.gold }}
+              style={{ color: ui.gold }}
             />
 
             <h3 className="text-sm font-bold">
@@ -1210,22 +1369,23 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
             </h3>
 
             <p className="app-muted text-xs">
-              Refresh the wallet to reload sample data.
+              Transaction records will appear here
+              when available.
             </p>
           </div>
         )}
 
-        {!privacy && (
-          <Link
-            href="/wallet/transactions"
-            className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs font-semibold"
-            onClick={() => void feedback("navigation")}
-          >
-            <History size={18} />
-            Open Transaction History
-            <ChevronRight size={16} />
-          </Link>
-        )}
+        <Link
+          href="/wallet/transactions"
+          onClick={() =>
+            void ui.feedback("navigation")
+          }
+          className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs font-semibold"
+        >
+          <History size={19} />
+          Complete Transaction History
+          <ChevronRight size={17} />
+        </Link>
       </section>
 
       {/* WALLET SERVICE DIRECTORY */}
@@ -1233,73 +1393,66 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
       <section className="space-y-4">
         <SectionHeader
           title="Wallet Services"
-          description="Financial management center"
-          gold={colors.gold}
+          description="Complete financial service directory"
+          gold={ui.gold}
         />
 
         {SERVICES.map((service) => (
           <ServiceCard
             key={service.title}
             service={service}
-            gold={colors.gold}
-            cardStyle={cardStyle}
-            feedback={feedback}
+            ui={ui}
           />
         ))}
       </section>
 
-      {/* WALLET SYSTEM STATUS */}
+      {/* FINANCIAL INFRASTRUCTURE */}
 
       <section
         className="space-y-5 rounded-[26px] border p-5"
-        style={cardStyle}
+        style={ui.cardStyle}
       >
         <div className="flex items-center gap-3">
-          <ShieldCheck
+          <Layers
             size={26}
-            style={{ color: colors.gold }}
+            style={{ color: ui.gold }}
           />
 
           <h2 className="text-sm font-bold">
-            Financial System Status
+            Financial Infrastructure
           </h2>
         </div>
 
         <DetailRow
-          title="Account authentication"
-          value="Verified"
-          color={colors.green}
-        />
-
-        <DetailRow
           title="Wallet environment"
           value="Demo"
-          color={colors.warning}
+          color={ui.warning}
         />
 
         <DetailRow
-          title="Wallet navigation"
-          value="Integrated"
-          color={colors.green}
+          title="Account authentication"
+          value="Verified"
+          color={ui.green}
         />
 
         <DetailRow
-          title="Real financial ledger"
+          title="Wallet service pages"
+          value="Available"
+          color={ui.green}
+        />
+
+        <DetailRow
+          title="Financial database"
           value="Not connected"
         />
 
         <DetailRow
-          title="Real deposits"
-          value="Disabled"
+          title="Double-entry ledger"
+          value="Not connected"
         />
 
         <DetailRow
-          title="Real withdrawals"
-          value="Disabled"
-        />
-
-        <DetailRow
-          title="Real transfers"
+          title="Payment processing"
           value="Disabled"
         />
 
@@ -1309,95 +1462,75 @@ function WalletWorkspace({ auth, wallet, currency, ui }) {
         />
 
         <DetailRow
-          title="Payment reconciliation"
-          value="Unavailable"
+          title="Official statements"
+          value="Disabled"
+        />
+
+        <Notice
+          icon={ShieldCheck}
+          title="Financial execution protection"
+          color={ui.gold}
+        >
+          Real financial operations remain disabled
+          until the required backend, authorization,
+          ledger and payment integrations are ready.
+        </Notice>
+      </section>
+
+      {/* WALLET REFRESH */}
+
+      <section
+        className="space-y-4 rounded-[26px] border p-5"
+        style={ui.cardStyle}
+      >
+        <DetailRow
+          title="Last wallet refresh"
+          value={formatDate(wallet.lastRefreshAt)}
         />
 
         <DetailRow
-          title="Last demo refresh"
-          value={
-            privacy
-              ? "Hidden"
-              : formatDate(wallet.lastRefreshAt)
+          title="Connection"
+          value={auth.online ? "Online" : "Offline"}
+          color={
+            auth.online
+              ? ui.green
+              : ui.warning
           }
         />
+
+        <button
+          type="button"
+          disabled={busy || !auth.online}
+          onClick={refreshWallet}
+          className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold disabled:opacity-40"
+        >
+          <RefreshCw
+            size={19}
+            className={
+              busy
+                ? "motion-safe:animate-spin"
+                : ""
+            }
+          />
+
+          {busy
+            ? "Refreshing Wallet..."
+            : "Refresh Demo Wallet"}
+        </button>
+
+        {message && (
+          <p
+            role="status"
+            className="rounded-xl border p-3 text-xs"
+            style={{
+              color: ui.gold,
+              borderColor: `${ui.gold}30`,
+            }}
+          >
+            {message}
+          </p>
+        )}
       </section>
-
-      {wallet.error && (
-        <Notice
-          icon={ShieldAlert}
-          title="Wallet service error"
-          color={colors.warning}
-        >
-          The wallet service could not complete
-          its latest operation. Try refreshing.
-        </Notice>
-      )}
-
-      {!auth.online && (
-        <Notice
-          icon={WifiOff}
-          title="Connection unavailable"
-          color={colors.warning}
-        >
-          Reconnect to the internet before
-          refreshing wallet services.
-        </Notice>
-      )}
-
-      {message && (
-        <p
-          role="status"
-          className="rounded-xl border p-4 text-xs"
-          style={{
-            color: colors.gold,
-            borderColor: `${colors.gold}30`,
-          }}
-        >
-          {message}
-        </p>
-      )}
-
-      <button
-        type="button"
-        disabled={busy || !auth.online}
-        onClick={refreshWallet}
-        className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold disabled:opacity-40"
-        style={{ color: colors.gold }}
-      >
-        <RefreshCw
-          size={19}
-          className={
-            refreshing || wallet.refreshing
-              ? "motion-safe:animate-spin"
-              : ""
-          }
-        />
-
-        {refreshing || wallet.refreshing
-          ? "Refreshing Wallet..."
-          : "Refresh Demo Wallet"}
-      </button>
-
-      <Notice
-        icon={ShieldCheck}
-        title="Financial Protection"
-        color={colors.gold}
-      >
-        Real financial operations require a secure
-        server-side ledger, verified payment providers,
-        transaction reconciliation, financial
-        authorization and regulatory compliance.
-      </Notice>
-
-      <Link
-        href="/profile"
-        className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl text-sm font-bold"
-        onClick={() => void feedback("navigation")}
-      >
-        <ArrowLeft size={18} />
-        Return to Profile
-      </Link>
     </div>
   );
 }
@@ -1416,24 +1549,44 @@ export default function WalletPage() {
     feedback,
   } = useAppPreferences();
 
-  const dark = preferences.theme === "dark";
-  const privacy = preferences.privacyMode === true;
-  const sound = preferences.sound === true;
+  const dark =
+    preferences.theme === "dark";
 
-  const colors = {
-    gold: dark ? "#efc872" : "#94651d",
+  const privacy =
+    preferences.privacyMode === true;
+
+  const sound =
+    preferences.sound === true;
+
+  const gold =
+    dark ? "#efc872" : "#94651d";
+
+  const surface =
+    dark ? "#191a1d" : "#ffffff";
+
+  const ui = {
+    dark,
+    privacy,
+    sound,
+    gold,
+    surface,
+    preferences,
+    animationsEnabled,
+    feedback,
+    togglePrivacyMode,
+
+    text: dark ? "#f6f4ef" : "#17191f",
     green: dark ? "#4ade80" : "#15803d",
     red: dark ? "#f87171" : "#b91c1c",
     warning: dark ? "#fbbf24" : "#b45309",
-    surface: dark ? "#191a1d" : "#ffffff",
-  };
 
-  const cardStyle = {
-    background: colors.surface,
-    borderColor: `${colors.gold}30`,
-    boxShadow: dark
-      ? "0 8px 30px rgba(0,0,0,.18)"
-      : "0 8px 30px rgba(148,101,29,.06)",
+    cardStyle: {
+      background: surface,
+      borderColor: `${gold}30`,
+      boxShadow: dark
+        ? "0 8px 30px rgba(0,0,0,.18)"
+        : "0 8px 30px rgba(148,101,29,.06)",
+    },
   };
 
   const verified = Boolean(
@@ -1459,7 +1612,7 @@ export default function WalletPage() {
           <LoaderCircle
             size={36}
             className="mx-auto motion-safe:animate-spin"
-            style={{ color: colors.gold }}
+            style={{ color: gold }}
           />
 
           <h1 className="font-bold">
@@ -1488,17 +1641,16 @@ export default function WalletPage() {
     return (
       <main className="app-page mx-auto max-w-lg space-y-5 p-5">
         <Notice
-          icon={ShieldAlert}
-          title="Account verification required"
-          color={colors.warning}
+          title="Verified account required"
+          color={ui.warning}
         >
-          Complete account authentication
-          to access your wallet.
+          Complete account authentication to access
+          your wallet and financial services.
         </Notice>
 
         <Link
           href={requiredRoute}
-          className="gold-button flex min-h-12 items-center justify-center rounded-xl"
+          className="gold-button flex min-h-12 items-center justify-center rounded-xl text-xs font-bold"
         >
           Continue Account Verification
         </Link>
@@ -1512,7 +1664,7 @@ export default function WalletPage() {
         <LoaderCircle
           size={32}
           className="mx-auto motion-safe:animate-spin"
-          style={{ color: colors.gold }}
+          style={{ color: gold }}
         />
 
         <p className="app-muted text-xs">
@@ -1530,11 +1682,13 @@ export default function WalletPage() {
     >
       <main className="app-page relative isolate min-h-[75vh] overflow-hidden px-4 pb-12 pt-5 sm:px-6">
 
+        {/* PREMIUM AMBIENT BACKGROUND */}
+
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-32 -top-32 size-[400px] rounded-full blur-[130px]"
           style={{
-            background: `${colors.gold}15`,
+            background: `${gold}15`,
           }}
         />
 
@@ -1556,15 +1710,18 @@ export default function WalletPage() {
           <header className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <Link
-                href="/profile"
-                aria-label="Back to profile"
+                href="/"
+                aria-label="Return to dashboard"
+                onClick={() =>
+                  void feedback("navigation")
+                }
                 className="glass-button flex size-11 items-center justify-center rounded-xl"
               >
                 <ArrowLeft size={21} />
               </Link>
 
               <div>
-                <h1 className="text-2xl font-bold">
+                <h1 className="text-xl font-bold">
                   My Wallet
                 </h1>
 
@@ -1575,90 +1732,63 @@ export default function WalletPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label="Change theme"
+              <IconButton
+                icon={privacy ? EyeOff : Eye}
+                title="Toggle financial privacy"
+                pressed={privacy}
+                onClick={togglePrivacyMode}
+                gold={gold}
+              />
+
+              <IconButton
+                icon={dark ? Sun : Moon}
+                title="Change theme"
                 onClick={() => {
                   toggleTheme();
                   void feedback("click");
                 }}
-                className="glass-button flex size-10 items-center justify-center rounded-xl"
-                style={{ color: colors.gold }}
-              >
-                {dark
-                  ? <Sun size={18} />
-                  : <Moon size={18} />}
-              </button>
+                gold={gold}
+              />
 
-              <button
-                type="button"
-                aria-label="Toggle sound"
-                aria-pressed={sound}
+              <IconButton
+                icon={sound ? Volume2 : VolumeX}
+                title="Toggle sound"
+                pressed={sound}
                 onClick={() => setSound(!sound)}
-                className="glass-button flex size-10 items-center justify-center rounded-xl"
-                style={{ color: colors.gold }}
-              >
-                {sound
-                  ? <Volume2 size={18} />
-                  : <VolumeX size={18} />}
-              </button>
+                gold={gold}
+              />
             </div>
           </header>
 
-          {/* ACCOUNT-SCOPED WALLET */}
+          {/* WALLET WORKSPACE */}
 
           <WalletWorkspace
             key={auth.userId}
             auth={auth}
             wallet={wallet}
             currency={currency}
-            ui={{
-              dark,
-              privacy,
-              colors,
-              cardStyle,
-              preferences,
-              animationsEnabled,
-              feedback,
-              togglePrivacyMode,
-            }}
+            ui={ui}
           />
 
           {/* PREMIUM FOOTER */}
 
           <footer className="space-y-3 py-6 text-center">
             <Wallet
-              size={32}
+              size={34}
               className="mx-auto"
-              style={{ color: colors.gold }}
+              style={{ color: gold }}
             />
 
             <p
               className="text-xs font-bold tracking-widest"
-              style={{ color: colors.gold }}
+              style={{ color: gold }}
             >
               SPL TRADEX PRO
             </p>
 
             <p className="app-muted text-[10px]">
-              Professional Financial Control Center
+              Advanced Premium Financial Center
             </p>
-
-            <div className="flex justify-center gap-4">
-              <Link
-                href="/terms"
-                className="app-muted text-[10px] underline"
-              >
-                Terms
-              </Link>
-
-              <Link
-                href="/privacy"
-                className="app-muted text-[10px] underline"
-              >
-                Privacy
-              </Link>
-            </div>
 
             <p className="app-muted text-[10px]">
               Wallet V{CONFIG.version} · Demo Mode
@@ -1671,4 +1801,4 @@ export default function WalletPage() {
 }
 
 // END — SPL TRADEX PRO
-// ADVANCED PREMIUM WALLET V2.0
+// ADVANCED PREMIUM WALLET V2.1
