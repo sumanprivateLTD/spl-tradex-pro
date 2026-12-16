@@ -2,11 +2,10 @@
 "use client";
 
 // SPL TRADEX PRO
-// ADVANCED TRANSACTION DETAILS CENTER V1.0
+// ADVANCED TRANSACTION HISTORY V2.0
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useMemo, useRef } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
 import { motion, MotionConfig } from "motion/react";
 
 import {
@@ -16,12 +15,17 @@ import {
   ArrowLeftRight,
   Wallet,
   Receipt,
-  Copy,
-  CheckCircle2,
-  Clock3,
+  Search,
+  SlidersHorizontal,
+  CalendarDays,
+  ChevronRight,
+  ChevronLeft,
+  RefreshCw,
   ShieldCheck,
   ShieldAlert,
   LockKeyhole,
+  CheckCircle2,
+  Clock3,
   Eye,
   EyeOff,
   Sun,
@@ -31,36 +35,27 @@ import {
   FileText,
   LoaderCircle,
   ChartCandlestick,
-  ChevronRight,
-  CalendarDays,
-  CreditCard,
-  Info,
   Inbox,
-  CircleDollarSign,
-  Fingerprint,
-  Download,
+  X,
 } from "lucide-react";
 
-import {
-  useWallet,
-  useWalletTransaction,
-} from "@/context/WalletContext";
-
+import { useWallet } from "@/context/WalletContext";
 import { useAuth } from "@/context/AuthContext";
+import { useCurrency } from "@/context/CurrencyContext";
+import { useAppPreferences } from "@/context/AppPreferencesContext";
 
-import {
-  useAppPreferences,
-} from "@/context/AppPreferencesContext";
+const PAGE_SIZE = 10;
 
-const CONFIG = Object.freeze({
-  version: "1.0",
-  realLedgerConnected: false,
-  officialReceiptsEnabled: false,
-  verifiedAuditTrailEnabled: false,
-  paymentTrackingEnabled: false,
-});
+const INITIAL_FILTERS = {
+  search: "",
+  type: "all",
+  status: "all",
+  sort: "newest",
+  startDate: "",
+  endDate: "",
+};
 
-const PENDING_STATUSES = [
+const PENDING = [
   "created",
   "pending",
   "under_review",
@@ -68,12 +63,28 @@ const PENDING_STATUSES = [
   "processing",
 ];
 
-function formatLabel(value) {
+const FAILED = [
+  "failed",
+  "rejected",
+  "cancelled",
+];
+
+const TYPES = [
+  ["all", "All"],
+  ["deposit", "Deposits"],
+  ["withdrawal", "Withdrawals"],
+  ["transfer", "Transfers"],
+  ["conversion", "Conversions"],
+  ["trade", "Trading"],
+  ["fee", "Fees"],
+  ["refund", "Refunds"],
+  ["adjustment", "Adjustments"],
+];
+
+function label(value) {
   return String(value || "Unavailable")
     .replaceAll("_", " ")
-    .replace(/\b\w/g, (letter) =>
-      letter.toUpperCase()
-    );
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function formatDate(value) {
@@ -90,39 +101,54 @@ function formatDate(value) {
   }
 }
 
-function masked(value, privacy) {
-  if (privacy) return "••••••";
-  return value || "Unavailable";
+function formatMoney(value, currency) {
+  if (
+    value == null ||
+    value === "" ||
+    !Number.isFinite(Number(value))
+  ) return "Unavailable";
+
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: currency || "USD",
+    }).format(value);
+  } catch {
+    return "Unavailable";
+  }
 }
 
-function getStatusColor(status, colors) {
-  if (status === "completed") {
-    return colors.green;
+function matchesType(transaction, type) {
+  if (type === "all") return true;
+
+  if (type === "transfer") {
+    return [
+      "transfer",
+      "transfer_in",
+      "transfer_out",
+    ].includes(transaction.type);
   }
 
-  if (PENDING_STATUSES.includes(status)) {
-    return colors.warning;
+  if (type === "trade") {
+    return [
+      "trade",
+      "trade_buy",
+      "trade_sell",
+    ].includes(transaction.type);
   }
 
-  if (
-    ["failed", "rejected", "cancelled"]
-      .includes(status)
-  ) {
-    return colors.red;
-  }
-
-  return colors.gold;
+  return transaction.type === type;
 }
 
 function DetailRow({ title, value, color }) {
   return (
     <div className="flex items-start justify-between gap-4">
-      <span className="app-muted text-xs leading-relaxed">
+      <span className="app-muted text-xs">
         {title}
       </span>
 
       <span
-        className="max-w-[65%] break-words text-right text-xs font-semibold tabular-nums"
+        className="max-w-[65%] break-words text-right text-xs font-semibold"
         style={{ color }}
       >
         {value ?? "Unavailable"}
@@ -131,45 +157,7 @@ function DetailRow({ title, value, color }) {
   );
 }
 
-function Section({
-  icon: Icon,
-  title,
-  children,
-  colors,
-  cardStyle,
-}) {
-  return (
-    <section
-      className="space-y-5 rounded-[26px] border p-5"
-      style={cardStyle}
-    >
-      <div className="flex items-center gap-3">
-        <div
-          className="flex size-10 shrink-0 items-center justify-center rounded-xl"
-          style={{
-            background: `${colors.gold}12`,
-            color: colors.gold,
-          }}
-        >
-          <Icon size={22} />
-        </div>
-
-        <h2 className="text-sm font-bold">
-          {title}
-        </h2>
-      </div>
-
-      {children}
-    </section>
-  );
-}
-
-function Notice({
-  icon: Icon = Info,
-  title,
-  children,
-  color,
-}) {
+function Notice({ icon: Icon, title, children, color }) {
   return (
     <div
       className="flex items-start gap-3 rounded-2xl border p-4"
@@ -179,16 +167,13 @@ function Notice({
       }}
     >
       <Icon
-        size={21}
+        size={22}
         className="shrink-0"
         style={{ color }}
       />
 
       <div className="space-y-2">
-        <h3
-          className="text-xs font-bold"
-          style={{ color }}
-        >
+        <h3 className="text-xs font-bold" style={{ color }}>
           {title}
         </h3>
 
@@ -200,185 +185,480 @@ function Notice({
   );
 }
 
-function TimelineItem({
+function StatCard({
   icon: Icon,
   title,
-  description,
-  date,
+  value,
   color,
-  last = false,
+  cardStyle,
 }) {
   return (
-    <div className="relative flex items-start gap-4 pb-6">
-      {!last && (
-        <div
-          aria-hidden="true"
-          className="absolute bottom-0 left-[19px] top-10 w-px"
-          style={{ background: `${color}35` }}
-        />
-      )}
-
+    <div
+      className="space-y-3 rounded-[22px] border p-4"
+      style={cardStyle}
+    >
       <div
-        className="relative flex size-10 shrink-0 items-center justify-center rounded-full border"
+        className="flex size-11 items-center justify-center rounded-xl"
         style={{
-          background: `${color}12`,
-          borderColor: `${color}40`,
           color,
+          background: `${color}12`,
         }}
       >
-        <Icon size={19} />
+        <Icon size={23} />
       </div>
 
-      <div className="min-w-0 flex-1 space-y-2 pt-1">
-        <h3 className="text-xs font-bold">
-          {title}
-        </h3>
+      <p className="app-muted text-[11px]">
+        {title}
+      </p>
 
-        <p className="app-muted text-[11px] leading-relaxed">
-          {description}
-        </p>
-
-        {date && (
-          <p
-            className="text-[10px]"
-            style={{ color }}
-          >
-            {formatDate(date)}
-          </p>
-        )}
-      </div>
+      <p
+        className="text-2xl font-bold tabular-nums"
+        style={{ color }}
+      >
+        {value}
+      </p>
     </div>
   );
 }
 
-function TransactionDetailsWorkspace({
+function TransactionCard({
   transaction,
-  details,
-  receipt,
+  currency,
   ui,
+  expanded,
+  onToggle,
 }) {
   const {
     colors,
     cardStyle,
-    privacy,
     animationsEnabled,
     feedback,
   } = ui;
 
-  const [copied, setCopied] = useState("");
-  const [showReceipt, setShowReceipt] = useState(false);
-  const [message, setMessage] = useState("");
+  const credit = [
+    "deposit",
+    "transfer_in",
+    "trade_sell",
+    "refund",
+  ].includes(transaction.type);
 
-  const mounted = useRef(false);
-  const privacyRef = useRef(privacy);
+  const debit = [
+    "withdrawal",
+    "transfer_out",
+    "trade_buy",
+    "fee",
+  ].includes(transaction.type);
 
-  privacyRef.current = privacy;
+  const Icon = credit
+    ? ArrowDownLeft
+    : debit
+      ? ArrowUpRight
+      : ArrowLeftRight;
 
-  useEffect(() => {
-    mounted.current = true;
+  const amountColor = credit
+    ? colors.green
+    : debit
+      ? colors.red
+      : colors.gold;
 
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const statusColor =
+    transaction.status === "completed"
+      ? colors.green
+      : FAILED.includes(transaction.status)
+        ? colors.red
+        : colors.warning;
 
-  useEffect(() => {
-    if (privacy) {
-      setCopied("");
-      setShowReceipt(false);
-      setMessage("");
-    }
-  }, [privacy]);
+  const validId =
+    typeof transaction.id === "string" &&
+    /^[a-zA-Z0-9_-]{1,128}$/.test(transaction.id);
 
-  const statusColor = getStatusColor(
-    transaction.status,
-    colors
+  const amount = formatMoney(
+    transaction.amount,
+    transaction.currency
   );
 
-  const TransactionIcon =
-    details.direction === "credit"
-      ? ArrowDownLeft
-      : details.direction === "debit"
-        ? ArrowUpRight
-        : ArrowLeftRight;
+  let convertedAmount = null;
 
-  const StatusIcon =
-    transaction.status === "completed"
-      ? CheckCircle2
-      : PENDING_STATUSES.includes(transaction.status)
-        ? Clock3
-        : ShieldAlert;
+  try {
+    const result = currency.displayAmount(
+      transaction.amount,
+      transaction.currency
+    );
 
-  const amountColor =
-    details.direction === "credit"
-      ? colors.green
-      : details.direction === "debit"
-        ? colors.red
-        : colors.gold;
-
-  function displayMoney(value) {
-    if (value == null) return "Not applicable";
-    return privacy ? "••••••" : value;
+    if (
+      result?.formatted &&
+      result.currency &&
+      result.currency !== transaction.currency &&
+      !result.fallback
+    ) {
+      convertedAmount = result.formatted;
+    }
+  } catch {
+    convertedAmount = null;
   }
 
-  async function copyValue(value, field) {
+  return (
+    <motion.article
+      initial={
+        animationsEnabled
+          ? { opacity: 0, y: 6 }
+          : false
+      }
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: animationsEnabled ? 0.2 : 0,
+      }}
+      className="overflow-hidden rounded-[24px] border"
+      style={cardStyle}
+    >
+      <div className="flex items-center gap-3 p-4">
+        <div
+          className="flex size-12 shrink-0 items-center justify-center rounded-2xl border"
+          style={{
+            color: amountColor,
+            background: `${amountColor}10`,
+            borderColor: `${amountColor}25`,
+          }}
+        >
+          <Icon size={25} />
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-2">
+          <h3 className="text-sm font-bold">
+            {label(transaction.type)}
+          </h3>
+
+          <p className="app-muted text-[10px]">
+            {formatDate(transaction.createdAt)}
+          </p>
+
+          <span
+            className="inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold"
+            style={{
+              color: statusColor,
+              background: `${statusColor}10`,
+              borderColor: `${statusColor}30`,
+            }}
+          >
+            {label(transaction.status)}
+          </span>
+        </div>
+
+        <div className="min-w-0 space-y-2 text-right">
+          <p
+            className="break-all text-sm font-bold tabular-nums"
+            style={{ color: amountColor }}
+          >
+            {amount}
+          </p>
+
+          {convertedAmount && (
+            <p className="app-muted text-[10px]">
+              ≈ {convertedAmount}
+            </p>
+          )}
+
+          <p className="app-muted text-[10px]">
+            Demo record
+          </p>
+        </div>
+      </div>
+
+      <div
+        className="grid grid-cols-2 gap-3 border-t p-3"
+        style={{
+          borderColor: `${colors.gold}20`,
+        }}
+      >
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          className="glass-button flex min-h-11 items-center justify-center gap-2 rounded-xl text-[11px]"
+        >
+          <Receipt size={16} />
+          {expanded ? "Hide Preview" : "Quick Preview"}
+        </button>
+
+        {validId ? (
+          <Link
+            href={`/wallet/transactions/${encodeURIComponent(transaction.id)}`}
+            onClick={() => void feedback("navigation")}
+            className="gold-button flex min-h-11 items-center justify-center gap-2 rounded-xl text-[11px] font-bold"
+          >
+            Full Details
+            <ChevronRight size={16} />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className="glass-button flex min-h-11 items-center justify-center gap-2 rounded-xl text-[11px] opacity-40"
+          >
+            <LockKeyhole size={15} />
+            Full Details
+          </button>
+        )}
+      </div>
+
+      {expanded && (
+        <div
+          className="space-y-4 border-t p-5"
+          style={{
+            borderColor: `${colors.gold}25`,
+          }}
+        >
+          <DetailRow
+            title="Reference"
+            value={transaction.reference}
+          />
+
+          <DetailRow
+            title="Transaction ID"
+            value={transaction.id}
+          />
+
+          <DetailRow
+            title="Original currency"
+            value={transaction.currency}
+          />
+
+          <DetailRow
+            title="Transaction amount"
+            value={amount}
+          />
+
+          <DetailRow
+            title="Transaction fee"
+            value={formatMoney(
+              transaction.fee,
+              transaction.currency
+            )}
+          />
+
+          <DetailRow
+            title="Payment method"
+            value={label(transaction.method)}
+          />
+
+          <DetailRow
+            title="Last updated"
+            value={formatDate(transaction.updatedAt)}
+          />
+
+          <DetailRow
+            title="Financial verification"
+            value="Demo only"
+            color={colors.warning}
+          />
+        </div>
+      )}
+    </motion.article>
+  );
+}
+
+function HistoryWorkspace({ wallet, currency, auth, ui }) {
+  const {
+    colors,
+    cardStyle,
+    feedback,
+  } = ui;
+
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [showFilters, setShowFilters] = useState(false);
+  const [expanded, setExpanded] = useState(null);
+  const [page, setPage] = useState(1);
+  const [refreshing, setRefreshing] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const refreshLock = useRef(false);
+
+  const records = useMemo(() => {
     if (
-      privacyRef.current ||
-      !value ||
-      !navigator.clipboard
+      wallet.isDemo !== true ||
+      !wallet.wallet?.id ||
+      !Array.isArray(wallet.transactions)
+    ) return [];
+
+    return wallet.transactions.filter(
+      (item) =>
+        item.mode === "demo" &&
+        item.walletId === wallet.wallet.id
+    );
+  }, [
+    wallet.isDemo,
+    wallet.wallet?.id,
+    wallet.transactions,
+  ]);
+
+  const invalidDates = Boolean(
+    filters.startDate &&
+    filters.endDate &&
+    filters.startDate > filters.endDate
+  );
+
+  const filtered = useMemo(() => {
+    if (invalidDates) return [];
+
+    const query = filters.search.trim().toLowerCase();
+
+    return records
+      .filter((item) => {
+        if (!matchesType(item, filters.type)) {
+          return false;
+        }
+
+        if (
+          filters.status !== "all" &&
+          item.status !== filters.status
+        ) return false;
+
+        const date = Date.parse(item.createdAt);
+
+        if (
+          (filters.startDate || filters.endDate) &&
+          !Number.isFinite(date)
+        ) return false;
+
+        if (
+          filters.startDate &&
+          date < Date.parse(
+            `${filters.startDate}T00:00:00Z`
+          )
+        ) return false;
+
+        if (
+          filters.endDate &&
+          date >= Date.parse(
+            `${filters.endDate}T00:00:00Z`
+          ) + 86400000
+        ) return false;
+
+        if (query) {
+          const searchable = [
+            item.id,
+            item.reference,
+            item.type,
+            item.status,
+            item.currency,
+            item.method,
+            label(item.type),
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+
+          if (!searchable.includes(query)) {
+            return false;
+          }
+        }
+
+        return true;
+      })
+      .sort((a, b) => {
+        const difference =
+          (Date.parse(b.createdAt) || 0) -
+          (Date.parse(a.createdAt) || 0);
+
+        return filters.sort === "oldest"
+          ? -difference
+          : difference;
+      });
+  }, [records, filters, invalidDates]);
+
+  const statuses = [
+    "all",
+    ...new Set(
+      records.map((item) => item.status).filter(Boolean)
+    ),
+  ];
+
+  const completedCount = records.filter(
+    (item) => item.status === "completed"
+  ).length;
+
+  const pendingCount = records.filter(
+    (item) => PENDING.includes(item.status)
+  ).length;
+
+  const failedCount = records.filter(
+    (item) => FAILED.includes(item.status)
+  ).length;
+
+  const pageCount = Math.max(
+    1,
+    Math.ceil(filtered.length / PAGE_SIZE)
+  );
+
+  const currentPage = Math.min(page, pageCount);
+
+  const visibleRecords = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
+
+  function updateFilter(key, value) {
+    setFilters((previous) => ({
+      ...previous,
+      [key]: value,
+    }));
+
+    setPage(1);
+    setExpanded(null);
+  }
+
+  function resetFilters() {
+    setFilters(INITIAL_FILTERS);
+    setPage(1);
+    setExpanded(null);
+    void feedback("click");
+  }
+
+  async function refreshHistory() {
+    if (
+      refreshLock.current ||
+      wallet.refreshing ||
+      wallet.loading ||
+      !auth.online
     ) return;
 
+    refreshLock.current = true;
+    setRefreshing(true);
+    setMessage("");
+
     try {
-      await navigator.clipboard.writeText(
-        String(value)
+      const result = await wallet.refreshWallet({
+        playFeedback: false,
+      });
+
+      setMessage(
+        result?.success
+          ? "Demo history refreshed successfully."
+          : "Unable to refresh transaction history."
       );
 
-      if (
-        !mounted.current ||
-        privacyRef.current
-      ) return;
-
-      setCopied(field);
-      setMessage("");
-      void feedback("success");
+      void feedback(
+        result?.success ? "success" : "error"
+      );
     } catch {
-      if (
-        mounted.current &&
-        !privacyRef.current
-      ) {
-        setMessage("Unable to copy information.");
-        void feedback("error");
-      }
+      setMessage("Transaction service unavailable.");
+      void feedback("error");
+    } finally {
+      refreshLock.current = false;
+      setRefreshing(false);
     }
   }
 
-  function copySummary() {
-    if (privacy || !receipt) return;
-
-    const content = [
-      "SPL TRADEX PRO",
-      "DEMO — NOT PROOF OF PAYMENT",
-      "",
-      `Reference: ${transaction.reference}`,
-      `Type: ${details.title}`,
-      `Status: ${details.statusLabel}`,
-      `Amount: ${details.formatted.amount}`,
-      `Fee: ${details.formatted.fee}`,
-      `Currency: ${transaction.currency}`,
-      `Created: ${formatDate(transaction.createdAt)}`,
-      `Updated: ${formatDate(transaction.updatedAt)}`,
-      "",
-      "Sample transaction only.",
-      "No real financial transaction is verified.",
-    ].join("\n");
-
-    void copyValue(content, "summary");
-  }
+  const inputStyle = {
+    background: colors.surface,
+    borderColor: `${colors.gold}30`,
+    color: colors.text,
+  };
 
   return (
     <div className="space-y-6">
 
-      {/* ULTRA GOLD TRANSACTION CARD */}
+      {/* PREMIUM HISTORY SUMMARY */}
 
       <section
         className="relative isolate overflow-hidden rounded-[30px] border p-6"
@@ -390,664 +670,466 @@ function TransactionDetailsWorkspace({
         }}
       >
         <Receipt
-          size={240}
+          size={220}
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-12 -right-12 opacity-[0.06]"
+          className="pointer-events-none absolute -bottom-12 -right-12 opacity-[0.07]"
           style={{ color: colors.gold }}
         />
 
-        <div className="relative space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div
-              className="flex items-center gap-2 text-[10px] font-bold tracking-widest"
-              style={{ color: colors.gold }}
-            >
-              <ChartCandlestick size={22} />
-              SPL TRADEX PRO
-            </div>
-
-            <span
-              className="rounded-full border px-3 py-1 text-[10px] font-bold"
-              style={{
-                color: colors.warning,
-                borderColor: `${colors.warning}40`,
-                background: `${colors.warning}10`,
-              }}
-            >
-              DEMO TRANSACTION
-            </span>
-          </div>
-
-          <motion.div
-            initial={
-              animationsEnabled
-                ? { scale: 0.9, opacity: 0 }
-                : false
-            }
-            animate={{ scale: 1, opacity: 1 }}
-            className="flex flex-col items-center gap-4 py-4 text-center"
+        <div className="relative space-y-5">
+          <div
+            className="flex items-center gap-2 text-[10px] font-bold tracking-widest"
+            style={{ color: colors.gold }}
           >
-            <div
-              className="flex size-20 items-center justify-center rounded-[26px]"
-              style={{
-                background:
-                  "linear-gradient(145deg,#fff0b0,#d4af37,#94651d)",
-                color: "#17130b",
-                boxShadow: "0 10px 35px #d4af3730",
-              }}
-            >
-              <TransactionIcon size={40} />
-            </div>
-
-            <h2 className="text-lg font-bold">
-              {details.title}
-            </h2>
-
-            <p
-              className="max-w-full break-all text-4xl font-bold tabular-nums"
-              style={{ color: amountColor }}
-            >
-              {displayMoney(details.formatted.amount)}
-            </p>
-
-            <div
-              className="flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold"
-              style={{
-                color: statusColor,
-                borderColor: `${statusColor}40`,
-                background: `${statusColor}10`,
-              }}
-            >
-              <StatusIcon size={17} />
-              {details.statusLabel}
-            </div>
-
-            <p className="app-muted text-[11px]">
-              {formatDate(transaction.createdAt)}
-            </p>
-          </motion.div>
+            <ChartCandlestick size={24} />
+            SPL TRADEX PRO
+          </div>
 
           <div
-            className="space-y-4 rounded-2xl border p-4"
+            className="flex size-16 items-center justify-center rounded-[22px]"
             style={{
-              background: `${colors.gold}08`,
-              borderColor: `${colors.gold}30`,
+              background:
+                "linear-gradient(145deg,#fff0b0,#d4af37,#94651d)",
+              color: "#17130b",
             }}
           >
-            <DetailRow
-              title="Transaction reference"
-              value={masked(transaction.reference, privacy)}
-              color={colors.gold}
-            />
-
-            <DetailRow
-              title="Transaction currency"
-              value={transaction.currency}
-            />
-
-            <DetailRow
-              title="Financial verification"
-              value="Demo only"
-              color={colors.warning}
-            />
+            <Receipt size={32} />
           </div>
 
-          <button
-            type="button"
-            disabled={privacy}
-            onClick={() =>
-              copyValue(
-                transaction.reference,
-                "reference"
-              )
-            }
-            className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold disabled:opacity-40"
-          >
-            {copied === "reference"
-              ? <CheckCircle2 size={17} />
-              : <Copy size={17} />}
+          <h2 className="text-xl font-bold">
+            Financial Transaction History
+          </h2>
 
-            {copied === "reference"
-              ? "Reference Copied"
-              : "Copy Transaction Reference"}
-          </button>
+          <p className="app-muted text-xs">
+            Review your illustrative financial records.
+          </p>
+
+          <p
+            className="text-4xl font-bold tabular-nums"
+            style={{ color: colors.gold }}
+          >
+            {records.length}
+          </p>
+
+          <p className="app-muted text-[11px]">
+            Total demo transactions
+          </p>
+
+          <span
+            className="inline-flex rounded-full border px-3 py-1 text-[10px] font-bold"
+            style={{
+              color: colors.warning,
+              borderColor: `${colors.warning}40`,
+            }}
+          >
+            DEMO FINANCIAL RECORDS
+          </span>
         </div>
       </section>
 
       <Notice
         icon={ShieldAlert}
-        title="Sample financial record"
+        title="Demo financial environment"
         color={colors.warning}
       >
-        This transaction is illustrative demo data.
-        It does not represent a real deposit,
-        withdrawal or completed payment.
+        These records are illustrative. They do not
+        represent actual payments or verified
+        financial activity.
       </Notice>
+
+      {/* TRANSACTION STATISTICS */}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          icon={Receipt}
+          title="Total Records"
+          value={records.length}
+          color={colors.gold}
+          cardStyle={cardStyle}
+        />
+
+        <StatCard
+          icon={CheckCircle2}
+          title="Completed"
+          value={completedCount}
+          color={colors.green}
+          cardStyle={cardStyle}
+        />
+
+        <StatCard
+          icon={Clock3}
+          title="Pending"
+          value={pendingCount}
+          color={colors.warning}
+          cardStyle={cardStyle}
+        />
+
+        <StatCard
+          icon={ShieldAlert}
+          title="Unsuccessful"
+          value={failedCount}
+          color={colors.red}
+          cardStyle={cardStyle}
+        />
+      </div>
+
+      {/* SEARCH AND FILTERS */}
+
+      <section
+        className="space-y-5 rounded-[26px] border p-5"
+        style={cardStyle}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-bold">
+            Search & Filters
+          </h2>
+
+          <button
+            type="button"
+            aria-expanded={showFilters}
+            onClick={() => {
+              setShowFilters(!showFilters);
+              void feedback("click");
+            }}
+            className="glass-button flex items-center gap-2 rounded-xl px-3 py-2 text-xs"
+            style={{ color: colors.gold }}
+          >
+            <SlidersHorizontal size={17} />
+            Filters
+          </button>
+        </div>
+
+        <div
+          className="flex items-center gap-3 rounded-xl border p-3"
+          style={inputStyle}
+        >
+          <Search size={20} style={{ color: colors.gold }} />
+
+          <input
+            type="search"
+            aria-label="Search transactions"
+            maxLength={150}
+            value={filters.search}
+            onChange={(event) =>
+              updateFilter("search", event.target.value)
+            }
+            placeholder="Search transaction or reference..."
+            className="min-w-0 flex-1 bg-transparent text-xs outline-none"
+          />
+
+          {filters.search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => updateFilter("search", "")}
+            >
+              <X size={18} />
+            </button>
+          )}
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          {TYPES.map(([value, title]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filters.type === value}
+              onClick={() => {
+                updateFilter("type", value);
+                void feedback("click");
+              }}
+              className="shrink-0 rounded-xl border px-4 py-3 text-[11px] font-semibold"
+              style={{
+                color:
+                  filters.type === value
+                    ? colors.gold
+                    : colors.text,
+                background:
+                  filters.type === value
+                    ? `${colors.gold}15`
+                    : "transparent",
+                borderColor:
+                  filters.type === value
+                    ? colors.gold
+                    : `${colors.gold}25`,
+              }}
+            >
+              {title}
+            </button>
+          ))}
+        </div>
+
+        {showFilters && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-2">
+              <span className="app-muted text-xs">
+                Transaction Status
+              </span>
+
+              <select
+                value={filters.status}
+                onChange={(event) =>
+                  updateFilter("status", event.target.value)
+                }
+                className="w-full rounded-xl border p-3 text-xs"
+                style={inputStyle}
+              >
+                {statuses.map((status) => (
+                  <option key={status} value={status}>
+                    {status === "all"
+                      ? "All Statuses"
+                      : label(status)}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-2">
+              <span className="app-muted text-xs">
+                Sort Transactions
+              </span>
+
+              <select
+                value={filters.sort}
+                onChange={(event) =>
+                  updateFilter("sort", event.target.value)
+                }
+                className="w-full rounded-xl border p-3 text-xs"
+                style={inputStyle}
+              >
+                <option value="newest">
+                  Newest First
+                </option>
+
+                <option value="oldest">
+                  Oldest First
+                </option>
+              </select>
+            </label>
+
+            <label className="space-y-2">
+              <span className="app-muted flex items-center gap-2 text-xs">
+                <CalendarDays size={15} />
+                Start Date (UTC)
+              </span>
+
+              <input
+                type="date"
+                value={filters.startDate}
+                max={filters.endDate || undefined}
+                onChange={(event) =>
+                  updateFilter("startDate", event.target.value)
+                }
+                className="w-full rounded-xl border p-3 text-xs"
+                style={inputStyle}
+              />
+            </label>
+
+            <label className="space-y-2">
+              <span className="app-muted flex items-center gap-2 text-xs">
+                <CalendarDays size={15} />
+                End Date (UTC)
+              </span>
+
+              <input
+                type="date"
+                value={filters.endDate}
+                min={filters.startDate || undefined}
+                onChange={(event) =>
+                  updateFilter("endDate", event.target.value)
+                }
+                className="w-full rounded-xl border p-3 text-xs"
+                style={inputStyle}
+              />
+            </label>
+          </div>
+        )}
+
+        {invalidDates && (
+          <p
+            role="alert"
+            className="text-xs"
+            style={{ color: colors.red }}
+          >
+            End date must not precede start date.
+          </p>
+        )}
+
+        <button
+          type="button"
+          onClick={resetFilters}
+          className="glass-button flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs"
+        >
+          <RefreshCw size={16} />
+          Reset All Filters
+        </button>
+      </section>
+
+      {/* TRANSACTION LIST */}
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold">
+              Transaction Records
+            </h2>
+
+            <p className="app-muted text-[10px]">
+              Select Full Details to open a transaction
+            </p>
+          </div>
+
+          <span className="app-muted text-xs">
+            {filtered.length} records
+          </span>
+        </div>
+
+        {wallet.loading ? (
+          <div
+            className="rounded-2xl border p-8 text-center"
+            style={cardStyle}
+          >
+            <LoaderCircle
+              size={30}
+              className="mx-auto motion-safe:animate-spin"
+              style={{ color: colors.gold }}
+            />
+          </div>
+        ) : visibleRecords.length > 0 ? (
+          visibleRecords.map((transaction) => (
+            <TransactionCard
+              key={transaction.id}
+              transaction={transaction}
+              currency={currency}
+              ui={ui}
+              expanded={expanded === transaction.id}
+              onToggle={() => {
+                setExpanded(
+                  expanded === transaction.id
+                    ? null
+                    : transaction.id
+                );
+
+                void feedback("click");
+              }}
+            />
+          ))
+        ) : (
+          <div
+            className="space-y-4 rounded-[26px] border p-8 text-center"
+            style={cardStyle}
+          >
+            <Inbox
+              size={45}
+              className="mx-auto"
+              style={{ color: colors.gold }}
+            />
+
+            <h3 className="text-sm font-bold">
+              No Matching Transactions
+            </h3>
+
+            <p className="app-muted text-xs">
+              Change your search or reset filters.
+            </p>
+
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="glass-button min-h-11 rounded-xl px-5 text-xs"
+            >
+              Clear Filters
+            </button>
+          </div>
+        )}
+
+        {filtered.length > 0 && (
+          <div
+            className="flex items-center justify-between rounded-2xl border p-3"
+            style={cardStyle}
+          >
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={currentPage <= 1}
+              onClick={() => {
+                setPage(currentPage - 1);
+                setExpanded(null);
+                void feedback("click");
+              }}
+              className="glass-button flex size-10 items-center justify-center rounded-xl disabled:opacity-30"
+            >
+              <ChevronLeft size={19} />
+            </button>
+
+            <span className="app-muted text-xs">
+              Page {currentPage} of {pageCount}
+            </span>
+
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={currentPage >= pageCount}
+              onClick={() => {
+                setPage(currentPage + 1);
+                setExpanded(null);
+                void feedback("click");
+              }}
+              className="glass-button flex size-10 items-center justify-center rounded-xl disabled:opacity-30"
+            >
+              <ChevronRight size={19} />
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* REFRESH HISTORY */}
 
       {message && (
         <p
           role="status"
           className="rounded-xl border p-4 text-xs"
           style={{
-            color: colors.warning,
-            borderColor: `${colors.warning}30`,
+            color: colors.gold,
+            borderColor: `${colors.gold}30`,
           }}
         >
           {message}
         </p>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-
-        {/* AMOUNT BREAKDOWN */}
-
-        <Section
-          icon={CircleDollarSign}
-          title="Amount Breakdown"
-          colors={colors}
-          cardStyle={cardStyle}
-        >
-          <DetailRow
-            title="Transaction amount"
-            value={displayMoney(
-              details.formatted.amount
-            )}
-            color={colors.gold}
-          />
-
-          <DetailRow
-            title="Transaction fee"
-            value={displayMoney(
-              details.formatted.fee
-            )}
-          />
-
-          {details.formatted.netCredit != null && (
-            <DetailRow
-              title="Calculated net credit"
-              value={displayMoney(
-                details.formatted.netCredit
-              )}
-              color={colors.green}
-            />
-          )}
-
-          {details.formatted.totalDebit != null && (
-            <DetailRow
-              title="Calculated total debit"
-              value={displayMoney(
-                details.formatted.totalDebit
-              )}
-              color={colors.red}
-            />
-          )}
-
-          {details.formatted.netPayout != null && (
-            <DetailRow
-              title="Calculated net payout"
-              value={displayMoney(
-                details.formatted.netPayout
-              )}
-              color={colors.gold}
-            />
-          )}
-
-          <div
-            className="border-t"
-            style={{ borderColor: `${colors.gold}25` }}
-          />
-
-          <DetailRow
-            title="Original currency"
-            value={transaction.currency}
-          />
-
-          <DetailRow
-            title="Actual funds moved"
-            value="Not verified — demo only"
-            color={colors.warning}
-          />
-
-          <p className="app-muted text-[10px] leading-relaxed">
-            Amounts use the original transaction
-            currency and existing wallet calculation
-            engine. Calculated values do not establish
-            that funds were transferred.
-          </p>
-        </Section>
-
-        {/* PAYMENT INFORMATION */}
-
-        <Section
-          icon={CreditCard}
-          title="Payment Information"
-          colors={colors}
-          cardStyle={cardStyle}
-        >
-          <DetailRow
-            title="Payment method"
-            value={masked(transaction.method, privacy)}
-          />
-
-          <DetailRow
-            title="Destination"
-            value={masked(
-              transaction.destinationLabel,
-              privacy
-            )}
-          />
-
-          <DetailRow
-            title="Payment provider"
-            value="Not connected"
-          />
-
-          <DetailRow
-            title="Provider reference"
-            value="Unavailable"
-          />
-
-          <DetailRow
-            title="Payment reconciliation"
-            value="Unavailable"
-          />
-
-          <Notice
-            icon={LockKeyhole}
-            title="Payment tracking unavailable"
-            color={colors.gold}
-          >
-            Verified bank and payment provider
-            information requires secure backend
-            integration.
-          </Notice>
-        </Section>
-
-        {/* TRANSACTION IDENTIFIERS */}
-
-        <Section
-          icon={Fingerprint}
-          title="Transaction Identification"
-          colors={colors}
-          cardStyle={cardStyle}
-        >
-          <DetailRow
-            title="Transaction ID"
-            value={masked(transaction.id, privacy)}
-          />
-
-          <button
-            type="button"
-            disabled={privacy}
-            onClick={() =>
-              copyValue(transaction.id, "id")
-            }
-            className="glass-button flex min-h-10 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-40"
-          >
-            {copied === "id"
-              ? <CheckCircle2 size={15} />
-              : <Copy size={15} />}
-
-            {copied === "id"
-              ? "Transaction ID Copied"
-              : "Copy Transaction ID"}
-          </button>
-
-          <DetailRow
-            title="Wallet ID"
-            value={masked(transaction.walletId, privacy)}
-          />
-
-          <DetailRow
-            title="Reference number"
-            value={masked(transaction.reference, privacy)}
-          />
-
-          <DetailRow
-            title="Transaction type"
-            value={details.title}
-          />
-
-          <DetailRow
-            title="Direction"
-            value={formatLabel(details.direction)}
-          />
-
-          <DetailRow
-            title="Record mode"
-            value="Demo"
-            color={colors.warning}
-          />
-        </Section>
-
-        {/* STATUS TIMELINE */}
-
-        <Section
-          icon={CalendarDays}
-          title="Transaction Status Overview"
-          colors={colors}
-          cardStyle={cardStyle}
-        >
-          <TimelineItem
-            icon={FileText}
-            title="Record Created"
-            description="Sample transaction creation timestamp."
-            date={transaction.createdAt}
-            color={colors.gold}
-          />
-
-          <TimelineItem
-            icon={StatusIcon}
-            title={details.statusLabel}
-            description="Current status recorded in the demo transaction."
-            date={transaction.updatedAt}
-            color={statusColor}
-            last
-          />
-
-          <Notice
-            title="Timeline information"
-            color={colors.gold}
-          >
-            Only available creation and update
-            timestamps are shown. Intermediate
-            processing events are not recorded.
-          </Notice>
-
-          <DetailRow
-            title="Verified audit trail"
-            value="Unavailable"
-          />
-        </Section>
-
-        {/* ADDITIONAL INFORMATION */}
-
-        <Section
-          icon={Info}
-          title="Additional Information"
-          colors={colors}
-          cardStyle={cardStyle}
-        >
-          <DetailRow
-            title="Description"
-            value={masked(
-              transaction.description,
-              privacy
-            )}
-          />
-
-          <DetailRow
-            title="Created at"
-            value={formatDate(transaction.createdAt)}
-          />
-
-          <DetailRow
-            title="Last updated"
-            value={formatDate(transaction.updatedAt)}
-          />
-
-          <DetailRow
-            title="Current status"
-            value={details.statusLabel}
-            color={statusColor}
-          />
-
-          {transaction.failureReason && (
-            <Notice
-              icon={ShieldAlert}
-              title="Recorded Failure Reason"
-              color={colors.red}
-            >
-              {masked(
-                transaction.failureReason,
-                privacy
-              )}
-            </Notice>
-          )}
-        </Section>
-
-        {/* SECURITY INFORMATION */}
-
-        <Section
-          icon={ShieldCheck}
-          title="Transaction Security"
-          colors={colors}
-          cardStyle={cardStyle}
-        >
-          <DetailRow
-            title="Account session"
-            value="Verified"
-            color={colors.green}
-          />
-
-          <DetailRow
-            title="Financial ledger"
-            value="Not connected"
-          />
-
-          <DetailRow
-            title="Server authorization"
-            value="Not verified for financial records"
-          />
-
-          <DetailRow
-            title="Payment confirmation"
-            value="Unavailable"
-          />
-
-          <DetailRow
-            title="Official receipt"
-            value="Disabled"
-            color={colors.warning}
-          />
-
-          <Link
-            href="/profile/security"
-            onClick={() => void feedback("navigation")}
-            className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs"
-          >
-            <ShieldCheck size={17} />
-            Open Security Center
-            <ChevronRight size={16} />
-          </Link>
-        </Section>
-      </div>
-
-      {/* RECEIPT PREVIEW */}
-
-      <Section
-        icon={Receipt}
-        title="Transaction Summary"
-        colors={colors}
-        cardStyle={cardStyle}
+      <button
+        type="button"
+        disabled={
+          refreshing ||
+          wallet.refreshing ||
+          wallet.loading ||
+          !auth.online
+        }
+        onClick={refreshHistory}
+        className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold disabled:opacity-40"
       >
-        <Notice
-          icon={FileText}
-          title="Unofficial demo summary"
-          color={colors.warning}
-        >
-          This summary is for interface testing.
-          It is not a bank receipt, payment
-          confirmation or proof of funds.
-        </Notice>
+        <RefreshCw
+          size={18}
+          className={
+            refreshing || wallet.refreshing
+              ? "motion-safe:animate-spin"
+              : ""
+          }
+        />
 
-        <button
-          type="button"
-          disabled={privacy || !receipt}
-          aria-expanded={showReceipt && !privacy}
-          onClick={() => {
-            setShowReceipt(!showReceipt);
-            void feedback("click");
-          }}
-          className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-bold disabled:opacity-40"
-        >
-          <Receipt size={18} />
-
-          {showReceipt
-            ? "Hide Summary Preview"
-            : "View Summary Preview"}
-        </button>
-
-        {showReceipt && !privacy && receipt && (
-          <motion.div
-            initial={
-              animationsEnabled
-                ? { opacity: 0, y: 6 }
-                : false
-            }
-            animate={{ opacity: 1, y: 0 }}
-            className="relative isolate overflow-hidden rounded-2xl border p-5"
-            style={{
-              background: `${colors.gold}05`,
-              borderColor: `${colors.gold}40`,
-            }}
-          >
-            <div className="relative space-y-5">
-              <div className="space-y-3 text-center">
-                <ChartCandlestick
-                  size={34}
-                  className="mx-auto"
-                  style={{ color: colors.gold }}
-                />
-
-                <h3
-                  className="text-sm font-bold tracking-widest"
-                  style={{ color: colors.gold }}
-                >
-                  SPL TRADEX PRO
-                </h3>
-
-                <p className="text-xs font-bold">
-                  Transaction Summary
-                </p>
-
-                <p
-                  className="rounded-lg border p-3 text-[10px] font-bold"
-                  style={{
-                    color: colors.warning,
-                    borderColor: `${colors.warning}40`,
-                  }}
-                >
-                  DEMO — NOT PROOF OF PAYMENT
-                </p>
-              </div>
-
-              <div
-                className="border-t border-dashed"
-                style={{
-                  borderColor: `${colors.gold}40`,
-                }}
-              />
-
-              <DetailRow
-                title="Reference"
-                value={transaction.reference}
-              />
-
-              <DetailRow
-                title="Type"
-                value={details.title}
-              />
-
-              <DetailRow
-                title="Amount"
-                value={details.formatted.amount}
-                color={colors.gold}
-              />
-
-              <DetailRow
-                title="Fee"
-                value={details.formatted.fee}
-              />
-
-              <DetailRow
-                title="Status"
-                value={details.statusLabel}
-                color={statusColor}
-              />
-
-              <DetailRow
-                title="Created"
-                value={formatDate(transaction.createdAt)}
-              />
-
-              <DetailRow
-                title="Updated"
-                value={formatDate(transaction.updatedAt)}
-              />
-
-              <div
-                className="border-t border-dashed"
-                style={{
-                  borderColor: `${colors.gold}40`,
-                }}
-              />
-
-              <p className="app-muted text-center text-[10px] leading-relaxed">
-                Illustrative record only.
-                No actual payment is verified.
-              </p>
-            </div>
-          </motion.div>
-        )}
-
-        <button
-          type="button"
-          disabled={privacy || !receipt}
-          onClick={copySummary}
-          className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-40"
-        >
-          {copied === "summary"
-            ? <CheckCircle2 size={17} />
-            : <Copy size={17} />}
-
-          {copied === "summary"
-            ? "Summary Copied"
-            : "Copy Demo Summary"}
-        </button>
-
-        <button
-          type="button"
-          disabled
-          className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs opacity-40"
-        >
-          <Download size={17} />
-          Download Official Receipt
-          <LockKeyhole size={14} />
-        </button>
-      </Section>
-
-      {/* NAVIGATION */}
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Link
-          href="/wallet/transactions"
-          onClick={() => void feedback("navigation")}
-          className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl text-xs font-bold"
-        >
-          <Receipt size={20} />
-          All Transactions
-        </Link>
-
-        <Link
-          href="/wallet"
-          onClick={() => void feedback("navigation")}
-          className="glass-button flex min-h-14 items-center justify-center gap-2 rounded-2xl text-xs font-bold"
-        >
-          <Wallet size={20} />
-          Return to Wallet
-        </Link>
-      </div>
+        {refreshing || wallet.refreshing
+          ? "Refreshing History..."
+          : "Refresh Demo History"}
+      </button>
     </div>
   );
 }
 
-export default function TransactionDetailsPage() {
-  const params = useParams();
-  const router = useRouter();
-
+export default function TransactionHistoryPage() {
   const auth = useAuth();
   const wallet = useWallet();
+  const currency = useCurrency();
 
   const {
     preferences,
@@ -1057,18 +1139,6 @@ export default function TransactionDetailsPage() {
     setSound,
     feedback,
   } = useAppPreferences();
-
-  const rawId = params?.transactionId;
-
-  const transactionId =
-    typeof rawId === "string" &&
-    /^[a-zA-Z0-9_-]{1,128}$/.test(rawId)
-      ? rawId
-      : null;
-
-  const record = useWalletTransaction(
-    transactionId
-  );
 
   const dark = preferences.theme === "dark";
   const privacy = preferences.privacyMode === true;
@@ -1103,58 +1173,6 @@ export default function TransactionDetailsPage() {
     !auth.recoveryMode
   );
 
-  const validDemoRecord = Boolean(
-    transactionId &&
-    wallet.isDemo === true &&
-    record.found &&
-    record.transaction?.mode === "demo" &&
-    record.transaction?.walletId === wallet.wallet?.id &&
-    record.details?.formatted
-  );
-
-  useEffect(() => {
-    if (
-      !auth.ready ||
-      auth.isBusy ||
-      auth.isVerifying
-    ) return;
-
-    if (
-      auth.hasVerifiedIdentity &&
-      auth.requiresMfa
-    ) {
-      router.replace("/auth/mfa");
-    } else if (
-      auth.hasVerifiedIdentity &&
-      auth.recoveryMode
-    ) {
-      router.replace("/reset-password");
-    } else if (
-      auth.hasVerifiedIdentity &&
-      auth.requiresEmailVerification
-    ) {
-      router.replace("/verify-email");
-    } else if (
-      auth.configured &&
-      auth.online &&
-      auth.status === "unauthenticated"
-    ) {
-      router.replace("/login");
-    }
-  }, [
-    auth.ready,
-    auth.isBusy,
-    auth.isVerifying,
-    auth.hasVerifiedIdentity,
-    auth.requiresMfa,
-    auth.recoveryMode,
-    auth.requiresEmailVerification,
-    auth.configured,
-    auth.online,
-    auth.status,
-    router,
-  ]);
-
   if (
     !auth.ready ||
     auth.isInitializing ||
@@ -1170,7 +1188,7 @@ export default function TransactionDetailsPage() {
           />
 
           <h1 className="font-bold">
-            Loading Transaction Details
+            Loading Transaction History
           </h1>
 
           <p className="app-muted text-xs">
@@ -1182,6 +1200,16 @@ export default function TransactionDetailsPage() {
   }
 
   if (!verified) {
+    const requiredRoute =
+      auth.hasVerifiedIdentity && auth.requiresMfa
+        ? "/auth/mfa"
+        : auth.hasVerifiedIdentity && auth.recoveryMode
+          ? "/reset-password"
+          : auth.hasVerifiedIdentity &&
+              auth.requiresEmailVerification
+            ? "/verify-email"
+            : "/login";
+
     return (
       <main className="app-page mx-auto max-w-lg space-y-5 p-5">
         <Notice
@@ -1189,21 +1217,21 @@ export default function TransactionDetailsPage() {
           title="Verified account required"
           color={colors.warning}
         >
-          Sign in with a verified account
-          to access transaction information.
+          Complete account verification to access
+          your transaction history.
         </Notice>
 
         <Link
-          href="/login"
-          className="gold-button flex min-h-12 items-center justify-center rounded-xl"
+          href={requiredRoute}
+          className="gold-button flex min-h-12 items-center justify-center rounded-xl text-xs font-bold"
         >
-          Return to Sign In
+          Continue Account Verification
         </Link>
       </main>
     );
   }
 
-  if (!wallet.ready || !record.ready) {
+  if (!wallet.ready) {
     return (
       <main className="app-page space-y-4 p-10 text-center">
         <LoaderCircle
@@ -1213,44 +1241,8 @@ export default function TransactionDetailsPage() {
         />
 
         <p className="app-muted text-xs">
-          Preparing transaction information...
+          Preparing transaction records...
         </p>
-      </main>
-    );
-  }
-
-  if (!validDemoRecord) {
-    return (
-      <main className="app-page mx-auto max-w-lg p-5">
-        <section
-          className="space-y-5 rounded-[26px] border p-8 text-center"
-          style={cardStyle}
-        >
-          <Inbox
-            size={52}
-            className="mx-auto"
-            style={{ color: colors.gold }}
-          />
-
-          <h1 className="text-lg font-bold">
-            Transaction Unavailable
-          </h1>
-
-          <p className="app-muted text-xs leading-relaxed">
-            The requested transaction could not
-            be found in the available demo records.
-            Verified financial records are not
-            connected yet.
-          </p>
-
-          <Link
-            href="/wallet/transactions"
-            className="gold-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs font-bold"
-          >
-            <ArrowLeft size={18} />
-            Return to Transaction History
-          </Link>
-        </section>
       </main>
     );
   }
@@ -1262,7 +1254,6 @@ export default function TransactionDetailsPage() {
       }
     >
       <main className="app-page relative isolate min-h-[75vh] overflow-hidden px-4 pb-12 pt-5 sm:px-6">
-
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-32 -top-32 size-[400px] rounded-full blur-[130px]"
@@ -1284,25 +1275,26 @@ export default function TransactionDetailsPage() {
           className="relative mx-auto max-w-4xl space-y-6"
         >
 
-          {/* PAGE HEADER */}
+          {/* PREMIUM HEADER */}
 
           <header className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <Link
-                href="/wallet/transactions"
-                aria-label="Back to transaction history"
+                href="/wallet"
+                aria-label="Return to wallet"
+                onClick={() => void feedback("navigation")}
                 className="glass-button flex size-11 items-center justify-center rounded-xl"
               >
                 <ArrowLeft size={21} />
               </Link>
 
               <div>
-                <h1 className="text-lg font-bold sm:text-2xl">
-                  Transaction Details
+                <h1 className="text-xl font-bold">
+                  Transactions
                 </h1>
 
                 <p className="app-muted text-[11px]">
-                  Financial Record Center
+                  Premium Financial History
                 </p>
               </div>
             </div>
@@ -1310,7 +1302,7 @@ export default function TransactionDetailsPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                aria-label="Toggle privacy"
+                aria-label="Toggle financial privacy"
                 aria-pressed={privacy}
                 onClick={togglePrivacyMode}
                 className="glass-button flex size-10 items-center justify-center rounded-xl"
@@ -1351,40 +1343,157 @@ export default function TransactionDetailsPage() {
             </div>
           </header>
 
-          {privacy && (
-            <Notice
-              icon={EyeOff}
-              title="Financial Privacy Enabled"
-              color={colors.gold}
+          {/* FINANCIAL PRIVACY */}
+
+          {privacy ? (
+            <section
+              className="space-y-5 rounded-[26px] border p-8 text-center"
+              style={cardStyle}
             >
-              Amounts, identifiers, payment details
-              and summary copying are restricted
-              while privacy mode is enabled.
-            </Notice>
+              <EyeOff
+                size={45}
+                className="mx-auto"
+                style={{ color: colors.gold }}
+              />
+
+              <h2 className="text-sm font-bold">
+                Financial Privacy Enabled
+              </h2>
+
+              <p className="app-muted text-xs leading-relaxed">
+                Transaction records, amounts, identifiers,
+                statistics and search information are hidden.
+              </p>
+
+              <button
+                type="button"
+                onClick={togglePrivacyMode}
+                className="gold-button min-h-12 w-full rounded-xl text-xs font-bold"
+              >
+                Show Transaction History
+              </button>
+            </section>
+          ) : (
+            <HistoryWorkspace
+              key={auth.userId}
+              wallet={wallet}
+              currency={currency}
+              auth={auth}
+              ui={{
+                dark,
+                colors,
+                cardStyle,
+                animationsEnabled,
+                feedback,
+              }}
+            />
           )}
 
-          {/* ACCOUNT-SCOPED DETAILS */}
+          {/* FINANCIAL SECURITY */}
 
-          <TransactionDetailsWorkspace
-            key={`${auth.userId}:${transactionId}`}
-            transaction={record.transaction}
-            details={record.details}
-            receipt={record.receipt}
-            ui={{
-              dark,
-              privacy,
-              colors,
-              cardStyle,
-              animationsEnabled,
-              feedback,
-            }}
-          />
+          <section
+            className="space-y-5 rounded-[26px] border p-5"
+            style={cardStyle}
+          >
+            <div className="flex items-center gap-3">
+              <ShieldCheck
+                size={26}
+                style={{ color: colors.gold }}
+              />
+
+              <h2 className="text-sm font-bold">
+                Transaction Security
+              </h2>
+            </div>
+
+            <DetailRow
+              title="Account authentication"
+              value="Verified"
+              color={colors.green}
+            />
+
+            <DetailRow
+              title="Transaction details"
+              value="Demo navigation enabled"
+              color={colors.gold}
+            />
+
+            <DetailRow
+              title="Financial ledger"
+              value="Not connected"
+            />
+
+            <DetailRow
+              title="Payment reconciliation"
+              value="Unavailable"
+            />
+
+            <DetailRow
+              title="Verified financial audit trail"
+              value="Unavailable"
+            />
+
+            <Link
+              href="/profile/security"
+              onClick={() => void feedback("navigation")}
+              className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs"
+            >
+              <ShieldCheck size={18} />
+              Open Security Center
+              <ChevronRight size={16} />
+            </Link>
+          </section>
+
+          {/* FINANCIAL STATEMENTS */}
+
+          <section
+            className="space-y-4 rounded-[26px] border p-5"
+            style={cardStyle}
+          >
+            <div className="flex items-center gap-3">
+              <FileText
+                size={26}
+                style={{ color: colors.gold }}
+              />
+
+              <h2 className="text-sm font-bold">
+                Financial Statements
+              </h2>
+            </div>
+
+            <p className="app-muted text-xs leading-relaxed">
+              Official financial statements require
+              verified ledger records and secure
+              backend integration.
+            </p>
+
+            <button
+              type="button"
+              disabled
+              className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs opacity-40"
+            >
+              <FileText size={17} />
+              Export Official Statement
+              <LockKeyhole size={14} />
+            </button>
+          </section>
+
+          {/* RETURN TO WALLET */}
+
+          <Link
+            href="/wallet"
+            onClick={() => void feedback("navigation")}
+            className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl text-sm font-bold"
+          >
+            <Wallet size={21} />
+            Return to Wallet
+          </Link>
 
           {/* PREMIUM FOOTER */}
 
           <footer className="space-y-3 py-6 text-center">
-            <ShieldCheck
-              size={30}
+            <Receipt
+              size={32}
               className="mx-auto"
               style={{ color: colors.gold }}
             />
@@ -1397,27 +1506,11 @@ export default function TransactionDetailsPage() {
             </p>
 
             <p className="app-muted text-[10px]">
-              Advanced Transaction Details Center
+              Advanced Financial History Center
             </p>
 
-            <div className="flex justify-center gap-4">
-              <Link
-                href="/terms"
-                className="app-muted text-[10px] underline"
-              >
-                Terms
-              </Link>
-
-              <Link
-                href="/privacy"
-                className="app-muted text-[10px] underline"
-              >
-                Privacy
-              </Link>
-            </div>
-
             <p className="app-muted text-[10px]">
-              Transaction Details V{CONFIG.version}
+              Transaction History V2.0 · Demo Mode
             </p>
           </footer>
         </motion.div>
@@ -1427,4 +1520,4 @@ export default function TransactionDetailsPage() {
 }
 
 // END — SPL TRADEX PRO
-// TRANSACTION DETAILS CENTER V1.0
+// TRANSACTION HISTORY V2.0
