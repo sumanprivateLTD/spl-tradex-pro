@@ -2,7 +2,7 @@
 "use client";
 
 // SPL TRADEX PRO
-// ADVANCED SECURITY CENTER V1.2
+// ADVANCED SECURITY CENTER V1.3
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -43,13 +43,16 @@ import { useAppPreferences } from "@/context/AppPreferencesContext";
 // ==========================================
 
 const CONFIG = Object.freeze({
-  version: "1.2",
+  version: "1.3",
   passwordReady: false,
   mfaReady: false,
   devicesReady: true,
   recoveryReady: false,
   biometricsReady: false,
   activityReady: false,
+  sessionRefreshReady: true,
+  sessionMfaExpiryImplemented: false,
+  withdrawalMfaImplemented: false,
 });
 
 // ==========================================
@@ -83,6 +86,17 @@ function Status({ value, color }) {
     >
       {value}
     </span>
+  );
+}
+
+function SectionTitle({ children, gold }) {
+  return (
+    <h2
+      className="text-xs font-semibold uppercase tracking-widest"
+      style={{ color: gold }}
+    >
+      {children}
+    </h2>
   );
 }
 
@@ -351,7 +365,85 @@ function CheckRow({
 }
 
 // ==========================================
-// 07. MAIN SECURITY CENTER
+// 07. SESSION ACTION BUTTON
+// ==========================================
+
+function SessionAction({
+  icon: Icon,
+  title,
+  description,
+  loading,
+  disabled,
+  onClick,
+  gold,
+  primary = false,
+  animationsEnabled,
+}) {
+  return (
+    <motion.button
+      type="button"
+      disabled={disabled}
+      aria-busy={loading}
+      onClick={onClick}
+      whileTap={
+        animationsEnabled && !disabled
+          ? { scale: 0.98 }
+          : undefined
+      }
+      className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-opacity disabled:cursor-not-allowed disabled:opacity-50 ${
+        primary ? "gold-button" : "glass-button"
+      }`}
+      style={
+        primary
+          ? undefined
+          : {
+              borderColor: `${gold}35`,
+            }
+      }
+    >
+      <div
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl"
+        style={{
+          background: primary
+            ? "rgba(0,0,0,0.08)"
+            : `${gold}12`,
+          color: primary ? undefined : gold,
+        }}
+      >
+        {loading ? (
+          <LoaderCircle
+            size={22}
+            className="motion-safe:animate-spin"
+          />
+        ) : (
+          <Icon size={22} />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">
+          {loading ? "Please wait..." : title}
+        </p>
+
+        <p
+          className={`mt-1 text-[11px] leading-relaxed ${
+            primary ? "opacity-80" : "app-muted"
+          }`}
+        >
+          {description}
+        </p>
+      </div>
+
+      <ChevronRight
+        size={18}
+        className="shrink-0"
+      />
+    </motion.button>
+  );
+}
+
+// ==========================================
+// 08. MAIN SECURITY CENTER
 // ==========================================
 
 export default function SecurityCenterPage() {
@@ -365,13 +457,17 @@ export default function SecurityCenterPage() {
     feedback,
   } = useAppPreferences();
 
-  const [refreshing, setRefreshing] = useState(false);
+  const [operation, setOperation] = useState(null);
   const [message, setMessage] = useState(null);
   const [showAllEvents, setShowAllEvents] = useState(false);
+
+  const [lastManualSessionRefresh, setLastManualSessionRefresh] =
+    useState(null);
 
   const mounted = useRef(false);
   const operationLock = useRef(false);
   const accountRef = useRef(auth.userId);
+  const generationRef = useRef(0);
 
   const dark = preferences.theme === "dark";
   const privacyMode = preferences.privacyMode;
@@ -390,7 +486,7 @@ export default function SecurityCenterPage() {
   };
 
   // ========================================
-  // 08. VERIFIED ACCOUNT PROTECTION
+  // 09. VERIFIED ACCOUNT PROTECTION
   // ========================================
 
   const verified = Boolean(
@@ -400,13 +496,16 @@ export default function SecurityCenterPage() {
     auth.canAccessAccount &&
     auth.emailVerified &&
     auth.userId &&
+    auth.authenticatorEnabled === true &&
+    auth.mfaVerified === true &&
+    auth.assuranceLevel === "aal2" &&
     !auth.requiresMfa &&
     !auth.requiresEmailVerification &&
     !auth.recoveryMode
   );
 
   const busy = Boolean(
-    refreshing ||
+    operation ||
     auth.isBusy ||
     auth.isVerifying ||
     security.isBusy ||
@@ -420,8 +519,26 @@ export default function SecurityCenterPage() {
     !busy
   );
 
+  const canRefreshSession = Boolean(
+    canRefresh &&
+    CONFIG.sessionRefreshReady &&
+    typeof auth.refreshSession === "function"
+  );
+
+  const canRefreshSecurity = Boolean(
+    canRefresh &&
+    typeof security.refreshSecurity === "function"
+  );
+
+  const sessionRefreshing =
+    operation === "session";
+
+  const securityRefreshing =
+    operation === "security" ||
+    security.refreshing;
+
   // ========================================
-  // 09. SECURITY ASSESSMENT
+  // 10. SECURITY ASSESSMENT
   // ========================================
 
   const complete =
@@ -444,7 +561,9 @@ export default function SecurityCenterPage() {
     complete &&
     typeof security.mfaEnabled === "boolean"
       ? security.mfaEnabled
-      : null;
+      : auth.authenticatorEnabled === true
+        ? true
+        : null;
 
   const mfaStatus =
     mfaEnabled === true
@@ -467,7 +586,7 @@ export default function SecurityCenterPage() {
       : "Unavailable";
 
   // ========================================
-  // 10. DEVICE INFORMATION
+  // 11. DEVICE INFORMATION
   // ========================================
 
   const device = security.device;
@@ -500,7 +619,7 @@ export default function SecurityCenterPage() {
       : null;
 
   // ========================================
-  // 11. LOCAL SECURITY ACTIVITY
+  // 12. LOCAL SECURITY ACTIVITY
   // ========================================
 
   const events = Array.isArray(security.events)
@@ -523,7 +642,7 @@ export default function SecurityCenterPage() {
     : events.slice(0, 5);
 
   // ========================================
-  // 12. LIFECYCLE PROTECTION
+  // 13. LIFECYCLE PROTECTION
   // ========================================
 
   useEffect(() => {
@@ -531,14 +650,17 @@ export default function SecurityCenterPage() {
 
     return () => {
       mounted.current = false;
+      generationRef.current += 1;
     };
   }, []);
 
   useEffect(() => {
     accountRef.current = auth.userId;
+    generationRef.current += 1;
 
     setMessage(null);
     setShowAllEvents(false);
+    setLastManualSessionRefresh(null);
   }, [auth.userId]);
 
   useEffect(() => {
@@ -549,13 +671,17 @@ export default function SecurityCenterPage() {
   }, [privacyMode]);
 
   // ========================================
-  // 13. REFRESH SECURITY SNAPSHOT
+  // 14. SECURE REFRESH OPERATIONS
   // ========================================
 
-  async function handleRefresh() {
+  async function runRefresh(kind) {
+    const sessionOperation = kind === "session";
+
     if (
-      !canRefresh ||
-      operationLock.current
+      operationLock.current ||
+      (sessionOperation
+        ? !canRefreshSession
+        : !canRefreshSecurity)
     ) {
       return;
     }
@@ -563,22 +689,76 @@ export default function SecurityCenterPage() {
     operationLock.current = true;
 
     const requestedUserId = auth.userId;
+    const generation = generationRef.current;
 
-    setRefreshing(true);
+    const isCurrent = () =>
+      mounted.current &&
+      accountRef.current === requestedUserId &&
+      generationRef.current === generation;
+
+    setOperation(kind);
     setMessage(null);
 
     try {
+      // ====================================
+      // ACTUAL AUTHENTICATION TOKEN REFRESH
+      // ====================================
+
+      if (sessionOperation) {
+        const result = await auth.refreshSession();
+
+        if (!isCurrent()) return;
+
+        if (result?.success !== true) {
+          throw new Error("Session refresh failed");
+        }
+
+        // The token refresh may succeed even
+        // if subsequent identity verification fails.
+
+        if (
+          result.requiresSecurityRefresh === true ||
+          result.identityVerified !== true ||
+          result.accountAccessConfirmed !== true ||
+          result.verification?.success !== true
+        ) {
+          setMessage({
+            type: "warning",
+            text:
+              "Authentication refresh completed, but secure account access could not be confirmed. Follow any verification instructions before continuing.",
+          });
+
+          return;
+        }
+
+        // Local display timestamp only.
+        // Never used for MFA authorization.
+
+        setLastManualSessionRefresh(
+          new Date().toISOString()
+        );
+
+        setMessage({
+          type: "success",
+          text:
+            "Authentication session refreshed successfully. This is not a new Authenticator verification.",
+        });
+
+        void feedback("success");
+
+        return;
+      }
+
+      // ====================================
+      // SECURITY INFORMATION REFRESH
+      // ====================================
+
       const result =
         await security.refreshSecurity({
           silent: false,
         });
 
-      if (
-        !mounted.current ||
-        accountRef.current !== requestedUserId
-      ) {
-        return;
-      }
+      if (!isCurrent()) return;
 
       if (result?.success !== true) {
         throw new Error("Security refresh failed");
@@ -587,7 +767,8 @@ export default function SecurityCenterPage() {
       if (result.data?.complete !== true) {
         setMessage({
           type: "warning",
-          text: "Security information was refreshed, but some details remain unavailable.",
+          text:
+            "Security information refreshed, but some details remain unavailable.",
         });
 
         return;
@@ -595,21 +776,26 @@ export default function SecurityCenterPage() {
 
       setMessage({
         type: "success",
-        text: "Security information refreshed successfully.",
+        text:
+          "Security information refreshed successfully.",
       });
 
       void feedback("success");
 
     } catch {
-      if (
-        mounted.current &&
-        accountRef.current === requestedUserId
-      ) {
-        setMessage({
-          type: "error",
-          text: "Unable to refresh security information. Please try again.",
-        });
+      if (!isCurrent()) return;
 
+      setMessage({
+        type: "error",
+        text: sessionOperation
+          ? "Unable to confirm session refresh. Check your connection and account status."
+          : "Unable to refresh security information. Please try again.",
+      });
+
+      // AuthContext already handles feedback
+      // for authentication operation failures.
+
+      if (!sessionOperation) {
         void feedback("error");
       }
 
@@ -617,13 +803,21 @@ export default function SecurityCenterPage() {
       operationLock.current = false;
 
       if (mounted.current) {
-        setRefreshing(false);
+        setOperation(null);
       }
     }
   }
 
+  function handleSessionRefresh() {
+    return runRefresh("session");
+  }
+
+  function handleSecurityRefresh() {
+    return runRefresh("security");
+  }
+
   // ========================================
-  // 14. SECURITY FEATURE DIRECTORY
+  // 15. SECURITY FEATURE DIRECTORY
   // ========================================
 
   const features = [
@@ -641,7 +835,7 @@ export default function SecurityCenterPage() {
       icon: Fingerprint,
       title: "Two-Factor Authentication",
       description:
-        "Manage authenticator-based account protection.",
+        "Mandatory authenticator-based account protection.",
       href: "/profile/security/mfa",
       ready: CONFIG.mfaReady,
       status: mfaStatus,
@@ -682,7 +876,7 @@ export default function SecurityCenterPage() {
       icon: History,
       title: "Security Activity",
       description:
-        "Review account security events and future verified audit records.",
+        "Review local account security events.",
       href: "/profile/security/activity",
       ready: CONFIG.activityReady,
       status: "Local activity only",
@@ -691,7 +885,7 @@ export default function SecurityCenterPage() {
   ];
 
   // ========================================
-  // 15. SECURITY RECOMMENDATIONS
+  // 16. SECURITY RECOMMENDATIONS
   // ========================================
 
   const checks = [
@@ -706,9 +900,7 @@ export default function SecurityCenterPage() {
       description:
         mfaEnabled === true
           ? "An authenticator factor is enabled."
-          : mfaEnabled === false
-            ? "Enable authenticator protection when management becomes available."
-            : "Authenticator status could not be confirmed.",
+          : "Authenticator status could not be confirmed.",
       completed: mfaEnabled === true,
     },
     {
@@ -716,8 +908,10 @@ export default function SecurityCenterPage() {
       description:
         assurance === "AAL2"
           ? "The current session has MFA assurance."
-          : "The current session does not have confirmed AAL2 assurance.",
-      completed: assurance === "AAL2",
+          : "AAL2 assurance could not be confirmed.",
+      completed:
+        assurance === "AAL2" &&
+        auth.mfaVerified === true,
     },
     {
       title: "Secure browser connection",
@@ -730,7 +924,7 @@ export default function SecurityCenterPage() {
   ];
 
   // ========================================
-  // 16. LOADING SCREEN
+  // 17. LOADING SCREEN
   // ========================================
 
   if (
@@ -770,7 +964,7 @@ export default function SecurityCenterPage() {
   }
 
   // ========================================
-  // 17. PROTECTED ACCOUNT FALLBACK
+  // 18. PROTECTED ACCOUNT FALLBACK
   // ========================================
 
   if (!verified) {
@@ -807,7 +1001,7 @@ export default function SecurityCenterPage() {
   }
 
   // ========================================
-  // 18. PREMIUM SECURITY INTERFACE
+  // 19. PREMIUM SECURITY INTERFACE
   // ========================================
 
   return (
@@ -866,15 +1060,15 @@ export default function SecurityCenterPage() {
             <button
               type="button"
               aria-label="Refresh security information"
-              disabled={!canRefresh}
-              onClick={handleRefresh}
+              disabled={!canRefreshSecurity}
+              onClick={handleSecurityRefresh}
               className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
               style={{ color: gold }}
             >
               <RefreshCw
                 size={19}
                 className={
-                  refreshing || security.refreshing
+                  securityRefreshing
                     ? "motion-safe:animate-spin"
                     : ""
                 }
@@ -910,7 +1104,7 @@ export default function SecurityCenterPage() {
                   ? "alert"
                   : "status"
               }
-              className="rounded-2xl border p-4 text-xs leading-relaxed"
+              className="flex items-start gap-3 rounded-2xl border p-4 text-xs leading-relaxed"
               style={{
                 color:
                   message.type === "error"
@@ -921,7 +1115,19 @@ export default function SecurityCenterPage() {
                 borderColor: `${gold}30`,
               }}
             >
-              {message.text}
+              {message.type === "success" ? (
+                <CheckCircle2
+                  size={19}
+                  className="shrink-0"
+                />
+              ) : (
+                <AlertCircle
+                  size={19}
+                  className="shrink-0"
+                />
+              )}
+
+              <p>{message.text}</p>
             </div>
           )}
 
@@ -1031,12 +1237,9 @@ export default function SecurityCenterPage() {
           {/* SECURITY OVERVIEW */}
 
           <section className="space-y-4">
-            <h2
-              className="text-xs font-semibold uppercase tracking-widest"
-              style={{ color: gold }}
-            >
+            <SectionTitle gold={gold}>
               Security Overview
-            </h2>
+            </SectionTitle>
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <OverviewCard
@@ -1067,12 +1270,9 @@ export default function SecurityCenterPage() {
                 icon={LockKeyhole}
                 title="Session assurance"
                 value={assurance}
-                description={
-                  assurance === "AAL2"
-                    ? "MFA verified session"
-                    : "Authentication assurance level"
-                }
+                description="Authentication assurance level"
                 gold={gold}
+                color={green}
                 cardStyle={cardStyle}
               />
 
@@ -1088,17 +1288,173 @@ export default function SecurityCenterPage() {
             </div>
           </section>
 
-          {/* NEW DEVICES & SESSIONS SHORTCUT */}
+          {/* ACTUAL SESSION MANAGEMENT */}
+
+          <section
+            className="relative space-y-5 overflow-hidden rounded-[28px] border p-5"
+            style={{
+              ...cardStyle,
+              background: dark
+                ? "linear-gradient(145deg,#292218,#191a1d 70%)"
+                : "linear-gradient(145deg,#fff7e3,#ffffff 70%)",
+            }}
+          >
+            <div className="flex items-start gap-4">
+              <div
+                className="flex size-14 shrink-0 items-center justify-center rounded-2xl border"
+                style={{
+                  background: `${gold}12`,
+                  borderColor: `${gold}30`,
+                  color: gold,
+                }}
+              >
+                <ShieldCheck size={29} />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <SectionTitle gold={gold}>
+                  Authentication Protection
+                </SectionTitle>
+
+                <h2 className="mt-2 text-lg font-bold">
+                  Session Security
+                </h2>
+
+                <p className="app-muted mt-2 text-xs leading-relaxed">
+                  Manage your current authentication
+                  session and refresh account security.
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="space-y-4 rounded-2xl border p-4"
+              style={{ borderColor: `${gold}25` }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="app-muted text-xs">
+                  Authentication level
+                </span>
+
+                <Status
+                  value={assurance}
+                  color={green}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="app-muted text-xs">
+                  Authenticator assurance
+                </span>
+
+                <Status
+                  value={
+                    auth.mfaVerified
+                      ? "Verified"
+                      : "Not confirmed"
+                  }
+                  color={
+                    auth.mfaVerified
+                      ? green
+                      : warning
+                  }
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="app-muted text-xs">
+                  Account session
+                </span>
+
+                <Status
+                  value="Authenticated"
+                  color={green}
+                />
+              </div>
+            </div>
+
+            <SessionAction
+              icon={RefreshCw}
+              title="Refresh Session"
+              description="Refresh your authentication token and confirm account access."
+              loading={sessionRefreshing}
+              disabled={!canRefreshSession}
+              onClick={handleSessionRefresh}
+              gold={gold}
+              primary={true}
+              animationsEnabled={animationsEnabled}
+            />
+
+            <SessionAction
+              icon={ShieldCheck}
+              title="Refresh Security Information"
+              description="Reload your security assessment and available protection details."
+              loading={securityRefreshing}
+              disabled={!canRefreshSecurity}
+              onClick={handleSecurityRefresh}
+              gold={gold}
+              animationsEnabled={animationsEnabled}
+            />
+
+            <div
+              className="flex items-start gap-3 rounded-xl border p-4"
+              style={{
+                borderColor: `${gold}25`,
+                background: `${gold}08`,
+              }}
+            >
+              <Clock3
+                size={21}
+                className="shrink-0"
+                style={{ color: gold }}
+              />
+
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="app-muted text-[11px]">
+                  Last confirmed manual session refresh
+                </p>
+
+                <p className="break-words text-xs font-semibold">
+                  {privacyMode
+                    ? "Hidden"
+                    : lastManualSessionRefresh
+                      ? formatDate(lastManualSessionRefresh)
+                      : "Not recorded on this page"}
+                </p>
+
+                <p className="app-muted text-[10px] leading-relaxed">
+                  This is a local display timestamp,
+                  not a server audit record or
+                  Authenticator verification timestamp.
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="flex items-start gap-3 rounded-xl border p-3"
+              style={{ borderColor: `${gold}25` }}
+            >
+              <AlertCircle
+                size={19}
+                className="shrink-0"
+                style={{ color: warning }}
+              />
+
+              <p className="app-muted text-[11px] leading-relaxed">
+                Refreshing your session is not the
+                same as verifying a new Authenticator
+                code. The 24-hour MFA expiry policy
+                is not yet active.
+              </p>
+            </div>
+          </section>
+
+          {/* DEVICES & SESSIONS */}
 
           {CONFIG.devicesReady && (
             <section
               className="relative space-y-5 overflow-hidden rounded-[28px] border p-5"
-              style={{
-                ...cardStyle,
-                background: dark
-                  ? "linear-gradient(145deg,#292218,#191a1d 70%)"
-                  : "linear-gradient(145deg,#fff7e3,#ffffff 70%)",
-              }}
+              style={cardStyle}
             >
               <div className="flex items-start gap-4">
                 <motion.div
@@ -1125,12 +1481,9 @@ export default function SecurityCenterPage() {
                 </motion.div>
 
                 <div className="min-w-0 flex-1">
-                  <p
-                    className="text-[10px] font-semibold uppercase tracking-widest"
-                    style={{ color: gold }}
-                  >
-                    Session Management
-                  </p>
+                  <SectionTitle gold={gold}>
+                    Device Management
+                  </SectionTitle>
 
                   <h2 className="mt-2 text-lg font-bold">
                     Devices & Sessions
@@ -1144,41 +1497,23 @@ export default function SecurityCenterPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div
-                  className="space-y-3 rounded-xl border p-3"
-                  style={{ borderColor: `${gold}25` }}
-                >
-                  <Globe
-                    size={21}
-                    style={{ color: gold }}
-                  />
+                <OverviewCard
+                  icon={Globe}
+                  title="Current browser"
+                  value={browser}
+                  description="Locally detected browser"
+                  gold={gold}
+                  cardStyle={cardStyle}
+                />
 
-                  <p className="app-muted text-[10px]">
-                    Current browser
-                  </p>
-
-                  <p className="break-words text-sm font-semibold">
-                    {browser}
-                  </p>
-                </div>
-
-                <div
-                  className="space-y-3 rounded-xl border p-3"
-                  style={{ borderColor: `${gold}25` }}
-                >
-                  <Monitor
-                    size={21}
-                    style={{ color: gold }}
-                  />
-
-                  <p className="app-muted text-[10px]">
-                    Operating system
-                  </p>
-
-                  <p className="break-words text-sm font-semibold">
-                    {operatingSystem}
-                  </p>
-                </div>
+                <OverviewCard
+                  icon={Monitor}
+                  title="Operating system"
+                  value={operatingSystem}
+                  description="Locally detected system"
+                  gold={gold}
+                  cardStyle={cardStyle}
+                />
               </div>
 
               <div
@@ -1285,12 +1620,9 @@ export default function SecurityCenterPage() {
 
           <section className="space-y-4">
             <div>
-              <h2
-                className="text-xs font-semibold uppercase tracking-widest"
-                style={{ color: gold }}
-              >
+              <SectionTitle gold={gold}>
                 Security Management
-              </h2>
+              </SectionTitle>
 
               <p className="app-muted mt-2 text-xs">
                 Manage account authentication and protection.
@@ -1434,7 +1766,7 @@ export default function SecurityCenterPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setShowAllEvents(!showAllEvents);
+                  setShowAllEvents((current) => !current);
                   void feedback("click");
                 }}
                 className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
@@ -1521,21 +1853,21 @@ export default function SecurityCenterPage() {
 
           <button
             type="button"
-            disabled={!canRefresh}
-            onClick={handleRefresh}
+            disabled={!canRefreshSecurity}
+            onClick={handleSecurityRefresh}
             className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold disabled:opacity-40"
             style={{ color: gold }}
           >
             <RefreshCw
               size={19}
               className={
-                refreshing || security.refreshing
+                securityRefreshing
                   ? "motion-safe:animate-spin"
                   : ""
               }
             />
 
-            {refreshing || security.refreshing
+            {securityRefreshing
               ? "Refreshing security..."
               : "Refresh Security Information"}
           </button>
@@ -1617,5 +1949,5 @@ export default function SecurityCenterPage() {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED SECURITY CENTER V1.2
+// ADVANCED SECURITY CENTER V1.3
 // ==========================================
