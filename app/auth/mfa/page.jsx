@@ -4,7 +4,7 @@
 // ==========================================
 // SPL TRADEX PRO
 // PREMIUM AUTHENTICATOR SECURITY CENTER
-// VERSION 2.0
+// VERSION 2.1
 // MANDATORY SUPABASE TOTP
 // ==========================================
 
@@ -17,11 +17,7 @@ import {
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
-import {
-  motion,
-  MotionConfig,
-} from "motion/react";
+import { motion, MotionConfig } from "motion/react";
 
 import {
   ShieldCheck,
@@ -52,40 +48,26 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
-
-import {
-  useAppPreferences,
-} from "@/context/AppPreferencesContext";
-
-import {
-  mfaEnrollmentEngine,
-} from "@/lib/mfa-enrollment-engine";
+import { useAppPreferences } from "@/context/AppPreferencesContext";
+import { mfaEnrollmentEngine } from "@/lib/mfa-enrollment-engine";
 
 // ==========================================
-// 01. PAGE CONFIGURATION
+// 01. CONFIGURATION
 // ==========================================
 
 const MFA_PAGE_CONFIG = Object.freeze({
-  version: 2,
-
+  version: "2.1",
   mandatory: true,
-
   codeLength: 6,
-
   homePath: "/",
-
   loginPath: "/login",
-
   verificationPath: "/verify-email",
-
   recoveryPath: "/reset-password",
-
-  authenticatorName:
-    "SPL Tradex Pro Authenticator",
+  authenticatorName: "SPL Tradex Pro Authenticator",
 });
 
 // ==========================================
-// 02. UTILITY FUNCTIONS
+// 02. UTILITIES
 // ==========================================
 
 function formatCountdown(milliseconds) {
@@ -94,40 +76,24 @@ function formatCountdown(milliseconds) {
     Math.ceil(milliseconds / 1000)
   );
 
-  const minutes = Math.floor(
-    seconds / 60
-  );
-
-  const remainder = seconds % 60;
-
   return (
-    String(minutes).padStart(2, "0") +
+    String(Math.floor(seconds / 60)).padStart(2, "0") +
     ":" +
-    String(remainder).padStart(2, "0")
+    String(seconds % 60).padStart(2, "0")
   );
 }
 
 function maskEmail(value) {
   const email = String(value || "");
-
   const index = email.lastIndexOf("@");
 
-  if (index <= 0) {
-    return "••••••";
-  }
+  if (index <= 0) return "••••••";
 
-  return (
-    email.slice(0, 1) +
-    "••••" +
-    email.slice(index)
-  );
+  return email.slice(0, 1) + "••••" + email.slice(index);
 }
 
 function getErrorMessage(result, fallback) {
-  return (
-    result?.error?.message ||
-    fallback
-  );
+  return result?.error?.message || fallback;
 }
 
 // ==========================================
@@ -148,16 +114,14 @@ function SecurityBackground({ dark }) {
       <div
         className="absolute -left-40 -top-40 size-[420px] rounded-full blur-[140px]"
         style={{
-          background:
-            "rgba(212,175,55,0.12)",
+          background: "rgba(212,175,55,0.12)",
         }}
       />
 
       <div
         className="absolute -bottom-40 -right-40 size-[420px] rounded-full blur-[140px]"
         style={{
-          background:
-            "rgba(212,175,55,0.09)",
+          background: "rgba(212,175,55,0.09)",
         }}
       />
 
@@ -165,10 +129,8 @@ function SecurityBackground({ dark }) {
         className="absolute inset-0"
         style={{
           opacity: 0.025,
-
           backgroundImage:
             "linear-gradient(#b99543 1px,transparent 1px),linear-gradient(90deg,#b99543 1px,transparent 1px)",
-
           backgroundSize: "44px 44px",
         }}
       />
@@ -177,7 +139,7 @@ function SecurityBackground({ dark }) {
 }
 
 // ==========================================
-// 04. PREMIUM BRAND IDENTITY
+// 04. BRAND IDENTITY
 // ==========================================
 
 function SecurityBrand({ gold }) {
@@ -188,17 +150,11 @@ function SecurityBrand({ gold }) {
         style={{
           background:
             "linear-gradient(145deg,#fff0ae,#d4af37,#94651d)",
-
           borderColor: "#e8c878",
-
-          boxShadow:
-            "0 12px 40px rgba(212,175,55,0.25)",
+          boxShadow: "0 12px 40px rgba(212,175,55,0.25)",
         }}
       >
-        <ChartCandlestick
-          size={40}
-          color="#17130b"
-        />
+        <ChartCandlestick size={40} color="#17130b" />
       </div>
 
       <h1
@@ -216,7 +172,7 @@ function SecurityBrand({ gold }) {
 }
 
 // ==========================================
-// 05. SECURITY STATUS MESSAGE
+// 05. SECURITY MESSAGE
 // ==========================================
 
 function SecurityMessage({
@@ -237,15 +193,10 @@ function SecurityMessage({
 
   return (
     <div
-      role={
-        type === "error"
-          ? "alert"
-          : "status"
-      }
+      role={type === "error" ? "alert" : "status"}
       className="flex items-start gap-3 rounded-2xl border p-4"
       style={{
         background: `${color}09`,
-
         borderColor: `${color}35`,
       }}
     >
@@ -263,7 +214,7 @@ function SecurityMessage({
 }
 
 // ==========================================
-// 06. SECURITY PROGRESS INDICATOR
+// 06. SECURITY PROGRESS
 // ==========================================
 
 function SecurityProgress({
@@ -309,14 +260,10 @@ function SecurityProgress({
               <div
                 className="flex size-12 items-center justify-center rounded-2xl border"
                 style={{
-                  color: step.done
-                    ? "#10b981"
-                    : gold,
-
+                  color: step.done ? "#10b981" : gold,
                   background: step.done
                     ? "#10b98110"
                     : `${gold}08`,
-
                   borderColor: step.done
                     ? "#10b98135"
                     : `${gold}35`,
@@ -348,7 +295,7 @@ function SecurityProgress({
 }
 
 // ==========================================
-// 07. SIX-DIGIT TOTP INPUT
+// 07. AUTHENTICATOR CODE INPUT
 // ==========================================
 
 function AuthenticatorCodeInput({
@@ -390,12 +337,8 @@ function AuthenticatorCodeInput({
         aria-label="Six-digit authenticator code"
         className="app-input min-h-[70px] w-full rounded-2xl text-center text-3xl font-bold tracking-[0.35em] tabular-nums"
         style={{
-          background: dark
-            ? "#101113"
-            : "#ffffff",
-
+          background: dark ? "#101113" : "#ffffff",
           borderColor: `${gold}45`,
-
           color: gold,
         }}
       />
@@ -417,7 +360,7 @@ function AuthenticatorCodeInput({
 }
 
 // ==========================================
-// 08. SECURITY INFORMATION ITEM
+// 08. SECURITY FEATURE
 // ==========================================
 
 function SecurityFeature({
@@ -432,9 +375,7 @@ function SecurityFeature({
         className="flex size-12 shrink-0 items-center justify-center rounded-2xl border"
         style={{
           background: `${gold}08`,
-
           borderColor: `${gold}30`,
-
           color: gold,
         }}
       >
@@ -455,12 +396,230 @@ function SecurityFeature({
 }
 
 // ==========================================
-// 09. MAIN MFA PAGE
+// 09. PREMIUM MANUAL SETUP KEY
+// NEW VERSION 2.1
+// ==========================================
+
+function ManualSetupKey({
+  enrollment,
+  showSecret,
+  onToggle,
+  onCopy,
+  copied,
+  privacyMode,
+  busy,
+  remainingMs,
+  dark,
+  gold,
+}) {
+  const expired = remainingMs <= 0;
+
+  const disabled = Boolean(
+    privacyMode ||
+    busy ||
+    expired ||
+    !enrollment?.secret
+  );
+
+  const visible = Boolean(
+    showSecret &&
+    !privacyMode &&
+    !expired &&
+    enrollment?.secret
+  );
+
+  const copyDisabled = disabled || !visible;
+
+  const accent = dark ? "#efc872" : "#805711";
+
+  const successColor = dark
+    ? "#34d399"
+    : "#047857";
+
+  return (
+    <div
+      className="space-y-4 rounded-2xl border p-4"
+      style={{
+        background: `${gold}05`,
+        borderColor: `${gold}35`,
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <KeyRound
+            size={19}
+            className="shrink-0"
+            style={{ color: accent }}
+          />
+
+          <h3 className="text-sm font-semibold">
+            Manual setup key
+          </h3>
+        </div>
+
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={
+            visible
+              ? "Hide setup key"
+              : "Show setup key"
+          }
+          aria-pressed={visible}
+          aria-controls="manual-setup-key"
+          onClick={onToggle}
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          style={{
+            color: accent,
+            background: dark
+              ? "#332a19"
+              : "#f6ecd7",
+            borderColor: dark
+              ? "#806331"
+              : "#d5b777",
+            outlineColor: accent,
+          }}
+        >
+          {visible ? (
+            <EyeOff
+              size={18}
+              strokeWidth={2}
+              style={{
+                display: "block",
+                flexShrink: 0,
+                color: accent,
+              }}
+            />
+          ) : (
+            <Eye
+              size={18}
+              strokeWidth={2}
+              style={{
+                display: "block",
+                flexShrink: 0,
+                color: accent,
+              }}
+            />
+          )}
+
+          <span>
+            {visible ? "Hide key" : "Show key"}
+          </span>
+        </button>
+      </div>
+
+      <div
+        id="manual-setup-key"
+        className="min-w-0 select-none break-all rounded-xl border p-4 text-center font-mono text-sm leading-relaxed"
+        style={{
+          background: dark
+            ? "#101113"
+            : "#ffffff",
+          borderColor: `${gold}30`,
+          color: accent,
+        }}
+      >
+        {visible
+          ? enrollment.secret
+          : "•••• •••• •••• ••••"}
+      </div>
+
+      <button
+        type="button"
+        disabled={copyDisabled}
+        onClick={onCopy}
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-all duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+        style={{
+          color: copied && visible
+            ? successColor
+            : accent,
+
+          background: copied && visible
+            ? dark
+              ? "#10372a"
+              : "#ecfdf5"
+            : dark
+              ? "#272218"
+              : "#faf3e4",
+
+          borderColor: copied && visible
+            ? "#10b981"
+            : `${gold}60`,
+        }}
+      >
+        {copied && visible ? (
+          <Check size={19} strokeWidth={2.5} />
+        ) : (
+          <Copy size={18} strokeWidth={2} />
+        )}
+
+        <span aria-live="polite">
+          {copied && visible
+            ? "Setup key copied"
+            : "Copy setup key"}
+        </span>
+      </button>
+
+      <p className="app-muted text-xs leading-relaxed">
+        {privacyMode
+          ? "Disable privacy mode to reveal your setup key."
+          : expired
+            ? "Setup expired. Restart authenticator setup."
+            : !visible
+              ? "Tap Show key to reveal and copy your setup key."
+              : copied
+                ? "Setup key copied. Paste it into your authenticator."
+                : "Copy the key and add it to Google Authenticator."}
+      </p>
+
+      <div
+        className="space-y-2 rounded-xl border p-3"
+        style={{
+          background: `${gold}05`,
+          borderColor: `${gold}20`,
+        }}
+      >
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="app-muted">
+            Account name
+          </span>
+
+          <span
+            className="font-semibold"
+            style={{ color: accent }}
+          >
+            SPL Tradex Pro
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="app-muted">
+            Key type
+          </span>
+
+          <span
+            className="font-semibold"
+            style={{ color: accent }}
+          >
+            Time based
+          </span>
+        </div>
+      </div>
+
+      <p className="app-muted text-[11px] leading-relaxed">
+        Clear your clipboard after pasting the setup key.
+        Never share this key with anyone.
+      </p>
+    </div>
+  );
+}
+
+// ==========================================
+// 10. MAIN AUTHENTICATOR PAGE
 // ==========================================
 
 export default function MfaPage() {
   const router = useRouter();
-
   const auth = useAuth();
 
   const {
@@ -471,55 +630,30 @@ export default function MfaPage() {
     feedback,
   } = useAppPreferences();
 
-  const [security, setSecurity] =
-    useState(null);
-
-  const [enrollment, setEnrollment] =
-    useState(null);
-
-  const [selectedFactor, setSelectedFactor] =
-    useState("");
-
-  const [code, setCode] =
-    useState("");
-
-  const [operation, setOperation] =
-    useState(null);
-
-  const [error, setError] =
-    useState("");
-
-  const [notice, setNotice] =
-    useState("");
-
-  const [showSecret, setShowSecret] =
-    useState(false);
-
-  const [copied, setCopied] =
-    useState(false);
-
-  const [remainingMs, setRemainingMs] =
-    useState(0);
-
-  const [verified, setVerified] =
-    useState(false);
+  const [security, setSecurity] = useState(null);
+  const [enrollment, setEnrollment] = useState(null);
+  const [selectedFactor, setSelectedFactor] = useState("");
+  const [code, setCode] = useState("");
+  const [operation, setOperation] = useState(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [showSecret, setShowSecret] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [remainingMs, setRemainingMs] = useState(0);
+  const [verified, setVerified] = useState(false);
+  const [qrFailed, setQrFailed] = useState(false);
 
   const mountedRef = useRef(false);
-
   const lockRef = useRef(false);
-
   const generationRef = useRef(0);
-
   const accountRef = useRef(null);
-
   const copyTimerRef = useRef(null);
+  const copyGenerationRef = useRef(0);
 
   const authRef = useRef(auth);
-
   const feedbackRef = useRef(feedback);
 
-  const dark =
-    preferences.theme === "dark";
+  const dark = preferences.theme === "dark";
 
   const gold = dark
     ? "#efc872"
@@ -528,10 +662,11 @@ export default function MfaPage() {
   const privacyMode =
     preferences.privacyMode === true;
 
-  const busy =
+  const busy = Boolean(
     operation !== null ||
     auth.isBusy ||
-    auth.isVerifying;
+    auth.isVerifying
+  );
 
   const accountReady = Boolean(
     auth.ready &&
@@ -543,7 +678,7 @@ export default function MfaPage() {
   );
 
   // ========================================
-  // 10. KEEP CURRENT AUTH REFERENCES
+  // 11. CURRENT AUTH REFERENCES
   // ========================================
 
   useEffect(() => {
@@ -555,31 +690,34 @@ export default function MfaPage() {
   }, [feedback]);
 
   // ========================================
-  // 11. CLEAR SENSITIVE INFORMATION
+  // 12. SECRET VISIBILITY PROTECTION
   // ========================================
 
-  const clearSensitive = useCallback(() => {
-    mfaEnrollmentEngine.clearMemory();
-
-    setEnrollment(null);
-
-    setCode("");
+  const hideSecret = useCallback(() => {
+    copyGenerationRef.current += 1;
 
     setShowSecret(false);
-
     setCopied(false);
-
-    setRemainingMs(0);
 
     if (copyTimerRef.current !== null) {
       clearTimeout(copyTimerRef.current);
-
       copyTimerRef.current = null;
     }
   }, []);
 
+  const clearSensitive = useCallback(() => {
+    mfaEnrollmentEngine.clearMemory();
+
+    hideSecret();
+
+    setEnrollment(null);
+    setCode("");
+    setRemainingMs(0);
+    setQrFailed(false);
+  }, [hideSecret]);
+
   // ========================================
-  // 12. SECURE PAGE LIFECYCLE
+  // 13. SECURE PAGE LIFECYCLE
   // ========================================
 
   useEffect(() => {
@@ -587,17 +725,18 @@ export default function MfaPage() {
 
     function handlePageHide() {
       generationRef.current += 1;
+      lockRef.current = false;
 
       clearSensitive();
+
+      setOperation(null);
+      setSecurity(null);
+      setVerified(false);
     }
 
     function handleVisibility() {
-      if (
-        document.visibilityState === "hidden"
-      ) {
-        setShowSecret(false);
-
-        setCopied(false);
+      if (document.visibilityState === "hidden") {
+        hideSecret();
       }
     }
 
@@ -615,7 +754,7 @@ export default function MfaPage() {
       mountedRef.current = false;
 
       generationRef.current += 1;
-
+      copyGenerationRef.current += 1;
       lockRef.current = false;
 
       mfaEnrollmentEngine.clearMemory();
@@ -634,56 +773,48 @@ export default function MfaPage() {
         handleVisibility
       );
     };
-  }, [clearSensitive]);
+  }, [clearSensitive, hideSecret]);
 
   // ========================================
-  // 13. ACCOUNT CHANGE PROTECTION
+  // 14. ACCOUNT CHANGE PROTECTION
   // ========================================
 
   useEffect(() => {
     const userId = auth.userId ?? null;
 
-    if (
-      accountRef.current !== userId
-    ) {
+    if (accountRef.current !== userId) {
       accountRef.current = userId;
 
       generationRef.current += 1;
-
       lockRef.current = false;
 
       clearSensitive();
 
       setSecurity(null);
-
       setSelectedFactor("");
-
       setVerified(false);
-
       setOperation(null);
-
       setError("");
-
       setNotice("");
     }
   }, [auth.userId, clearSensitive]);
 
   useEffect(() => {
     if (privacyMode) {
-      setShowSecret(false);
-
-      setCopied(false);
+      hideSecret();
     }
-  }, [privacyMode]);
+  }, [privacyMode, hideSecret]);
+
+  useEffect(() => {
+    setQrFailed(false);
+  }, [enrollment?.factorId]);
 
   // ========================================
-  // 14. ENROLLMENT COUNTDOWN
+  // 15. ENROLLMENT COUNTDOWN
   // ========================================
 
   useEffect(() => {
-    if (!enrollment?.expiresAt) {
-      return;
-    }
+    if (!enrollment?.expiresAt) return;
 
     function updateCountdown() {
       const remaining = Math.max(
@@ -696,6 +827,7 @@ export default function MfaPage() {
       if (remaining <= 0) {
         clearSensitive();
 
+        setSecurity(null);
         setNotice("");
 
         setError(
@@ -711,16 +843,11 @@ export default function MfaPage() {
       1000
     );
 
-    return () => {
-      clearInterval(timer);
-    };
-  }, [
-    enrollment,
-    clearSensitive,
-  ]);
+    return () => clearInterval(timer);
+  }, [enrollment, clearSensitive]);
 
   // ========================================
-  // 15. SECURE OPERATION RUNNER
+  // 16. SECURE OPERATION RUNNER
   // ========================================
 
   const runOperation = useCallback(
@@ -734,22 +861,16 @@ export default function MfaPage() {
 
       lockRef.current = true;
 
-      const generation =
-        generationRef.current;
-
-      const userId =
-        authRef.current.userId;
+      const generation = generationRef.current;
+      const userId = authRef.current.userId;
 
       const isCurrent = () =>
         mountedRef.current &&
-        generation ===
-          generationRef.current &&
+        generation === generationRef.current &&
         authRef.current.userId === userId;
 
       setOperation(name);
-
       setError("");
-
       setNotice("");
 
       try {
@@ -765,7 +886,6 @@ export default function MfaPage() {
       } finally {
         if (isCurrent()) {
           lockRef.current = false;
-
           setOperation(null);
         }
       }
@@ -774,108 +894,92 @@ export default function MfaPage() {
   );
 
   // ========================================
-  // 16. APPLY VERIFIED SECURITY STATUS
+  // 17. APPLY SECURITY STATUS
   // ========================================
 
-  const applySecurity = useCallback(
-    (data) => {
-      setSecurity(data);
+  const applySecurity = useCallback((data) => {
+    setSecurity(data);
 
-      setSelectedFactor((current) => {
-        const factors =
-          data?.verifiedFactors || [];
-
-        if (
-          factors.some(
-            (factor) =>
-              factor.id === current
-          )
-        ) {
-          return current;
-        }
-
-        return factors[0]?.id || "";
-      });
-    },
-    []
-  );
-
-  // ========================================
-  // 17. LOAD AUTHENTICATOR STATUS
-  // ========================================
-
-  const loadSecurity = useCallback(
-    async () => {
-      const current = authRef.current;
+    setSelectedFactor((current) => {
+      const factors = data?.verifiedFactors || [];
 
       if (
-        !current.ready ||
-        !current.hasVerifiedIdentity ||
-        !current.emailVerified ||
-        !current.online
+        factors.some(
+          (factor) => factor.id === current
+        )
       ) {
-        return;
+        return current;
       }
 
-      await runOperation(
-        "checking",
-        async (isCurrent) => {
-          const result =
-            await mfaEnrollmentEngine
-              .getEnrollmentStatus();
+      return factors[0]?.id || "";
+    });
+  }, []);
+
+  // ========================================
+  // 18. LOAD AUTHENTICATOR STATUS
+  // ========================================
+
+  const loadSecurity = useCallback(async () => {
+    const current = authRef.current;
+
+    if (
+      !current.ready ||
+      !current.hasVerifiedIdentity ||
+      !current.emailVerified ||
+      !current.online
+    ) {
+      return;
+    }
+
+    await runOperation(
+      "checking",
+      async (isCurrent) => {
+        const result =
+          await mfaEnrollmentEngine.getEnrollmentStatus();
+
+        if (!isCurrent()) return;
+
+        if (!result.success) {
+          setSecurity(null);
+
+          setError(
+            getErrorMessage(
+              result,
+              "Unable to confirm authenticator status."
+            )
+          );
+
+          return;
+        }
+
+        applySecurity(result.data);
+
+        if (result.data.enrollmentActive) {
+          const resumed =
+            await mfaEnrollmentEngine.resumeEnrollment();
 
           if (!isCurrent()) return;
 
-          if (!result.success) {
-            setSecurity(null);
-
-            setError(
-              getErrorMessage(
-                result,
-                "Unable to confirm authenticator status."
-              )
-            );
-
-            return;
-          }
-
-          applySecurity(result.data);
-
-          if (
-            result.data.enrollmentActive
-          ) {
-            const resumed =
-              await mfaEnrollmentEngine
-                .resumeEnrollment();
-
-            if (!isCurrent()) return;
-
-            if (resumed.success) {
-              setEnrollment(resumed.data);
-
-              setRemainingMs(
-                resumed.data.remainingMs
-              );
-            }
-          }
-
-          if (result.data.mfaVerified) {
-            clearSensitive();
-
-            await authRef.current
-              .synchronizeAuth({
-                force: true,
-              });
+          if (resumed.success) {
+            setEnrollment(resumed.data);
+            setRemainingMs(resumed.data.remainingMs);
           }
         }
-      );
-    },
-    [
-      runOperation,
-      applySecurity,
-      clearSensitive,
-    ]
-  );
+
+        if (result.data.mfaVerified) {
+          clearSensitive();
+
+          await authRef.current.synchronizeAuth({
+            force: true,
+          });
+        }
+      }
+    );
+  }, [
+    runOperation,
+    applySecurity,
+    clearSensitive,
+  ]);
 
   useEffect(() => {
     if (
@@ -892,7 +996,7 @@ export default function MfaPage() {
   ]);
 
   // ========================================
-  // 18. VERIFIED AUTOMATIC ROUTING
+  // 19. VERIFIED AUTOMATIC ROUTING
   // ========================================
 
   useEffect(() => {
@@ -924,9 +1028,7 @@ export default function MfaPage() {
       !auth.requiresMfa
     );
 
-    if (!assuranceConfirmed) {
-      return;
-    }
+    if (!assuranceConfirmed) return;
 
     if (auth.recoveryMode) {
       clearSensitive();
@@ -962,7 +1064,7 @@ export default function MfaPage() {
   ]);
 
   // ========================================
-  // 19. START AUTHENTICATOR SETUP
+  // 20. START AUTHENTICATOR ENROLLMENT
   // ========================================
 
   async function handleStartEnrollment() {
@@ -981,15 +1083,12 @@ export default function MfaPage() {
         clearSensitive();
 
         const result =
-          await mfaEnrollmentEngine
-            .startEnrollment({
-              friendlyName:
-                MFA_PAGE_CONFIG.authenticatorName,
-            });
+          await mfaEnrollmentEngine.startEnrollment({
+            friendlyName:
+              MFA_PAGE_CONFIG.authenticatorName,
+          });
 
         if (!isCurrent()) {
-          mfaEnrollmentEngine.clearMemory();
-
           return;
         }
 
@@ -1002,8 +1101,7 @@ export default function MfaPage() {
           );
 
           const refreshed =
-            await mfaEnrollmentEngine
-              .getEnrollmentStatus();
+            await mfaEnrollmentEngine.getEnrollmentStatus();
 
           if (
             isCurrent() &&
@@ -1013,15 +1111,11 @@ export default function MfaPage() {
           }
 
           void feedback("error");
-
           return;
         }
 
         setEnrollment(result.data);
-
-        setRemainingMs(
-          result.data.remainingMs
-        );
+        setRemainingMs(result.data.remainingMs);
 
         setNotice(
           "Add this account to your authenticator app and enter its current six-digit code."
@@ -1033,22 +1127,19 @@ export default function MfaPage() {
   }
 
   // ========================================
-  // 20. CANCEL INCOMPLETE ENROLLMENT
+  // 21. CANCEL INCOMPLETE ENROLLMENT
   // ========================================
 
-  async function handleCancelEnrollment(
-    factorId
-  ) {
-    if (!accountReady || busy) {
-      return;
-    }
+  async function handleCancelEnrollment(factorId) {
+    if (!accountReady || busy) return;
 
     await runOperation(
       "cancelling",
       async (isCurrent) => {
         const result =
-          await mfaEnrollmentEngine
-            .cancelEnrollment(factorId);
+          await mfaEnrollmentEngine.cancelEnrollment(
+            factorId
+          );
 
         if (!isCurrent()) return;
 
@@ -1066,8 +1157,7 @@ export default function MfaPage() {
         clearSensitive();
 
         const refreshed =
-          await mfaEnrollmentEngine
-            .getEnrollmentStatus();
+          await mfaEnrollmentEngine.getEnrollmentStatus();
 
         if (!isCurrent()) return;
 
@@ -1091,7 +1181,7 @@ export default function MfaPage() {
   }
 
   // ========================================
-  // 21. VERIFY AUTHENTICATOR CODE
+  // 22. VERIFY AUTHENTICATOR CODE
   // ========================================
 
   async function handleVerify(event) {
@@ -1112,7 +1202,8 @@ export default function MfaPage() {
       enrollmentMode &&
       (
         privacyMode ||
-        remainingMs <= 0
+        remainingMs <= 0 ||
+        enrollment.expiresAt <= Date.now()
       )
     ) {
       return;
@@ -1123,8 +1214,9 @@ export default function MfaPage() {
       : selectedFactor;
 
     if (
-      !mfaEnrollmentEngine
-        .validateFactorId(factorId)
+      !mfaEnrollmentEngine.validateFactorId(
+        factorId
+      )
     ) {
       setError(
         "Select a valid authenticator."
@@ -1139,18 +1231,17 @@ export default function MfaPage() {
       "verifying",
       async (isCurrent) => {
         setCode("");
+        hideSecret();
 
         const result = enrollmentMode
-          ? await mfaEnrollmentEngine
-              .verifyEnrollment({
-                factorId,
-                code: verificationCode,
-              })
-          : await mfaEnrollmentEngine
-              .verifyAuthenticator({
-                factorId,
-                code: verificationCode,
-              });
+          ? await mfaEnrollmentEngine.verifyEnrollment({
+              factorId,
+              code: verificationCode,
+            })
+          : await mfaEnrollmentEngine.verifyAuthenticator({
+              factorId,
+              code: verificationCode,
+            });
 
         if (!isCurrent()) return;
 
@@ -1163,7 +1254,6 @@ export default function MfaPage() {
           );
 
           void feedback("error");
-
           return;
         }
 
@@ -1174,18 +1264,14 @@ export default function MfaPage() {
         );
 
         const synchronization =
-          await authRef.current
-            .synchronizeAuth({
-              force: true,
-            });
+          await authRef.current.synchronizeAuth({
+            force: true,
+          });
 
         if (!isCurrent()) return;
 
-        const state =
-          synchronization?.data;
-
-        const assurance =
-          state?.assurance;
+        const state = synchronization?.data;
+        const assurance = state?.assurance;
 
         const confirmed = Boolean(
           synchronization?.success &&
@@ -1201,7 +1287,6 @@ export default function MfaPage() {
 
         if (!confirmed) {
           setNotice("");
-
           setSecurity(null);
 
           setError(
@@ -1218,15 +1303,39 @@ export default function MfaPage() {
         );
 
         void feedback("success");
-
-        // Navigation is performed only by
-        // the verified authentication effect.
       }
     );
   }
 
   // ========================================
-  // 22. COPY MANUAL SETUP KEY
+  // 23. SHOW / HIDE SETUP KEY
+  // VERSION 2.1
+  // ========================================
+
+  function handleToggleSecret() {
+    if (
+      privacyMode ||
+      busy ||
+      !enrollment?.secret ||
+      remainingMs <= 0 ||
+      enrollment.expiresAt <= Date.now()
+    ) {
+      return;
+    }
+
+    if (showSecret) {
+      hideSecret();
+    } else {
+      setCopied(false);
+      setShowSecret(true);
+    }
+
+    void feedback("click");
+  }
+
+  // ========================================
+  // 24. SECURE COPY SETUP KEY
+  // VERSION 2.1
   // ========================================
 
   async function handleCopySecret() {
@@ -1235,17 +1344,32 @@ export default function MfaPage() {
       privacyMode ||
       busy ||
       remainingMs <= 0 ||
+      enrollment.expiresAt <= Date.now() ||
       !showSecret
     ) {
       return;
     }
 
+    const generation = generationRef.current;
+
+    const copyGeneration =
+      ++copyGenerationRef.current;
+
+    const isCurrent = () =>
+      mountedRef.current &&
+      generation === generationRef.current &&
+      copyGeneration === copyGenerationRef.current;
+
     try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard unavailable");
+      }
+
       await navigator.clipboard.writeText(
         enrollment.secret
       );
 
-      if (!mountedRef.current) return;
+      if (!isCurrent()) return;
 
       setCopied(true);
 
@@ -1255,23 +1379,28 @@ export default function MfaPage() {
         clearTimeout(copyTimerRef.current);
       }
 
-      copyTimerRef.current = setTimeout(
-        () => {
-          if (mountedRef.current) {
-            setCopied(false);
-          }
-        },
-        2500
-      );
+      copyTimerRef.current = setTimeout(() => {
+        if (isCurrent()) {
+          setCopied(false);
+        }
+
+        copyTimerRef.current = null;
+      }, 2500);
     } catch {
+      if (!isCurrent()) return;
+
+      setCopied(false);
+
       setError(
-        "Clipboard access is unavailable. Enter the setup key manually."
+        "Clipboard access is unavailable. Enter the visible setup key manually."
       );
+
+      void feedback("error");
     }
   }
 
   // ========================================
-  // 23. REFRESH SECURITY STATUS
+  // 25. REFRESH SECURITY STATUS
   // ========================================
 
   async function handleRefresh() {
@@ -1286,16 +1415,16 @@ export default function MfaPage() {
     await runOperation(
       "refreshing",
       async (isCurrent) => {
-        await authRef.current
-          .synchronizeAuth({
-            force: true,
-          });
+        hideSecret();
+
+        await authRef.current.synchronizeAuth({
+          force: true,
+        });
 
         if (!isCurrent()) return;
 
         const result =
-          await mfaEnrollmentEngine
-            .getEnrollmentStatus();
+          await mfaEnrollmentEngine.getEnrollmentStatus();
 
         if (!isCurrent()) return;
 
@@ -1314,25 +1443,18 @@ export default function MfaPage() {
 
         applySecurity(result.data);
 
-        if (
-          result.data.authenticatorEnabled
-        ) {
+        if (result.data.authenticatorEnabled) {
           clearSensitive();
-        } else if (
-          result.data.enrollmentActive
-        ) {
+        } else if (result.data.enrollmentActive) {
           const resumed =
-            await mfaEnrollmentEngine
-              .resumeEnrollment();
+            await mfaEnrollmentEngine.resumeEnrollment();
 
           if (!isCurrent()) return;
 
           if (resumed.success) {
             setEnrollment(resumed.data);
-
-            setRemainingMs(
-              resumed.data.remainingMs
-            );
+            setRemainingMs(resumed.data.remainingMs);
+            setQrFailed(false);
           } else {
             clearSensitive();
           }
@@ -1346,7 +1468,7 @@ export default function MfaPage() {
   }
 
   // ========================================
-  // 24. SECURE SIGN OUT
+  // 26. SECURE SIGN OUT
   // ========================================
 
   async function handleSignOut() {
@@ -1360,9 +1482,7 @@ export default function MfaPage() {
         const result =
           await authRef.current.logout();
 
-        if (!mountedRef.current) {
-          return;
-        }
+        if (!mountedRef.current) return;
 
         if (!result.success) {
           if (isCurrent()) {
@@ -1382,7 +1502,7 @@ export default function MfaPage() {
   }
 
   // ========================================
-  // 25. SHARED VERIFICATION BUTTON
+  // 27. VERIFICATION BUTTON
   // ========================================
 
   function renderVerifyButton() {
@@ -1422,9 +1542,7 @@ export default function MfaPage() {
         ) : (
           <>
             <ShieldCheck size={21} />
-
             Verify and continue
-
             <ArrowRight size={18} />
           </>
         )}
@@ -1433,7 +1551,7 @@ export default function MfaPage() {
   }
 
   // ========================================
-  // 26. NEW AUTHENTICATOR INTRODUCTION
+  // 28. ENROLLMENT INTRODUCTION
   // ========================================
 
   function renderEnrollmentIntroduction() {
@@ -1444,9 +1562,7 @@ export default function MfaPage() {
             className="mx-auto flex size-20 items-center justify-center rounded-[26px] border"
             style={{
               background: `${gold}10`,
-
               borderColor: `${gold}35`,
-
               color: gold,
             }}
           >
@@ -1458,8 +1574,8 @@ export default function MfaPage() {
           </h2>
 
           <p className="app-muted text-sm leading-relaxed">
-            Set up your authenticator before
-            accessing your SPL Tradex Pro account.
+            Set up your authenticator before accessing
+            your SPL Tradex Pro account.
           </p>
         </div>
 
@@ -1472,7 +1588,6 @@ export default function MfaPage() {
           className="space-y-5 rounded-2xl border p-5"
           style={{
             background: `${gold}05`,
-
             borderColor: `${gold}25`,
           }}
         >
@@ -1506,7 +1621,6 @@ export default function MfaPage() {
             className="glass-button flex min-h-12 items-center justify-center rounded-xl px-3 text-center text-xs"
           >
             Google Play
-
             <ChevronRight size={15} />
           </a>
 
@@ -1517,15 +1631,14 @@ export default function MfaPage() {
             className="glass-button flex min-h-12 items-center justify-center rounded-xl px-3 text-center text-xs"
           >
             App Store
-
             <ChevronRight size={15} />
           </a>
         </div>
 
         {privacyMode && (
           <SecurityMessage type="warning">
-            Disable privacy mode temporarily to
-            display your authenticator setup information.
+            Disable privacy mode temporarily to display
+            your authenticator setup information.
           </SecurityMessage>
         )}
 
@@ -1559,10 +1672,15 @@ export default function MfaPage() {
   }
 
   // ========================================
-  // 27. QR CODE AND MANUAL KEY SCREEN
+  // 29. PREMIUM ENROLLMENT SCREEN
   // ========================================
 
   function renderEnrollment() {
+    const qrAvailable = Boolean(
+      enrollment?.qrCode &&
+      !qrFailed
+    );
+
     return (
       <div className="space-y-6">
         <div className="space-y-2 text-center">
@@ -1580,7 +1698,6 @@ export default function MfaPage() {
           className="flex items-center justify-between rounded-xl border px-4 py-3"
           style={{
             background: `${gold}08`,
-
             borderColor: `${gold}30`,
           }}
         >
@@ -1610,13 +1727,12 @@ export default function MfaPage() {
 
         {!privacyMode &&
           remainingMs > 0 &&
-          enrollment.qrCode && (
+          qrAvailable && (
             <div className="space-y-3 text-center">
               <div
-                className="mx-auto w-fit rounded-[24px] border bg-white p-5"
+                className="mx-auto w-fit max-w-full rounded-[24px] border bg-white p-4"
                 style={{
                   borderColor: `${gold}50`,
-
                   boxShadow:
                     "0 12px 30px rgba(212,175,55,0.12)",
                 }}
@@ -1628,7 +1744,8 @@ export default function MfaPage() {
                   height={200}
                   draggable={false}
                   referrerPolicy="no-referrer"
-                  className="size-[200px] max-w-full object-contain"
+                  onError={() => setQrFailed(true)}
+                  className="mx-auto h-auto w-[200px] max-w-full object-contain"
                 />
               </div>
 
@@ -1639,110 +1756,26 @@ export default function MfaPage() {
           )}
 
         {!privacyMode &&
-          !enrollment.qrCode && (
+          remainingMs > 0 &&
+          !qrAvailable && (
             <SecurityMessage type="warning">
-              QR code unavailable. Use the manual
-              setup key below.
+              QR code unavailable. Tap Show key below
+              and copy the manual setup key.
             </SecurityMessage>
           )}
 
-        <div
-          className="space-y-4 rounded-2xl border p-4"
-          style={{
-            background: `${gold}05`,
-
-            borderColor: `${gold}25`,
-          }}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <KeyRound
-                size={19}
-                style={{ color: gold }}
-              />
-
-              <h3 className="text-sm font-semibold">
-                Manual setup key
-              </h3>
-            </div>
-
-            <button
-              type="button"
-              disabled={
-                privacyMode ||
-                remainingMs <= 0 ||
-                busy
-              }
-              aria-label={
-                showSecret
-                  ? "Hide setup key"
-                  : "Show setup key"
-              }
-              aria-pressed={showSecret}
-              onClick={() => {
-                setShowSecret(
-                  (current) => !current
-                );
-              }}
-              className="glass-button flex size-10 items-center justify-center rounded-xl"
-              style={{ color: gold }}
-            >
-              {showSecret ? (
-                <EyeOff size={18} />
-              ) : (
-                <Eye size={18} />
-              )}
-            </button>
-          </div>
-
-          <div
-            className="select-none break-all rounded-xl border p-4 text-center font-mono text-sm"
-            style={{
-              borderColor: `${gold}25`,
-
-              background: dark
-                ? "#101113"
-                : "#ffffff",
-
-              color: gold,
-            }}
-          >
-            {showSecret &&
-            !privacyMode &&
-            remainingMs > 0
-              ? enrollment.secret
-              : "•••• •••• •••• ••••"}
-          </div>
-
-          <button
-            type="button"
-            disabled={
-              privacyMode ||
-              !showSecret ||
-              busy ||
-              remainingMs <= 0
-            }
-            onClick={handleCopySecret}
-            className="glass-button flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
-          >
-            {copied ? (
-              <Check size={17} />
-            ) : (
-              <Copy size={17} />
-            )}
-
-            {copied
-              ? "Setup key copied"
-              : "Copy setup key"}
-          </button>
-
-          <p className="app-muted text-[11px] leading-relaxed">
-            Account name: SPL Tradex Pro.
-            Select Time based when adding the
-            key manually. Clear your clipboard
-            after pasting the setup key.
-          </p>
-        </div>
+        <ManualSetupKey
+          enrollment={enrollment}
+          showSecret={showSecret}
+          onToggle={handleToggleSecret}
+          onCopy={handleCopySecret}
+          copied={copied}
+          privacyMode={privacyMode}
+          busy={busy}
+          remainingMs={remainingMs}
+          dark={dark}
+          gold={gold}
+        />
 
         <SecurityMessage type="warning">
           Never share your QR code or setup key.
@@ -1787,14 +1820,16 @@ export default function MfaPage() {
         >
           <RefreshCw size={17} />
 
-          Cancel and restart setup
+          {operation === "cancelling"
+            ? "Cancelling setup..."
+            : "Cancel and restart setup"}
         </button>
       </div>
     );
   }
 
   // ========================================
-  // 28. INCOMPLETE SETUP RECOVERY
+  // 30. INCOMPLETE ENROLLMENT RECOVERY
   // ========================================
 
   function renderPendingEnrollment() {
@@ -1827,17 +1862,17 @@ export default function MfaPage() {
             className="space-y-3 rounded-2xl border p-4"
             style={{
               borderColor: `${gold}30`,
-
               background: `${gold}05`,
             }}
           >
             <div className="flex items-center gap-3">
               <Smartphone
                 size={22}
+                className="shrink-0"
                 style={{ color: gold }}
               />
 
-              <div>
+              <div className="min-w-0">
                 <p className="break-all text-sm font-medium">
                   {factor.friendlyName}
                 </p>
@@ -1867,7 +1902,7 @@ export default function MfaPage() {
   }
 
   // ========================================
-  // 29. EXISTING AUTHENTICATOR CHALLENGE
+  // 31. EXISTING AUTHENTICATOR CHALLENGE
   // ========================================
 
   function renderChallenge() {
@@ -1881,9 +1916,7 @@ export default function MfaPage() {
             className="mx-auto flex size-20 items-center justify-center rounded-[26px] border"
             style={{
               background: `${gold}10`,
-
               borderColor: `${gold}35`,
-
               color: gold,
             }}
           >
@@ -1904,7 +1937,6 @@ export default function MfaPage() {
           className="space-y-3 rounded-2xl border p-4"
           style={{
             background: `${gold}05`,
-
             borderColor: `${gold}25`,
           }}
         >
@@ -1920,12 +1952,8 @@ export default function MfaPage() {
             value={selectedFactor}
             disabled={busy}
             onChange={(event) => {
-              setSelectedFactor(
-                event.target.value
-              );
-
+              setSelectedFactor(event.target.value);
               setCode("");
-
               setError("");
             }}
             className="app-select min-h-12 w-full rounded-xl text-sm"
@@ -1942,7 +1970,6 @@ export default function MfaPage() {
 
           <div className="flex items-center gap-2 text-xs text-emerald-500">
             <CheckCircle2 size={16} />
-
             Registered authenticator
           </div>
         </div>
@@ -1980,7 +2007,7 @@ export default function MfaPage() {
   }
 
   // ========================================
-  // 30. SECURITY CONTENT ROUTER
+  // 32. SECURITY CONTENT ROUTER
   // ========================================
 
   function renderContent() {
@@ -2067,7 +2094,6 @@ export default function MfaPage() {
             className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
           >
             Sign in
-
             <ArrowRight size={18} />
           </Link>
         </div>
@@ -2081,7 +2107,6 @@ export default function MfaPage() {
           className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
         >
           Verify email address
-
           <ArrowRight size={18} />
         </Link>
       );
@@ -2125,21 +2150,15 @@ export default function MfaPage() {
       );
     }
 
-    if (
-      security.requiresMfaChallenge
-    ) {
+    if (security.requiresMfaChallenge) {
       return renderChallenge();
     }
 
-    if (
-      security.pendingFactorCount > 0
-    ) {
+    if (security.pendingFactorCount > 0) {
       return renderPendingEnrollment();
     }
 
-    if (
-      security.requiresMfaEnrollment
-    ) {
+    if (security.requiresMfaEnrollment) {
       return renderEnrollmentIntroduction();
     }
 
@@ -2152,7 +2171,7 @@ export default function MfaPage() {
   }
 
   // ========================================
-  // 31. PREMIUM DESIGN CONFIGURATION
+  // 33. PREMIUM DESIGN
   // ========================================
 
   const cardStyle = {
@@ -2167,8 +2186,16 @@ export default function MfaPage() {
       : "0 24px 80px rgba(148,101,29,0.10)",
   };
 
+  const topButtonStyle = {
+    color: gold,
+    background: dark
+      ? "#272218"
+      : "#faf3e4",
+    borderColor: `${gold}45`,
+  };
+
   // ========================================
-  // 32. MAIN PREMIUM USER INTERFACE
+  // 34. MAIN PREMIUM USER INTERFACE
   // ========================================
 
   return (
@@ -2180,7 +2207,7 @@ export default function MfaPage() {
       }
     >
       <main
-        className="relative isolate min-h-[100dvh] w-full overflow-hidden px-4 py-6 sm:px-6 sm:py-10"
+        className="relative isolate min-h-[100dvh] w-full overflow-hidden px-3 py-6 sm:px-6 sm:py-10"
         style={{
           color: dark
             ? "#f6f4ef"
@@ -2209,11 +2236,10 @@ export default function MfaPage() {
                 aria-label="Toggle theme"
                 onClick={() => {
                   toggleTheme();
-
                   void feedback("click");
                 }}
-                className="glass-button flex size-11 items-center justify-center rounded-xl"
-                style={{ color: gold }}
+                className="flex size-11 items-center justify-center rounded-xl border"
+                style={topButtonStyle}
               >
                 {dark ? (
                   <Sun size={19} />
@@ -2233,8 +2259,8 @@ export default function MfaPage() {
                 onClick={() => {
                   setSound(!preferences.sound);
                 }}
-                className="glass-button flex size-11 items-center justify-center rounded-xl"
-                style={{ color: gold }}
+                className="flex size-11 items-center justify-center rounded-xl border"
+                style={topButtonStyle}
               >
                 {preferences.sound ? (
                   <Volume2 size={19} />
@@ -2247,7 +2273,7 @@ export default function MfaPage() {
 
           <SecurityBrand gold={gold} />
 
-          <div className="grid items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+          <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
 
             {/* DESKTOP SECURITY PANEL */}
 
@@ -2268,9 +2294,7 @@ export default function MfaPage() {
                 className="flex size-16 items-center justify-center rounded-[22px] border"
                 style={{
                   color: gold,
-
                   background: `${gold}10`,
-
                   borderColor: `${gold}35`,
                 }}
               >
@@ -2279,6 +2303,7 @@ export default function MfaPage() {
 
               <h2 className="text-3xl font-bold leading-tight">
                 Your account.
+
                 <span
                   className="mt-2 block"
                   style={{ color: gold }}
@@ -2288,9 +2313,8 @@ export default function MfaPage() {
               </h2>
 
               <p className="app-muted text-sm leading-relaxed">
-                Protect your account with an
-                additional time-based authentication
-                factor.
+                Protect your account with an additional
+                time-based authentication factor.
               </p>
 
               <div className="space-y-6">
@@ -2336,7 +2360,7 @@ export default function MfaPage() {
                 opacity: 1,
                 y: 0,
               }}
-              className="relative mx-auto w-full max-w-xl space-y-7 overflow-hidden rounded-[30px] border p-6 backdrop-blur-xl sm:p-8 lg:max-w-none"
+              className="relative mx-auto w-full min-w-0 max-w-xl space-y-7 overflow-hidden rounded-[30px] border p-4 backdrop-blur-xl sm:p-8 lg:max-w-none"
               style={cardStyle}
             >
               <div
@@ -2353,9 +2377,7 @@ export default function MfaPage() {
                   className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[10px] font-semibold"
                   style={{
                     color: gold,
-
                     background: `${gold}08`,
-
                     borderColor: `${gold}35`,
                   }}
                 >
@@ -2367,16 +2389,12 @@ export default function MfaPage() {
 
               <SecurityProgress
                 gold={gold}
-                emailVerified={
-                  auth.emailVerified
-                }
+                emailVerified={auth.emailVerified}
                 authenticatorEnabled={
                   auth.authenticatorEnabled ||
                   security?.authenticatorEnabled
                 }
-                mfaVerified={
-                  auth.mfaVerified
-                }
+                mfaVerified={auth.mfaVerified}
               />
 
               {auth.user?.email && (
@@ -2384,7 +2402,6 @@ export default function MfaPage() {
                   className="rounded-xl border p-3 text-center"
                   style={{
                     background: `${gold}05`,
-
                     borderColor: `${gold}25`,
                   }}
                 >
@@ -2398,9 +2415,7 @@ export default function MfaPage() {
                   >
                     {privacyMode
                       ? "••••••"
-                      : maskEmail(
-                          auth.user.email
-                        )}
+                      : maskEmail(auth.user.email)}
                   </p>
                 </div>
               )}
@@ -2438,14 +2453,14 @@ export default function MfaPage() {
                       !auth.online
                     }
                     onClick={handleRefresh}
-                    className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
+                    className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 text-xs disabled:opacity-50"
                   >
                     <RefreshCw
                       size={17}
                       className={
                         operation === "refreshing"
-                          ? "motion-safe:animate-spin"
-                          : ""
+                          ? "shrink-0 motion-safe:animate-spin"
+                          : "shrink-0"
                       }
                     />
 
@@ -2456,7 +2471,7 @@ export default function MfaPage() {
                     type="button"
                     disabled={busy}
                     onClick={handleSignOut}
-                    className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
+                    className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 text-xs disabled:opacity-50"
                   >
                     {operation === "signing_out" ? (
                       <LoaderCircle
@@ -2478,7 +2493,6 @@ export default function MfaPage() {
                 className="flex items-start gap-3 rounded-xl border p-4"
                 style={{
                   background: `${gold}08`,
-
                   borderColor: `${gold}25`,
                 }}
               >
@@ -2546,5 +2560,5 @@ export default function MfaPage() {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// PREMIUM AUTHENTICATOR CENTER V2.0
+// PREMIUM AUTHENTICATOR CENTER V2.1
 // ==========================================
