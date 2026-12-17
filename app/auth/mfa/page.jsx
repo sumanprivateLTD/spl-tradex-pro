@@ -3,242 +3,237 @@
 
 // ==========================================
 // SPL TRADEX PRO
-// ADVANCED TWO-FACTOR AUTHENTICATION
+// PREMIUM AUTHENTICATOR SECURITY CENTER
 // VERSION 2.0
+// MANDATORY SUPABASE TOTP
 // ==========================================
 
 import {
-  useState,
+  useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   motion,
   MotionConfig,
-  AnimatePresence,
 } from "motion/react";
 
 import {
-  ArrowLeft,
-  ArrowRight,
   ShieldCheck,
   ShieldAlert,
   Fingerprint,
+  QrCode,
+  KeyRound,
   Smartphone,
-  LockKeyhole,
+  Copy,
+  Check,
   CheckCircle2,
-  AlertCircle,
+  ArrowRight,
   LoaderCircle,
   RefreshCw,
+  LogOut,
   Sun,
   Moon,
   Volume2,
   VolumeX,
-  WifiOff,
-  LogOut,
-  Sparkles,
-  KeyRound,
   Clock3,
+  AlertCircle,
+  LockKeyhole,
   Eye,
   EyeOff,
+  ChartCandlestick,
+  WifiOff,
+  ChevronRight,
 } from "lucide-react";
 
-import BrandLogo from "@/components/BrandLogo";
-
-import {
-  useAuth,
-} from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 
 import {
   useAppPreferences,
 } from "@/context/AppPreferencesContext";
 
+import {
+  mfaEnrollmentEngine,
+} from "@/lib/mfa-enrollment-engine";
+
 // ==========================================
-// 01. SECURITY CONFIGURATION
+// 01. PAGE CONFIGURATION
 // ==========================================
 
-const MFA_CONFIG = Object.freeze({
+const MFA_PAGE_CONFIG = Object.freeze({
   version: 2,
+
+  mandatory: true,
 
   codeLength: 6,
 
-  retryCooldownSeconds: 5,
+  homePath: "/",
 
-  supportedFactorType: "totp",
+  loginPath: "/login",
 
-  resetPasswordReady: true,
+  verificationPath: "/verify-email",
 
-  securityPageReady: false,
+  recoveryPath: "/reset-password",
+
+  authenticatorName:
+    "SPL Tradex Pro Authenticator",
 });
 
-function createEmptyCode() {
-  return Array(MFA_CONFIG.codeLength).fill("");
+// ==========================================
+// 02. UTILITY FUNCTIONS
+// ==========================================
+
+function formatCountdown(milliseconds) {
+  const seconds = Math.max(
+    0,
+    Math.ceil(milliseconds / 1000)
+  );
+
+  const minutes = Math.floor(
+    seconds / 60
+  );
+
+  const remainder = seconds % 60;
+
+  return (
+    String(minutes).padStart(2, "0") +
+    ":" +
+    String(remainder).padStart(2, "0")
+  );
 }
 
-function getExpiryTime(value) {
-  if (value === null || value === undefined) {
-    return null;
+function maskEmail(value) {
+  const email = String(value || "");
+
+  const index = email.lastIndexOf("@");
+
+  if (index <= 0) {
+    return "••••••";
   }
 
-  const numeric = Number(value);
+  return (
+    email.slice(0, 1) +
+    "••••" +
+    email.slice(index)
+  );
+}
 
-  if (
-    Number.isFinite(numeric) &&
-    numeric > 0
-  ) {
-    return numeric < 1e12
-      ? numeric * 1000
-      : numeric;
-  }
-
-  const parsed = Date.parse(String(value));
-
-  return Number.isFinite(parsed)
-    ? parsed
-    : null;
+function getErrorMessage(result, fallback) {
+  return (
+    result?.error?.message ||
+    fallback
+  );
 }
 
 // ==========================================
-// 02. PREMIUM BACKGROUND
+// 03. PREMIUM BACKGROUND
 // ==========================================
 
-function SecurityBackground() {
+function SecurityBackground({ dark }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none fixed inset-0 overflow-hidden"
+      style={{
+        background: dark
+          ? "linear-gradient(145deg,#08090b,#14110c,#08090b)"
+          : "linear-gradient(145deg,#ffffff,#f6f0e3,#f7f8fa)",
+      }}
     >
       <div
-        className="absolute -left-40 -top-40 size-[440px] rounded-full blur-[150px]"
+        className="absolute -left-40 -top-40 size-[420px] rounded-full blur-[140px]"
         style={{
-          background: "rgba(212,175,55,0.09)",
+          background:
+            "rgba(212,175,55,0.12)",
         }}
       />
 
       <div
-        className="absolute -bottom-40 -right-40 size-[440px] rounded-full blur-[150px]"
+        className="absolute -bottom-40 -right-40 size-[420px] rounded-full blur-[140px]"
         style={{
-          background: "rgba(212,175,55,0.08)",
+          background:
+            "rgba(212,175,55,0.09)",
         }}
       />
 
       <div
-        className="absolute inset-0 opacity-[0.035]"
+        className="absolute inset-0"
         style={{
+          opacity: 0.025,
+
           backgroundImage:
-            "linear-gradient(#b99543 1px, transparent 1px), linear-gradient(90deg, #b99543 1px, transparent 1px)",
+            "linear-gradient(#b99543 1px,transparent 1px),linear-gradient(90deg,#b99543 1px,transparent 1px)",
 
           backgroundSize: "44px 44px",
         }}
       />
+    </div>
+  );
+}
 
-      <svg
-        viewBox="0 0 800 260"
-        preserveAspectRatio="none"
-        className="absolute bottom-0 w-full opacity-[0.08]"
+// ==========================================
+// 04. PREMIUM BRAND IDENTITY
+// ==========================================
+
+function SecurityBrand({ gold }) {
+  return (
+    <div className="space-y-4 text-center">
+      <div
+        className="mx-auto flex size-20 items-center justify-center rounded-[26px] border"
+        style={{
+          background:
+            "linear-gradient(145deg,#fff0ae,#d4af37,#94651d)",
+
+          borderColor: "#e8c878",
+
+          boxShadow:
+            "0 12px 40px rgba(212,175,55,0.25)",
+        }}
       >
-        <path
-          d="M0 240 L60 215 L110 230 L160 170 L220 195 L280 130 L340 160 L400 90 L460 125 L520 65 L580 95 L640 35 L700 60 L800 5"
-          fill="none"
-          stroke="#efc872"
-          strokeWidth="2"
+        <ChartCandlestick
+          size={40}
+          color="#17130b"
         />
-      </svg>
-    </div>
-  );
-}
-
-// ==========================================
-// 03. PREMIUM SECURITY ICON
-// ==========================================
-
-function SecurityIcon({
-  icon: Icon,
-  large = false,
-  success = false,
-}) {
-  return (
-    <div
-      className={`flex shrink-0 items-center justify-center border ${
-        large
-          ? "size-24 rounded-[30px]"
-          : "size-12 rounded-2xl"
-      }`}
-      style={{
-        background: success
-          ? "rgba(16,185,129,0.08)"
-          : "var(--app-highlight)",
-
-        borderColor: success
-          ? "rgba(16,185,129,0.25)"
-          : "var(--app-gold-border)",
-
-        color: success
-          ? "#10b981"
-          : "var(--app-accent)",
-
-        boxShadow: large
-          ? "var(--app-gold-shadow)"
-          : "none",
-      }}
-    >
-      <Icon
-        size={large ? 44 : 23}
-        strokeWidth={1.7}
-        aria-hidden="true"
-      />
-    </div>
-  );
-}
-
-// ==========================================
-// 04. SECURITY FEATURE
-// ==========================================
-
-function SecurityFeature({
-  icon,
-  title,
-  description,
-}) {
-  return (
-    <div className="flex items-center gap-4">
-      <SecurityIcon icon={icon} />
-
-      <div>
-        <p className="text-sm font-semibold">
-          {title}
-        </p>
-
-        <p className="app-muted mt-1 text-xs leading-relaxed">
-          {description}
-        </p>
       </div>
+
+      <h1
+        className="text-2xl font-bold tracking-wide"
+        style={{ color: gold }}
+      >
+        SPL TRADEX PRO
+      </h1>
+
+      <p className="app-muted text-[10px] uppercase tracking-[0.2em]">
+        Account Security Center
+      </p>
     </div>
   );
 }
 
 // ==========================================
-// 05. STATUS MESSAGE
+// 05. SECURITY STATUS MESSAGE
 // ==========================================
 
-function StatusMessage({
-  icon: Icon = AlertCircle,
-  title,
+function SecurityMessage({
   children,
-  type = "warning",
+  type = "error",
 }) {
   const color =
-    type === "error"
-      ? "#ef4444"
-      : type === "success"
-        ? "#10b981"
-        : type === "info"
-          ? "var(--app-accent)"
-          : "#f59e0b";
+    type === "success"
+      ? "#10b981"
+      : type === "warning"
+        ? "#f59e0b"
+        : "#ef4444";
+
+  const Icon =
+    type === "success"
+      ? CheckCircle2
+      : AlertCircle;
 
   return (
     <div
@@ -249,355 +244,85 @@ function StatusMessage({
       }
       className="flex items-start gap-3 rounded-2xl border p-4"
       style={{
-        background:
-          `color-mix(in srgb, ${color} 5%, transparent)`,
+        background: `${color}09`,
 
-        borderColor:
-          `color-mix(in srgb, ${color} 25%, transparent)`,
+        borderColor: `${color}35`,
       }}
     >
       <Icon
-        size={19}
+        size={20}
         className="shrink-0"
         style={{ color }}
       />
 
-      <div className="min-w-0">
-        <p className="text-sm font-semibold">
-          {title}
-        </p>
-
-        <p className="app-muted mt-1 text-xs leading-relaxed">
-          {children}
-        </p>
+      <div className="app-muted text-xs leading-relaxed">
+        {children}
       </div>
     </div>
   );
 }
 
 // ==========================================
-// 06. ADVANCED TOTP INPUT
-// ==========================================
-
-function TotpInput({
-  digits,
-  onChange,
-  disabled,
-  error,
-  masked,
-  onToggleVisibility,
-  privacyMode,
-}) {
-  const inputs = useRef([]);
-
-  function focusInput(index) {
-    inputs.current[index]?.focus();
-    inputs.current[index]?.select();
-  }
-
-  function insertDigits(index, value) {
-    if (disabled) return;
-
-    const raw = String(value ?? "");
-
-    if (!raw) {
-      const next = [...digits];
-      next[index] = "";
-      onChange(next);
-      return;
-    }
-
-    const numbers =
-      raw.replace(/[\s-]/g, "");
-
-    if (
-      !/^\d+$/.test(numbers) ||
-      numbers.length > digits.length
-    ) {
-      return;
-    }
-
-    const start =
-      numbers.length === digits.length
-        ? 0
-        : index;
-
-    const next =
-      numbers.length === digits.length
-        ? createEmptyCode()
-        : [...digits];
-
-    const available = numbers.slice(
-      0,
-      digits.length - start
-    );
-
-    available.split("").forEach(
-      (digit, offset) => {
-        next[start + offset] = digit;
-      }
-    );
-
-    onChange(next);
-
-    focusInput(
-      Math.min(
-        start + available.length,
-        digits.length - 1
-      )
-    );
-  }
-
-  function handleKeyDown(event, index) {
-    if (disabled) return;
-
-    if (
-      event.key === "Backspace" &&
-      !digits[index] &&
-      index > 0
-    ) {
-      event.preventDefault();
-
-      const next = [...digits];
-      next[index - 1] = "";
-
-      onChange(next);
-      focusInput(index - 1);
-
-      return;
-    }
-
-    if (
-      event.key === "ArrowLeft" &&
-      index > 0
-    ) {
-      event.preventDefault();
-      focusInput(index - 1);
-    }
-
-    if (
-      event.key === "ArrowRight" &&
-      index < digits.length - 1
-    ) {
-      event.preventDefault();
-      focusInput(index + 1);
-    }
-
-    if (event.key === "Home") {
-      event.preventDefault();
-      focusInput(0);
-    }
-
-    if (event.key === "End") {
-      event.preventDefault();
-      focusInput(digits.length - 1);
-    }
-  }
-
-  const filledCount =
-    digits.filter(Boolean).length;
-
-  return (
-    <fieldset
-      disabled={disabled}
-      className="min-w-0"
-    >
-      <legend className="app-label mb-3 text-sm font-medium">
-        Authentication code
-      </legend>
-
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="app-muted text-xs">
-          Six-digit security code
-        </span>
-
-        <button
-          type="button"
-          disabled={disabled || privacyMode}
-          onClick={onToggleVisibility}
-          aria-label={
-            masked
-              ? "Show authentication code"
-              : "Hide authentication code"
-          }
-          className="icon-button size-9 rounded-lg disabled:opacity-40"
-        >
-          {masked ? (
-            <Eye size={17} />
-          ) : (
-            <EyeOff size={17} />
-          )}
-        </button>
-      </div>
-
-      <div className="grid grid-cols-6 gap-2">
-        {digits.map((digit, index) => (
-          <input
-            key={index}
-            ref={(element) => {
-              inputs.current[index] = element;
-            }}
-            type={
-              masked || privacyMode
-                ? "password"
-                : "text"
-            }
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete={
-              index === 0
-                ? "one-time-code"
-                : "off"
-            }
-            autoCapitalize="none"
-            spellCheck={false}
-            value={digit}
-            disabled={disabled}
-            aria-invalid={Boolean(error)}
-            aria-label={
-              `Authentication code digit ${index + 1}`
-            }
-            aria-describedby={
-              error
-                ? "mfa-code-error"
-                : "mfa-code-help"
-            }
-            onFocus={(event) => {
-              event.target.select();
-            }}
-            onChange={(event) => {
-              insertDigits(
-                index,
-                event.target.value
-              );
-            }}
-            onKeyDown={(event) => {
-              handleKeyDown(event, index);
-            }}
-            onPaste={(event) => {
-              event.preventDefault();
-
-              insertDigits(
-                index,
-                event.clipboardData.getData("text")
-              );
-            }}
-            className={`app-input h-14 min-w-0 rounded-xl !px-0 text-center text-xl font-semibold tabular-nums sm:h-16 sm:text-2xl ${
-              error
-                ? "!border-red-500"
-                : digit
-                  ? "!border-gold/60"
-                  : ""
-            }`}
-          />
-        ))}
-      </div>
-
-      <div className="mt-4 flex gap-1.5">
-        {digits.map((digit, index) => (
-          <div
-            key={index}
-            aria-hidden="true"
-            className="h-1 flex-1 rounded-full transition-colors motion-reduce:transition-none"
-            style={{
-              background: digit
-                ? "var(--app-accent)"
-                : "var(--app-border)",
-            }}
-          />
-        ))}
-      </div>
-
-      <div className="mt-3 flex items-start justify-between gap-3">
-        <p
-          id="mfa-code-help"
-          className="app-muted text-[11px] leading-relaxed"
-        >
-          Enter or paste the current code
-          from your authenticator.
-        </p>
-
-        <span
-          aria-live="polite"
-          className="app-muted shrink-0 text-xs tabular-nums"
-        >
-          {filledCount}/{digits.length}
-        </span>
-      </div>
-
-      {error && (
-        <p
-          id="mfa-code-error"
-          role="alert"
-          className="app-field-error mt-3 text-xs"
-        >
-          {error}
-        </p>
-      )}
-    </fieldset>
-  );
-}
-
-// ==========================================
-// 07. SECURITY PROGRESS
+// 06. SECURITY PROGRESS INDICATOR
 // ==========================================
 
 function SecurityProgress({
-  identityVerified,
+  gold,
+  emailVerified,
+  authenticatorEnabled,
   mfaVerified,
-  accountAccessConfirmed,
 }) {
   const steps = [
     {
-      label: "Identity",
-      icon: KeyRound,
-      done: identityVerified,
+      label: "Email",
+      done: emailVerified,
+      icon: ShieldCheck,
+    },
+    {
+      label: "Authenticator",
+      done: authenticatorEnabled,
+      icon: Smartphone,
     },
     {
       label: "Security",
-      icon: Fingerprint,
       done: mfaVerified,
-    },
-    {
-      label: "Access",
-      icon: ShieldCheck,
-      done: accountAccessConfirmed,
+      icon: Fingerprint,
     },
   ];
 
   return (
-    <ol
-      aria-label="Security verification progress"
-      className="mb-8 flex items-start"
+    <div
+      className="flex items-start"
+      aria-label="Account security progress"
     >
       {steps.map((step, index) => {
-        const Icon = step.icon;
+        const Icon = step.done
+          ? CheckCircle2
+          : step.icon;
 
         return (
-          <li
+          <div
             key={step.label}
             className="flex flex-1 items-start"
           >
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
+            <div className="flex flex-1 flex-col items-center gap-2">
               <div
-                className="flex size-11 items-center justify-center rounded-xl border"
+                className="flex size-12 items-center justify-center rounded-2xl border"
                 style={{
                   color: step.done
                     ? "#10b981"
-                    : "var(--app-accent)",
+                    : gold,
 
-                  background:
-                    "var(--app-highlight)",
+                  background: step.done
+                    ? "#10b98110"
+                    : `${gold}08`,
 
-                  borderColor:
-                    "var(--app-gold-border)",
+                  borderColor: step.done
+                    ? "#10b98135"
+                    : `${gold}35`,
                 }}
               >
-                {step.done ? (
-                  <CheckCircle2 size={20} />
-                ) : (
-                  <Icon size={20} />
-                )}
+                <Icon size={22} />
               </div>
 
               <span className="app-muted text-center text-[10px]">
@@ -607,77 +332,123 @@ function SecurityProgress({
 
             {index < steps.length - 1 && (
               <div
-                className="mt-5 h-px w-5 shrink-0 sm:w-8"
+                className="mt-6 h-px w-6"
                 style={{
                   background: step.done
                     ? "#10b981"
-                    : "var(--app-border)",
+                    : `${gold}35`,
                 }}
               />
             )}
-          </li>
+          </div>
         );
       })}
-    </ol>
+    </div>
   );
 }
 
 // ==========================================
-// 08. RETRY COUNTDOWN
+// 07. SIX-DIGIT TOTP INPUT
 // ==========================================
 
-function RetryCountdown({
-  remainingSeconds,
-  animationsEnabled,
+function AuthenticatorCodeInput({
+  value,
+  onChange,
+  disabled,
+  gold,
+  dark,
 }) {
-  if (remainingSeconds <= 0) {
-    return null;
-  }
-
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <span className="app-muted flex items-center gap-2 text-xs">
-          <Clock3 size={15} />
-          Retry cooldown
+    <div className="space-y-3">
+      <label
+        htmlFor="authenticator-code"
+        className="text-sm font-semibold"
+      >
+        Authenticator verification code
+      </label>
+
+      <input
+        id="authenticator-code"
+        name="authenticator-code"
+        type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        autoCapitalize="none"
+        spellCheck={false}
+        pattern="[0-9]{6}"
+        maxLength={6}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => {
+          onChange(
+            event.target.value
+              .replace(/[^0-9]/g, "")
+              .slice(0, 6)
+          );
+        }}
+        placeholder="000000"
+        aria-label="Six-digit authenticator code"
+        className="app-input min-h-[70px] w-full rounded-2xl text-center text-3xl font-bold tracking-[0.35em] tabular-nums"
+        style={{
+          background: dark
+            ? "#101113"
+            : "#ffffff",
+
+          borderColor: `${gold}45`,
+
+          color: gold,
+        }}
+      />
+
+      <div className="flex items-center justify-between gap-2">
+        <span className="app-muted text-[11px]">
+          Enter the current code from your app.
         </span>
 
-        <span className="text-xs font-semibold tabular-nums text-gold">
-          {remainingSeconds}s
+        <span
+          className="text-xs tabular-nums"
+          style={{ color: gold }}
+        >
+          {value.length}/6
         </span>
       </div>
+    </div>
+  );
+}
 
+// ==========================================
+// 08. SECURITY INFORMATION ITEM
+// ==========================================
+
+function SecurityFeature({
+  icon: Icon,
+  title,
+  description,
+  gold,
+}) {
+  return (
+    <div className="flex items-start gap-3">
       <div
-        role="progressbar"
-        aria-label="Retry cooldown"
-        aria-valuemin={0}
-        aria-valuemax={
-          MFA_CONFIG.retryCooldownSeconds
-        }
-        aria-valuenow={remainingSeconds}
-        className="h-1.5 overflow-hidden rounded-full"
+        className="flex size-12 shrink-0 items-center justify-center rounded-2xl border"
         style={{
-          background: "var(--app-border)",
+          background: `${gold}08`,
+
+          borderColor: `${gold}30`,
+
+          color: gold,
         }}
       >
-        <motion.div
-          initial={false}
-          animate={{
-            width: `${
-              remainingSeconds /
-              MFA_CONFIG.retryCooldownSeconds *
-              100
-            }%`,
-          }}
-          transition={{
-            duration:
-              animationsEnabled ? 0.25 : 0,
-          }}
-          className="h-full rounded-full"
-          style={{
-            background: "var(--app-accent)",
-          }}
-        />
+        <Icon size={22} />
+      </div>
+
+      <div className="space-y-1">
+        <h3 className="text-sm font-semibold">
+          {title}
+        </h3>
+
+        <p className="app-muted text-xs leading-relaxed">
+          {description}
+        </p>
       </div>
     </div>
   );
@@ -688,619 +459,823 @@ function RetryCountdown({
 // ==========================================
 
 export default function MfaPage() {
+  const router = useRouter();
+
   const auth = useAuth();
 
   const {
-    ready: preferencesReady,
     preferences,
     animationsEnabled,
-    capabilities,
     toggleTheme,
     setSound,
     feedback,
   } = useAppPreferences();
 
-  const [factors, setFactors] =
-    useState([]);
+  const [security, setSecurity] =
+    useState(null);
 
-  const [factorsLoaded, setFactorsLoaded] =
-    useState(false);
+  const [enrollment, setEnrollment] =
+    useState(null);
 
-  const [selectedFactorId, setSelectedFactorId] =
+  const [selectedFactor, setSelectedFactor] =
     useState("");
 
-  const [digits, setDigits] =
-    useState(createEmptyCode);
-
-  const [masked, setMasked] =
-    useState(true);
+  const [code, setCode] =
+    useState("");
 
   const [operation, setOperation] =
     useState(null);
 
-  const [verificationStage, setVerificationStage] =
-    useState(null);
-
-  const [localError, setLocalError] =
-    useState("");
-
-  const [codeError, setCodeError] =
+  const [error, setError] =
     useState("");
 
   const [notice, setNotice] =
     useState("");
 
-  const [cooldownUntil, setCooldownUntil] =
+  const [showSecret, setShowSecret] =
+    useState(false);
+
+  const [copied, setCopied] =
+    useState(false);
+
+  const [remainingMs, setRemainingMs] =
     useState(0);
 
-  const [remainingSeconds, setRemainingSeconds] =
-    useState(0);
+  const [verified, setVerified] =
+    useState(false);
 
-  const [challengeExpiresAt, setChallengeExpiresAt] =
-    useState(null);
+  const mountedRef = useRef(false);
 
-  const [challengeRemaining, setChallengeRemaining] =
-    useState(null);
+  const lockRef = useRef(false);
 
-  const mounted = useRef(false);
+  const generationRef = useRef(0);
 
-  const operationLock = useRef(false);
+  const accountRef = useRef(null);
 
-  const identityGeneration = useRef(0);
+  const copyTimerRef = useRef(null);
 
-  const currentUserId = useRef(null);
+  const authRef = useRef(auth);
 
-  const successHeadingRef = useRef(null);
+  const feedbackRef = useRef(feedback);
+
+  const dark =
+    preferences.theme === "dark";
+
+  const gold = dark
+    ? "#efc872"
+    : "#94651d";
+
+  const privacyMode =
+    preferences.privacyMode === true;
+
+  const busy =
+    operation !== null ||
+    auth.isBusy ||
+    auth.isVerifying;
+
+  const accountReady = Boolean(
+    auth.ready &&
+    auth.configured &&
+    auth.online &&
+    auth.hasVerifiedIdentity &&
+    auth.emailVerified &&
+    auth.userId
+  );
 
   // ========================================
-  // 10. PAGE LIFECYCLE AND PRIVACY
+  // 10. KEEP CURRENT AUTH REFERENCES
   // ========================================
 
   useEffect(() => {
-    mounted.current = true;
+    authRef.current = auth;
+  }, [auth]);
 
-    function clearSensitiveCode() {
-      setDigits(createEmptyCode());
-      setMasked(true);
+  useEffect(() => {
+    feedbackRef.current = feedback;
+  }, [feedback]);
+
+  // ========================================
+  // 11. CLEAR SENSITIVE INFORMATION
+  // ========================================
+
+  const clearSensitive = useCallback(() => {
+    mfaEnrollmentEngine.clearMemory();
+
+    setEnrollment(null);
+
+    setCode("");
+
+    setShowSecret(false);
+
+    setCopied(false);
+
+    setRemainingMs(0);
+
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+
+      copyTimerRef.current = null;
+    }
+  }, []);
+
+  // ========================================
+  // 12. SECURE PAGE LIFECYCLE
+  // ========================================
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    function handlePageHide() {
+      generationRef.current += 1;
+
+      clearSensitive();
     }
 
     function handleVisibility() {
       if (
         document.visibilityState === "hidden"
       ) {
-        clearSensitiveCode();
+        setShowSecret(false);
+
+        setCopied(false);
       }
     }
+
+    window.addEventListener(
+      "pagehide",
+      handlePageHide
+    );
 
     document.addEventListener(
       "visibilitychange",
       handleVisibility
     );
 
-    window.addEventListener(
-      "pagehide",
-      clearSensitiveCode
-    );
-
     return () => {
-      mounted.current = false;
+      mountedRef.current = false;
 
-      identityGeneration.current += 1;
+      generationRef.current += 1;
+
+      lockRef.current = false;
+
+      mfaEnrollmentEngine.clearMemory();
+
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+
+      window.removeEventListener(
+        "pagehide",
+        handlePageHide
+      );
 
       document.removeEventListener(
         "visibilitychange",
         handleVisibility
       );
-
-      window.removeEventListener(
-        "pagehide",
-        clearSensitiveCode
-      );
     };
-  }, []);
+  }, [clearSensitive]);
 
   // ========================================
-  // 11. ACCOUNT ISOLATION
+  // 13. ACCOUNT CHANGE PROTECTION
   // ========================================
-
-  useLayoutEffect(() => {
-    currentUserId.current =
-      auth.userId ?? null;
-
-    identityGeneration.current += 1;
-
-    setFactors([]);
-    setFactorsLoaded(false);
-    setSelectedFactorId("");
-    setDigits(createEmptyCode());
-    setMasked(true);
-    setLocalError("");
-    setCodeError("");
-    setNotice("");
-    setChallengeExpiresAt(null);
-    setChallengeRemaining(null);
-    setVerificationStage(null);
-  }, [auth.userId]);
 
   useEffect(() => {
-    if (preferences.privacyMode) {
-      setMasked(true);
+    const userId = auth.userId ?? null;
+
+    if (
+      accountRef.current !== userId
+    ) {
+      accountRef.current = userId;
+
+      generationRef.current += 1;
+
+      lockRef.current = false;
+
+      clearSensitive();
+
+      setSecurity(null);
+
+      setSelectedFactor("");
+
+      setVerified(false);
+
+      setOperation(null);
+
+      setError("");
+
+      setNotice("");
     }
-  }, [preferences.privacyMode]);
+  }, [auth.userId, clearSensitive]);
+
+  useEffect(() => {
+    if (privacyMode) {
+      setShowSecret(false);
+
+      setCopied(false);
+    }
+  }, [privacyMode]);
 
   // ========================================
-  // 12. RETRY COOLDOWN ENGINE
+  // 14. ENROLLMENT COUNTDOWN
   // ========================================
 
   useEffect(() => {
-    if (!cooldownUntil) return;
+    if (!enrollment?.expiresAt) {
+      return;
+    }
 
     function updateCountdown() {
       const remaining = Math.max(
         0,
-        Math.ceil(
-          (cooldownUntil - Date.now()) /
-          1000
-        )
+        enrollment.expiresAt - Date.now()
       );
 
-      setRemainingSeconds(remaining);
+      setRemainingMs(remaining);
 
-      if (remaining === 0) {
-        setCooldownUntil(0);
+      if (remaining <= 0) {
+        clearSensitive();
+
+        setNotice("");
+
+        setError(
+          "Setup information expired. Refresh security status and restart the incomplete setup."
+        );
       }
     }
 
     updateCountdown();
 
-    const timer = window.setInterval(
+    const timer = setInterval(
       updateCountdown,
       1000
     );
 
     return () => {
-      window.clearInterval(timer);
+      clearInterval(timer);
     };
-  }, [cooldownUntil]);
+  }, [
+    enrollment,
+    clearSensitive,
+  ]);
 
   // ========================================
-  // 13. SERVER CHALLENGE EXPIRY DISPLAY
+  // 15. SECURE OPERATION RUNNER
   // ========================================
 
-  useEffect(() => {
-    if (!challengeExpiresAt) {
-      setChallengeRemaining(null);
-      return;
-    }
+  const runOperation = useCallback(
+    async (name, action) => {
+      if (
+        lockRef.current ||
+        !mountedRef.current
+      ) {
+        return;
+      }
 
-    function updateExpiry() {
-      setChallengeRemaining(
-        Math.max(
-          0,
-          Math.ceil(
-            (challengeExpiresAt - Date.now()) /
-            1000
+      lockRef.current = true;
+
+      const generation =
+        generationRef.current;
+
+      const userId =
+        authRef.current.userId;
+
+      const isCurrent = () =>
+        mountedRef.current &&
+        generation ===
+          generationRef.current &&
+        authRef.current.userId === userId;
+
+      setOperation(name);
+
+      setError("");
+
+      setNotice("");
+
+      try {
+        await action(isCurrent);
+      } catch {
+        if (isCurrent()) {
+          setError(
+            "Unable to complete the security request. Please try again."
+          );
+
+          void feedbackRef.current("error");
+        }
+      } finally {
+        if (isCurrent()) {
+          lockRef.current = false;
+
+          setOperation(null);
+        }
+      }
+    },
+    []
+  );
+
+  // ========================================
+  // 16. APPLY VERIFIED SECURITY STATUS
+  // ========================================
+
+  const applySecurity = useCallback(
+    (data) => {
+      setSecurity(data);
+
+      setSelectedFactor((current) => {
+        const factors =
+          data?.verifiedFactors || [];
+
+        if (
+          factors.some(
+            (factor) =>
+              factor.id === current
           )
-        )
+        ) {
+          return current;
+        }
+
+        return factors[0]?.id || "";
+      });
+    },
+    []
+  );
+
+  // ========================================
+  // 17. LOAD AUTHENTICATOR STATUS
+  // ========================================
+
+  const loadSecurity = useCallback(
+    async () => {
+      const current = authRef.current;
+
+      if (
+        !current.ready ||
+        !current.hasVerifiedIdentity ||
+        !current.emailVerified ||
+        !current.online
+      ) {
+        return;
+      }
+
+      await runOperation(
+        "checking",
+        async (isCurrent) => {
+          const result =
+            await mfaEnrollmentEngine
+              .getEnrollmentStatus();
+
+          if (!isCurrent()) return;
+
+          if (!result.success) {
+            setSecurity(null);
+
+            setError(
+              getErrorMessage(
+                result,
+                "Unable to confirm authenticator status."
+              )
+            );
+
+            return;
+          }
+
+          applySecurity(result.data);
+
+          if (
+            result.data.enrollmentActive
+          ) {
+            const resumed =
+              await mfaEnrollmentEngine
+                .resumeEnrollment();
+
+            if (!isCurrent()) return;
+
+            if (resumed.success) {
+              setEnrollment(resumed.data);
+
+              setRemainingMs(
+                resumed.data.remainingMs
+              );
+            }
+          }
+
+          if (result.data.mfaVerified) {
+            clearSensitive();
+
+            await authRef.current
+              .synchronizeAuth({
+                force: true,
+              });
+          }
+        }
       );
-    }
-
-    updateExpiry();
-
-    const timer = window.setInterval(
-      updateExpiry,
-      1000
-    );
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [challengeExpiresAt]);
-
-  // ========================================
-  // 14. DERIVED SECURITY STATE
-  // ========================================
-
-  const identityVerified =
-    auth.ready &&
-    auth.hasVerifiedIdentity &&
-    Boolean(auth.userId);
-
-  const mfaVerified =
-    identityVerified &&
-    auth.assuranceLevel === "aal2" &&
-    auth.mfaVerified === true;
-
-  const accountAccessConfirmed =
-    mfaVerified &&
-    auth.canAccessAccount &&
-    auth.emailVerified === true &&
-    !auth.requiresMfa &&
-    !auth.recoveryMode;
-
-  const busy =
-    Boolean(operation) ||
-    auth.loading ||
-    auth.isBusy ||
-    auth.isVerifying;
-
-  const token = digits.join("");
-
-  const codeComplete =
-    /^\d{6}$/.test(token);
-
-  const selectedFactor =
-    factors.find(
-      (factor) =>
-        factor.id === selectedFactorId
-    ) ?? null;
-
-  const cooldownActive =
-    remainingSeconds > 0;
-
-  const canLoadFactors =
-    auth.ready &&
-    auth.configured &&
-    auth.online &&
-    identityVerified &&
-    !mfaVerified &&
-    !busy;
-
-  const canVerify =
-    canLoadFactors &&
-    Boolean(selectedFactor) &&
-    codeComplete &&
-    !cooldownActive;
-
-  const continuationRoute =
-    auth.recoveryMode
-      ? MFA_CONFIG.resetPasswordReady
-        ? "/reset-password"
-        : "/login"
-      : !auth.emailVerified
-        ? "/verify-email"
-        : accountAccessConfirmed
-          ? "/"
-          : "/login";
+    },
+    [
+      runOperation,
+      applySecurity,
+      clearSensitive,
+    ]
+  );
 
   useEffect(() => {
-    if (mfaVerified && !busy) {
-      successHeadingRef.current?.focus();
-    }
-  }, [mfaVerified, busy]);
-
-  // ========================================
-  // 15. ACCOUNT GENERATION GUARD
-  // ========================================
-
-  function isCurrentOperation(
-    generation,
-    userId
-  ) {
-    return (
-      mounted.current &&
-      identityGeneration.current === generation &&
-      currentUserId.current === userId
-    );
-  }
-
-  function clearSensitiveCode() {
-    setDigits(createEmptyCode());
-    setMasked(true);
-  }
-
-  function startCooldown() {
-    const seconds =
-      MFA_CONFIG.retryCooldownSeconds;
-
-    setCooldownUntil(
-      Date.now() + seconds * 1000
-    );
-
-    setRemainingSeconds(seconds);
-  }
-
-  // ========================================
-  // 16. LOAD REGISTERED AUTHENTICATORS
-  // ========================================
-
-  async function handleLoadFactors() {
     if (
-      operationLock.current ||
-      !canLoadFactors
+      accountReady &&
+      !security &&
+      !lockRef.current
+    ) {
+      void loadSecurity();
+    }
+  }, [
+    accountReady,
+    auth.userId,
+    loadSecurity,
+  ]);
+
+  // ========================================
+  // 18. VERIFIED AUTOMATIC ROUTING
+  // ========================================
+
+  useEffect(() => {
+    if (
+      !auth.ready ||
+      auth.loading ||
+      operation !== null
     ) {
       return;
     }
 
-    const generation =
-      identityGeneration.current;
-
-    const userId =
-      currentUserId.current;
-
-    operationLock.current = true;
-
-    setOperation("factors");
-    setLocalError("");
-    setCodeError("");
-    setNotice("");
-
-    clearSensitiveCode();
-
-    try {
-      auth.clearError();
-
-      const result =
-        await auth.listMfaFactors();
-
-      if (
-        !isCurrentOperation(
-          generation,
-          userId
-        )
-      ) {
-        return;
-      }
-
-      if (
-        !result?.success ||
-        !Array.isArray(result.data)
-      ) {
-        setFactors([]);
-        setFactorsLoaded(false);
-        setSelectedFactorId("");
-
-        setLocalError(
-          "Unable to load registered authenticators."
-        );
-
-        return;
-      }
-
-      const verifiedFactors =
-        result.data.filter(
-          (factor) =>
-            factor &&
-            typeof factor.id === "string" &&
-            factor.status === "verified" &&
-            factor.factorType ===
-              MFA_CONFIG.supportedFactorType
-        );
-
-      setFactors(verifiedFactors);
-      setFactorsLoaded(true);
-
-      setSelectedFactorId(
-        verifiedFactors[0]?.id ?? ""
+    if (
+      auth.hasVerifiedIdentity &&
+      !auth.emailVerified
+    ) {
+      router.replace(
+        MFA_PAGE_CONFIG.verificationPath
       );
 
-    } catch {
-      if (
-        isCurrentOperation(
-          generation,
-          userId
-        )
-      ) {
-        setLocalError(
-          "Authentication service is temporarily unavailable."
-        );
-      }
-
-    } finally {
-      operationLock.current = false;
-
-      if (mounted.current) {
-        setOperation(null);
-      }
+      return;
     }
-  }
 
-  // ========================================
-  // 17. AUTHENTICATOR SELECTION
-  // ========================================
-
-  function handleFactorChange(event) {
-    const factorId = event.target.value;
-
-    const exists = factors.some(
-      (factor) => factor.id === factorId
+    const assuranceConfirmed = Boolean(
+      auth.hasVerifiedIdentity &&
+      auth.emailVerified &&
+      auth.mfaVerified &&
+      auth.authenticatorEnabled &&
+      auth.assuranceLevel === "aal2" &&
+      !auth.requiresMfa
     );
 
-    if (!exists || busy) return;
+    if (!assuranceConfirmed) {
+      return;
+    }
 
-    setSelectedFactorId(factorId);
+    if (auth.recoveryMode) {
+      clearSensitive();
 
-    clearSensitiveCode();
+      router.replace(
+        MFA_PAGE_CONFIG.recoveryPath
+      );
 
-    setCodeError("");
-    setLocalError("");
-    setNotice("");
+      return;
+    }
 
-    void feedback("click");
-  }
+    if (auth.canAccessAccount) {
+      clearSensitive();
 
-  function handleCodeChange(next) {
-    setDigits(next);
-    setCodeError("");
-    setLocalError("");
+      router.replace(
+        MFA_PAGE_CONFIG.homePath
+      );
+    }
+  }, [
+    auth.ready,
+    auth.loading,
+    auth.hasVerifiedIdentity,
+    auth.emailVerified,
+    auth.mfaVerified,
+    auth.authenticatorEnabled,
+    auth.assuranceLevel,
+    auth.requiresMfa,
+    auth.recoveryMode,
+    auth.canAccessAccount,
+    operation,
+    router,
+    clearSensitive,
+  ]);
+
+  // ========================================
+  // 19. START AUTHENTICATOR SETUP
+  // ========================================
+
+  async function handleStartEnrollment() {
+    if (
+      !accountReady ||
+      busy ||
+      privacyMode ||
+      security?.requiresMfaEnrollment !== true
+    ) {
+      return;
+    }
+
+    await runOperation(
+      "enrolling",
+      async (isCurrent) => {
+        clearSensitive();
+
+        const result =
+          await mfaEnrollmentEngine
+            .startEnrollment({
+              friendlyName:
+                MFA_PAGE_CONFIG.authenticatorName,
+            });
+
+        if (!isCurrent()) {
+          mfaEnrollmentEngine.clearMemory();
+
+          return;
+        }
+
+        if (!result.success) {
+          setError(
+            getErrorMessage(
+              result,
+              "Unable to start authenticator setup."
+            )
+          );
+
+          const refreshed =
+            await mfaEnrollmentEngine
+              .getEnrollmentStatus();
+
+          if (
+            isCurrent() &&
+            refreshed.success
+          ) {
+            applySecurity(refreshed.data);
+          }
+
+          void feedback("error");
+
+          return;
+        }
+
+        setEnrollment(result.data);
+
+        setRemainingMs(
+          result.data.remainingMs
+        );
+
+        setNotice(
+          "Add this account to your authenticator app and enter its current six-digit code."
+        );
+
+        void feedback("success");
+      }
+    );
   }
 
   // ========================================
-  // 18. SECURE MFA CHALLENGE AND VERIFY
+  // 20. CANCEL INCOMPLETE ENROLLMENT
+  // ========================================
+
+  async function handleCancelEnrollment(
+    factorId
+  ) {
+    if (!accountReady || busy) {
+      return;
+    }
+
+    await runOperation(
+      "cancelling",
+      async (isCurrent) => {
+        const result =
+          await mfaEnrollmentEngine
+            .cancelEnrollment(factorId);
+
+        if (!isCurrent()) return;
+
+        if (!result.success) {
+          setError(
+            getErrorMessage(
+              result,
+              "Unable to cancel incomplete setup."
+            )
+          );
+
+          return;
+        }
+
+        clearSensitive();
+
+        const refreshed =
+          await mfaEnrollmentEngine
+            .getEnrollmentStatus();
+
+        if (!isCurrent()) return;
+
+        if (refreshed.success) {
+          applySecurity(refreshed.data);
+
+          setNotice(
+            "Incomplete setup cancelled. You can start a new setup."
+          );
+        } else {
+          setSecurity(null);
+
+          setError(
+            "Setup cancelled. Refresh your security status."
+          );
+        }
+
+        void feedback("success");
+      }
+    );
+  }
+
+  // ========================================
+  // 21. VERIFY AUTHENTICATOR CODE
   // ========================================
 
   async function handleVerify(event) {
     event.preventDefault();
 
     if (
-      operationLock.current ||
-      !canVerify ||
-      Date.now() < cooldownUntil
+      !accountReady ||
+      busy ||
+      !/^[0-9]{6}$/.test(code)
     ) {
       return;
     }
 
-    const generation =
-      identityGeneration.current;
+    const enrollmentMode =
+      Boolean(enrollment?.factorId);
 
-    const userId =
-      currentUserId.current;
+    if (
+      enrollmentMode &&
+      (
+        privacyMode ||
+        remainingMs <= 0
+      )
+    ) {
+      return;
+    }
 
-    const factorId =
-      selectedFactor.id;
+    const factorId = enrollmentMode
+      ? enrollment.factorId
+      : selectedFactor;
 
-    const submittedCode = token;
+    if (
+      !mfaEnrollmentEngine
+        .validateFactorId(factorId)
+    ) {
+      setError(
+        "Select a valid authenticator."
+      );
 
-    operationLock.current = true;
+      return;
+    }
 
-    setOperation("verify");
-    setVerificationStage("challenge");
+    const verificationCode = code;
 
-    setLocalError("");
-    setCodeError("");
-    setNotice("");
-    setChallengeExpiresAt(null);
+    await runOperation(
+      "verifying",
+      async (isCurrent) => {
+        setCode("");
 
-    clearSensitiveCode();
+        const result = enrollmentMode
+          ? await mfaEnrollmentEngine
+              .verifyEnrollment({
+                factorId,
+                code: verificationCode,
+              })
+          : await mfaEnrollmentEngine
+              .verifyAuthenticator({
+                factorId,
+                code: verificationCode,
+              });
 
-    startCooldown();
+        if (!isCurrent()) return;
+
+        if (!result.success) {
+          setError(
+            getErrorMessage(
+              result,
+              "Verification failed. Enter a new code."
+            )
+          );
+
+          void feedback("error");
+
+          return;
+        }
+
+        clearSensitive();
+
+        setNotice(
+          "Code accepted. Confirming your secure account session..."
+        );
+
+        const synchronization =
+          await authRef.current
+            .synchronizeAuth({
+              force: true,
+            });
+
+        if (!isCurrent()) return;
+
+        const state =
+          synchronization?.data;
+
+        const assurance =
+          state?.assurance;
+
+        const confirmed = Boolean(
+          synchronization?.success &&
+          state?.identityVerified &&
+          state?.user?.id ===
+            authRef.current.userId &&
+          state?.user?.emailVerified &&
+          assurance?.currentLevel === "aal2" &&
+          assurance?.authenticatorEnabled &&
+          assurance?.mfaVerified &&
+          assurance?.requiresMfa === false
+        );
+
+        if (!confirmed) {
+          setNotice("");
+
+          setSecurity(null);
+
+          setError(
+            "Your code was accepted, but the secure session could not be confirmed. Refresh security status before continuing."
+          );
+
+          return;
+        }
+
+        setVerified(true);
+
+        setNotice(
+          "Authenticator verification completed successfully."
+        );
+
+        void feedback("success");
+
+        // Navigation is performed only by
+        // the verified authentication effect.
+      }
+    );
+  }
+
+  // ========================================
+  // 22. COPY MANUAL SETUP KEY
+  // ========================================
+
+  async function handleCopySecret() {
+    if (
+      !enrollment?.secret ||
+      privacyMode ||
+      busy ||
+      remainingMs <= 0 ||
+      !showSecret
+    ) {
+      return;
+    }
 
     try {
-      auth.clearError();
-
-      // STEP A:
-      // Request a fresh server challenge.
-
-      const challenge =
-        await auth.createMfaChallenge(
-          factorId
-        );
-
-      if (
-        !isCurrentOperation(
-          generation,
-          userId
-        )
-      ) {
-        return;
-      }
-
-      if (
-        !challenge?.success ||
-        !challenge.data?.challengeId ||
-        challenge.data?.factorId !== factorId
-      ) {
-        setLocalError(
-          "Unable to create a security challenge. Please try again."
-        );
-
-        return;
-      }
-
-      const expiry = getExpiryTime(
-        challenge.data.expiresAt
+      await navigator.clipboard.writeText(
+        enrollment.secret
       );
 
-      if (
-        expiry !== null &&
-        expiry <= Date.now()
-      ) {
-        setLocalError(
-          "The security challenge has expired. Enter a fresh authentication code."
-        );
+      if (!mountedRef.current) return;
 
-        return;
+      setCopied(true);
+
+      void feedback("success");
+
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
       }
 
-      setChallengeExpiresAt(expiry);
-
-      // STEP B:
-      // Submit the code to the auth provider.
-      // Challenge expiry is enforced by Supabase.
-
-      setVerificationStage("verification");
-
-      const result =
-        await auth.verifyMfa({
-          factorId,
-
-          challengeId:
-            challenge.data.challengeId,
-
-          code: submittedCode,
-        });
-
-      if (
-        !isCurrentOperation(
-          generation,
-          userId
-        )
-      ) {
-        return;
-      }
-
-      if (!result?.success) {
-        setCodeError(
-          "The security code is invalid, expired or could not be verified. Enter a new code from your authenticator."
-        );
-
-        return;
-      }
-
-      // STEP C:
-      // Confirm the verified session.
-      // Never grant access from OTP response alone.
-
-      setVerificationStage("session");
-
-      await auth.synchronizeAuth({
-        force: true,
-      });
-
-      if (
-        !isCurrentOperation(
-          generation,
-          userId
-        )
-      ) {
-        return;
-      }
-
-      setNotice(
-        "Verification request completed. Checking your authenticated session."
+      copyTimerRef.current = setTimeout(
+        () => {
+          if (mountedRef.current) {
+            setCopied(false);
+          }
+        },
+        2500
       );
-
     } catch {
-      if (
-        isCurrentOperation(
-          generation,
-          userId
-        )
-      ) {
-        setLocalError(
-          "Security verification could not be completed. Please try again."
-        );
-      }
-
-    } finally {
-      operationLock.current = false;
-
-      if (mounted.current) {
-        setOperation(null);
-        setVerificationStage(null);
-        setChallengeExpiresAt(null);
-        setChallengeRemaining(null);
-      }
+      setError(
+        "Clipboard access is unavailable. Enter the setup key manually."
+      );
     }
   }
 
   // ========================================
-  // 19. REFRESH SECURITY SESSION
+  // 23. REFRESH SECURITY STATUS
   // ========================================
 
   async function handleRefresh() {
     if (
-      operationLock.current ||
       busy ||
       !auth.configured ||
       !auth.online
@@ -1308,113 +1283,892 @@ export default function MfaPage() {
       return;
     }
 
-    const generation =
-      identityGeneration.current;
+    await runOperation(
+      "refreshing",
+      async (isCurrent) => {
+        await authRef.current
+          .synchronizeAuth({
+            force: true,
+          });
 
-    const userId =
-      currentUserId.current;
+        if (!isCurrent()) return;
 
-    operationLock.current = true;
+        const result =
+          await mfaEnrollmentEngine
+            .getEnrollmentStatus();
 
-    setOperation("refresh");
-    setLocalError("");
+        if (!isCurrent()) return;
 
-    clearSensitiveCode();
+        if (!result.success) {
+          setSecurity(null);
 
-    try {
-      await auth.synchronizeAuth({
-        force: true,
-      });
+          setError(
+            getErrorMessage(
+              result,
+              "Unable to refresh security status."
+            )
+          );
 
-    } catch {
-      if (
-        isCurrentOperation(
-          generation,
-          userId
-        )
-      ) {
-        setLocalError(
-          "Unable to refresh your security status."
-        );
+          return;
+        }
+
+        applySecurity(result.data);
+
+        if (
+          result.data.authenticatorEnabled
+        ) {
+          clearSensitive();
+        } else if (
+          result.data.enrollmentActive
+        ) {
+          const resumed =
+            await mfaEnrollmentEngine
+              .resumeEnrollment();
+
+          if (!isCurrent()) return;
+
+          if (resumed.success) {
+            setEnrollment(resumed.data);
+
+            setRemainingMs(
+              resumed.data.remainingMs
+            );
+          } else {
+            clearSensitive();
+          }
+        } else {
+          clearSensitive();
+        }
+
+        void feedback("click");
       }
-
-    } finally {
-      operationLock.current = false;
-
-      if (mounted.current) {
-        setOperation(null);
-      }
-    }
+    );
   }
 
   // ========================================
-  // 20. SECURE SIGN OUT
+  // 24. SECURE SIGN OUT
   // ========================================
 
   async function handleSignOut() {
-    if (
-      operationLock.current ||
-      busy
-    ) {
-      return;
-    }
+    if (busy) return;
 
-    operationLock.current = true;
+    await runOperation(
+      "signing_out",
+      async (isCurrent) => {
+        clearSensitive();
 
-    setOperation("logout");
-    setLocalError("");
+        const result =
+          await authRef.current.logout();
 
-    clearSensitiveCode();
+        if (!mountedRef.current) {
+          return;
+        }
 
-    try {
-      const result = await auth.logout();
+        if (!result.success) {
+          if (isCurrent()) {
+            setError(
+              "Unable to sign out. Please try again."
+            );
+          }
 
-      if (!mounted.current) return;
+          return;
+        }
 
-      if (!result?.success) {
-        setLocalError(
-          "Unable to sign out. Please try again."
-        );
-
-        return;
-      }
-
-      setFactors([]);
-      setFactorsLoaded(false);
-      setSelectedFactorId("");
-      setNotice("");
-
-    } catch {
-      if (mounted.current) {
-        setLocalError(
-          "Unable to complete sign out."
+        router.replace(
+          MFA_PAGE_CONFIG.loginPath
         );
       }
-
-    } finally {
-      operationLock.current = false;
-
-      if (mounted.current) {
-        setOperation(null);
-      }
-    }
+    );
   }
 
   // ========================================
-  // 21. VERIFICATION STAGE LABEL
+  // 25. SHARED VERIFICATION BUTTON
   // ========================================
 
-  const verificationLabel =
-    verificationStage === "challenge"
-      ? "Creating security challenge..."
-      : verificationStage === "verification"
-        ? "Verifying authentication code..."
-        : verificationStage === "session"
-          ? "Checking secure session..."
-          : "Verifying security...";
+  function renderVerifyButton() {
+    const disabled = Boolean(
+      busy ||
+      !accountReady ||
+      code.length !== 6 ||
+      (
+        enrollment &&
+        (
+          privacyMode ||
+          remainingMs <= 0
+        )
+      )
+    );
+
+    return (
+      <motion.button
+        type="submit"
+        disabled={disabled}
+        whileTap={
+          animationsEnabled && !disabled
+            ? { scale: 0.98 }
+            : undefined
+        }
+        className="gold-button flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {operation === "verifying" ? (
+          <>
+            <LoaderCircle
+              size={20}
+              className="motion-safe:animate-spin"
+            />
+
+            Verifying security...
+          </>
+        ) : (
+          <>
+            <ShieldCheck size={21} />
+
+            Verify and continue
+
+            <ArrowRight size={18} />
+          </>
+        )}
+      </motion.button>
+    );
+  }
 
   // ========================================
-  // 22. PREMIUM PAGE INTERFACE
+  // 26. NEW AUTHENTICATOR INTRODUCTION
+  // ========================================
+
+  function renderEnrollmentIntroduction() {
+    return (
+      <div className="space-y-6">
+        <div className="space-y-3 text-center">
+          <div
+            className="mx-auto flex size-20 items-center justify-center rounded-[26px] border"
+            style={{
+              background: `${gold}10`,
+
+              borderColor: `${gold}35`,
+
+              color: gold,
+            }}
+          >
+            <Fingerprint size={40} />
+          </div>
+
+          <h2 className="text-2xl font-bold">
+            Secure your account
+          </h2>
+
+          <p className="app-muted text-sm leading-relaxed">
+            Set up your authenticator before
+            accessing your SPL Tradex Pro account.
+          </p>
+        </div>
+
+        <SecurityMessage type="warning">
+          Authenticator verification is mandatory.
+          You cannot skip this security step.
+        </SecurityMessage>
+
+        <div
+          className="space-y-5 rounded-2xl border p-5"
+          style={{
+            background: `${gold}05`,
+
+            borderColor: `${gold}25`,
+          }}
+        >
+          <SecurityFeature
+            icon={Smartphone}
+            title="1. Install an authenticator"
+            description="Use Google Authenticator or another compatible TOTP authenticator."
+            gold={gold}
+          />
+
+          <SecurityFeature
+            icon={QrCode}
+            title="2. Add your account"
+            description="Scan your personal QR code or enter the manual setup key."
+            gold={gold}
+          />
+
+          <SecurityFeature
+            icon={ShieldCheck}
+            title="3. Verify your security code"
+            description="Enter the current six-digit code to complete account protection."
+            gold={gold}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <a
+            href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="glass-button flex min-h-12 items-center justify-center rounded-xl px-3 text-center text-xs"
+          >
+            Google Play
+
+            <ChevronRight size={15} />
+          </a>
+
+          <a
+            href="https://apps.apple.com/app/google-authenticator/id388497605"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="glass-button flex min-h-12 items-center justify-center rounded-xl px-3 text-center text-xs"
+          >
+            App Store
+
+            <ChevronRight size={15} />
+          </a>
+        </div>
+
+        {privacyMode && (
+          <SecurityMessage type="warning">
+            Disable privacy mode temporarily to
+            display your authenticator setup information.
+          </SecurityMessage>
+        )}
+
+        <button
+          type="button"
+          disabled={
+            busy ||
+            !accountReady ||
+            privacyMode
+          }
+          onClick={handleStartEnrollment}
+          className="gold-button flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl font-semibold disabled:opacity-50"
+        >
+          {operation === "enrolling" ? (
+            <LoaderCircle
+              size={20}
+              className="motion-safe:animate-spin"
+            />
+          ) : (
+            <QrCode size={22} />
+          )}
+
+          {operation === "enrolling"
+            ? "Preparing secure setup..."
+            : "Set up authenticator"}
+
+          <ArrowRight size={18} />
+        </button>
+      </div>
+    );
+  }
+
+  // ========================================
+  // 27. QR CODE AND MANUAL KEY SCREEN
+  // ========================================
+
+  function renderEnrollment() {
+    return (
+      <div className="space-y-6">
+        <div className="space-y-2 text-center">
+          <h2 className="text-2xl font-bold">
+            Set up authenticator
+          </h2>
+
+          <p className="app-muted text-xs leading-relaxed">
+            Open your authenticator app and add
+            a new time-based account.
+          </p>
+        </div>
+
+        <div
+          className="flex items-center justify-between rounded-xl border px-4 py-3"
+          style={{
+            background: `${gold}08`,
+
+            borderColor: `${gold}30`,
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <Clock3
+              size={17}
+              style={{ color: gold }}
+            />
+
+            <span className="text-xs">
+              Setup expires in
+            </span>
+          </div>
+
+          <span
+            className="font-bold tabular-nums"
+            style={{
+              color:
+                remainingMs < 60000
+                  ? "#ef4444"
+                  : gold,
+            }}
+          >
+            {formatCountdown(remainingMs)}
+          </span>
+        </div>
+
+        {!privacyMode &&
+          remainingMs > 0 &&
+          enrollment.qrCode && (
+            <div className="space-y-3 text-center">
+              <div
+                className="mx-auto w-fit rounded-[24px] border bg-white p-5"
+                style={{
+                  borderColor: `${gold}50`,
+
+                  boxShadow:
+                    "0 12px 30px rgba(212,175,55,0.12)",
+                }}
+              >
+                <img
+                  src={enrollment.qrCode}
+                  alt="Personal authenticator setup QR code"
+                  width={200}
+                  height={200}
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="size-[200px] max-w-full object-contain"
+                />
+              </div>
+
+              <p className="app-muted text-xs">
+                Scan this QR code using your authenticator.
+              </p>
+            </div>
+          )}
+
+        {!privacyMode &&
+          !enrollment.qrCode && (
+            <SecurityMessage type="warning">
+              QR code unavailable. Use the manual
+              setup key below.
+            </SecurityMessage>
+          )}
+
+        <div
+          className="space-y-4 rounded-2xl border p-4"
+          style={{
+            background: `${gold}05`,
+
+            borderColor: `${gold}25`,
+          }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <KeyRound
+                size={19}
+                style={{ color: gold }}
+              />
+
+              <h3 className="text-sm font-semibold">
+                Manual setup key
+              </h3>
+            </div>
+
+            <button
+              type="button"
+              disabled={
+                privacyMode ||
+                remainingMs <= 0 ||
+                busy
+              }
+              aria-label={
+                showSecret
+                  ? "Hide setup key"
+                  : "Show setup key"
+              }
+              aria-pressed={showSecret}
+              onClick={() => {
+                setShowSecret(
+                  (current) => !current
+                );
+              }}
+              className="glass-button flex size-10 items-center justify-center rounded-xl"
+              style={{ color: gold }}
+            >
+              {showSecret ? (
+                <EyeOff size={18} />
+              ) : (
+                <Eye size={18} />
+              )}
+            </button>
+          </div>
+
+          <div
+            className="select-none break-all rounded-xl border p-4 text-center font-mono text-sm"
+            style={{
+              borderColor: `${gold}25`,
+
+              background: dark
+                ? "#101113"
+                : "#ffffff",
+
+              color: gold,
+            }}
+          >
+            {showSecret &&
+            !privacyMode &&
+            remainingMs > 0
+              ? enrollment.secret
+              : "•••• •••• •••• ••••"}
+          </div>
+
+          <button
+            type="button"
+            disabled={
+              privacyMode ||
+              !showSecret ||
+              busy ||
+              remainingMs <= 0
+            }
+            onClick={handleCopySecret}
+            className="glass-button flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
+          >
+            {copied ? (
+              <Check size={17} />
+            ) : (
+              <Copy size={17} />
+            )}
+
+            {copied
+              ? "Setup key copied"
+              : "Copy setup key"}
+          </button>
+
+          <p className="app-muted text-[11px] leading-relaxed">
+            Account name: SPL Tradex Pro.
+            Select Time based when adding the
+            key manually. Clear your clipboard
+            after pasting the setup key.
+          </p>
+        </div>
+
+        <SecurityMessage type="warning">
+          Never share your QR code or setup key.
+          Anyone who obtains it may generate
+          your authenticator codes.
+        </SecurityMessage>
+
+        {privacyMode && (
+          <SecurityMessage type="warning">
+            Setup information is hidden by privacy mode.
+          </SecurityMessage>
+        )}
+
+        <form
+          onSubmit={handleVerify}
+          className="space-y-5"
+        >
+          <AuthenticatorCodeInput
+            value={code}
+            onChange={setCode}
+            disabled={
+              busy ||
+              privacyMode ||
+              remainingMs <= 0
+            }
+            gold={gold}
+            dark={dark}
+          />
+
+          {renderVerifyButton()}
+        </form>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            void handleCancelEnrollment(
+              enrollment.factorId
+            );
+          }}
+          className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
+        >
+          <RefreshCw size={17} />
+
+          Cancel and restart setup
+        </button>
+      </div>
+    );
+  }
+
+  // ========================================
+  // 28. INCOMPLETE SETUP RECOVERY
+  // ========================================
+
+  function renderPendingEnrollment() {
+    const factors =
+      security?.pendingFactors || [];
+
+    return (
+      <div className="space-y-5">
+        <div className="space-y-3 text-center">
+          <ShieldAlert
+            size={44}
+            className="mx-auto"
+            style={{ color: gold }}
+          />
+
+          <h2 className="text-xl font-semibold">
+            Incomplete authenticator setup
+          </h2>
+
+          <p className="app-muted text-xs leading-relaxed">
+            A previous setup was not completed.
+            Cancel the incomplete setup to generate
+            new authenticator information.
+          </p>
+        </div>
+
+        {factors.map((factor) => (
+          <div
+            key={factor.id}
+            className="space-y-3 rounded-2xl border p-4"
+            style={{
+              borderColor: `${gold}30`,
+
+              background: `${gold}05`,
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <Smartphone
+                size={22}
+                style={{ color: gold }}
+              />
+
+              <div>
+                <p className="break-all text-sm font-medium">
+                  {factor.friendlyName}
+                </p>
+
+                <p className="text-[11px] text-amber-500">
+                  Verification incomplete
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                void handleCancelEnrollment(
+                  factor.id
+                );
+              }}
+              className="glass-button min-h-11 w-full rounded-xl text-xs disabled:opacity-50"
+            >
+              Cancel incomplete setup
+            </button>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // ========================================
+  // 29. EXISTING AUTHENTICATOR CHALLENGE
+  // ========================================
+
+  function renderChallenge() {
+    const factors =
+      security?.verifiedFactors || [];
+
+    return (
+      <div className="space-y-6">
+        <div className="space-y-3 text-center">
+          <div
+            className="mx-auto flex size-20 items-center justify-center rounded-[26px] border"
+            style={{
+              background: `${gold}10`,
+
+              borderColor: `${gold}35`,
+
+              color: gold,
+            }}
+          >
+            <LockKeyhole size={38} />
+          </div>
+
+          <h2 className="text-2xl font-bold">
+            Verify your identity
+          </h2>
+
+          <p className="app-muted text-sm leading-relaxed">
+            Open your registered authenticator
+            and enter the current six-digit code.
+          </p>
+        </div>
+
+        <div
+          className="space-y-3 rounded-2xl border p-4"
+          style={{
+            background: `${gold}05`,
+
+            borderColor: `${gold}25`,
+          }}
+        >
+          <label
+            htmlFor="verified-factor"
+            className="text-xs font-semibold"
+          >
+            Registered authenticator
+          </label>
+
+          <select
+            id="verified-factor"
+            value={selectedFactor}
+            disabled={busy}
+            onChange={(event) => {
+              setSelectedFactor(
+                event.target.value
+              );
+
+              setCode("");
+
+              setError("");
+            }}
+            className="app-select min-h-12 w-full rounded-xl text-sm"
+          >
+            {factors.map((factor) => (
+              <option
+                key={factor.id}
+                value={factor.id}
+              >
+                {factor.friendlyName}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex items-center gap-2 text-xs text-emerald-500">
+            <CheckCircle2 size={16} />
+
+            Registered authenticator
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleVerify}
+          className="space-y-5"
+        >
+          <AuthenticatorCodeInput
+            value={code}
+            onChange={setCode}
+            disabled={busy}
+            gold={gold}
+            dark={dark}
+          />
+
+          {renderVerifyButton()}
+        </form>
+
+        <div className="space-y-2 text-center">
+          <p className="app-muted text-xs">
+            Lost access to your authenticator?
+          </p>
+
+          <Link
+            href="/support"
+            className="text-xs font-semibold underline"
+            style={{ color: gold }}
+          >
+            Contact account support
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // ========================================
+  // 30. SECURITY CONTENT ROUTER
+  // ========================================
+
+  function renderContent() {
+    if (
+      !auth.ready ||
+      auth.isInitializing ||
+      operation === "checking"
+    ) {
+      return (
+        <div
+          role="status"
+          className="space-y-4 py-12 text-center"
+        >
+          <LoaderCircle
+            size={40}
+            className="mx-auto motion-safe:animate-spin"
+            style={{ color: gold }}
+          />
+
+          <p className="app-muted text-sm">
+            Checking account security...
+          </p>
+        </div>
+      );
+    }
+
+    if (!auth.configured) {
+      return (
+        <SecurityMessage>
+          Authentication service is unavailable.
+        </SecurityMessage>
+      );
+    }
+
+    if (!auth.online) {
+      return (
+        <div className="space-y-4 text-center">
+          <WifiOff
+            size={40}
+            className="mx-auto text-red-500"
+          />
+
+          <p className="app-muted text-sm">
+            Reconnect to the internet to continue.
+          </p>
+        </div>
+      );
+    }
+
+    if (!auth.hasVerifiedIdentity) {
+      if (
+        auth.isVerifying ||
+        auth.loading
+      ) {
+        return (
+          <div className="py-10 text-center">
+            <LoaderCircle
+              size={35}
+              className="mx-auto motion-safe:animate-spin"
+              style={{ color: gold }}
+            />
+          </div>
+        );
+      }
+
+      return (
+        <div className="space-y-5 text-center">
+          <ShieldAlert
+            size={42}
+            className="mx-auto"
+            style={{ color: gold }}
+          />
+
+          <h2 className="text-xl font-semibold">
+            Account session required
+          </h2>
+
+          <p className="app-muted text-sm">
+            Sign in to continue your security verification.
+          </p>
+
+          <Link
+            href="/login"
+            className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+          >
+            Sign in
+
+            <ArrowRight size={18} />
+          </Link>
+        </div>
+      );
+    }
+
+    if (!auth.emailVerified) {
+      return (
+        <Link
+          href="/verify-email"
+          className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
+        >
+          Verify email address
+
+          <ArrowRight size={18} />
+        </Link>
+      );
+    }
+
+    if (
+      verified ||
+      security?.mfaVerified
+    ) {
+      return (
+        <div className="space-y-5 py-8 text-center">
+          <CheckCircle2
+            size={64}
+            className="mx-auto text-emerald-500"
+          />
+
+          <h2 className="text-2xl font-bold">
+            Authenticator verified
+          </h2>
+
+          <p className="app-muted text-sm">
+            Confirming your account access.
+          </p>
+        </div>
+      );
+    }
+
+    if (
+      enrollment &&
+      remainingMs > 0
+    ) {
+      return renderEnrollment();
+    }
+
+    if (!security) {
+      return (
+        <SecurityMessage type="warning">
+          Security status has not been confirmed.
+          Refresh your account security to continue.
+        </SecurityMessage>
+      );
+    }
+
+    if (
+      security.requiresMfaChallenge
+    ) {
+      return renderChallenge();
+    }
+
+    if (
+      security.pendingFactorCount > 0
+    ) {
+      return renderPendingEnrollment();
+    }
+
+    if (
+      security.requiresMfaEnrollment
+    ) {
+      return renderEnrollmentIntroduction();
+    }
+
+    return (
+      <SecurityMessage type="warning">
+        Account security could not be confirmed.
+        Refresh your security status.
+      </SecurityMessage>
+    );
+  }
+
+  // ========================================
+  // 31. PREMIUM DESIGN CONFIGURATION
+  // ========================================
+
+  const cardStyle = {
+    background: dark
+      ? "rgba(25,26,29,0.96)"
+      : "rgba(255,255,255,0.97)",
+
+    borderColor: `${gold}35`,
+
+    boxShadow: dark
+      ? "0 24px 80px rgba(0,0,0,0.45)"
+      : "0 24px 80px rgba(148,101,29,0.10)",
+  };
+
+  // ========================================
+  // 32. MAIN PREMIUM USER INTERFACE
   // ========================================
 
   return (
@@ -1426,47 +2180,42 @@ export default function MfaPage() {
       }
     >
       <main
-        className="relative isolate min-h-dvh overflow-hidden px-4 py-5 sm:px-8 sm:py-8"
+        className="relative isolate min-h-[100dvh] w-full overflow-hidden px-4 py-6 sm:px-6 sm:py-10"
         style={{
-          background: "var(--app-background)",
-          color: "var(--app-text)",
+          color: dark
+            ? "#f6f4ef"
+            : "#17191f",
         }}
       >
-        <SecurityBackground />
+        <SecurityBackground dark={dark} />
 
-        <div className="relative z-10 mx-auto max-w-6xl">
+        <div className="relative z-10 mx-auto max-w-5xl space-y-8">
 
           {/* TOP NAVIGATION */}
 
-          <header className="mb-8 flex items-center justify-between gap-3">
-            <Link
-              href="/login"
-              onClick={() => {
-                clearSensitiveCode();
-                void feedback("navigation");
-              }}
-              className="glass-button inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm"
+          <header className="flex items-center justify-between gap-3">
+            <div
+              className="flex items-center gap-2 text-xs font-semibold"
+              style={{ color: gold }}
             >
-              <ArrowLeft size={17} />
-              Back
-            </Link>
+              <ShieldCheck size={20} />
+
+              Account Security
+            </div>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={!preferencesReady}
-                aria-label={
-                  preferences.theme === "dark"
-                    ? "Switch to light theme"
-                    : "Switch to dark theme"
-                }
+                aria-label="Toggle theme"
                 onClick={() => {
                   toggleTheme();
+
                   void feedback("click");
                 }}
-                className="icon-button size-11 rounded-xl"
+                className="glass-button flex size-11 items-center justify-center rounded-xl"
+                style={{ color: gold }}
               >
-                {preferences.theme === "dark" ? (
+                {dark ? (
                   <Sun size={19} />
                 ) : (
                   <Moon size={19} />
@@ -1475,20 +2224,17 @@ export default function MfaPage() {
 
               <button
                 type="button"
-                disabled={
-                  !preferencesReady ||
-                  !capabilities?.audio
-                }
                 aria-label={
                   preferences.sound
-                    ? "Disable sound"
+                    ? "Mute sound"
                     : "Enable sound"
                 }
                 aria-pressed={preferences.sound}
                 onClick={() => {
                   setSound(!preferences.sound);
                 }}
-                className="icon-button size-11 rounded-xl disabled:opacity-40"
+                className="glass-button flex size-11 items-center justify-center rounded-xl"
+                style={{ color: gold }}
               >
                 {preferences.sound ? (
                   <Volume2 size={19} />
@@ -1499,778 +2245,299 @@ export default function MfaPage() {
             </div>
           </header>
 
-          <div className="grid items-center gap-12 lg:grid-cols-2">
+          <SecurityBrand gold={gold} />
 
-            {/* DESKTOP BRAND EXPERIENCE */}
+          <div className="grid items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
 
-            <motion.section
+            {/* DESKTOP SECURITY PANEL */}
+
+            <motion.aside
               initial={
                 animationsEnabled
-                  ? { opacity: 0, x: -16 }
+                  ? { opacity: 0, x: -12 }
                   : false
               }
-              animate={{ opacity: 1, x: 0 }}
-              transition={{
-                duration:
-                  animationsEnabled ? 0.35 : 0,
+              animate={{
+                opacity: 1,
+                x: 0,
               }}
-              className="hidden space-y-8 px-6 lg:block"
+              className="hidden space-y-7 rounded-[30px] border p-8 lg:block"
+              style={cardStyle}
             >
-              <BrandLogo />
+              <div
+                className="flex size-16 items-center justify-center rounded-[22px] border"
+                style={{
+                  color: gold,
 
-              <div className="space-y-4 text-center">
-                <div
-                  className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium"
-                  style={{
-                    color: "var(--app-accent)",
-                    borderColor:
-                      "var(--app-gold-border)",
-                    background:
-                      "var(--app-highlight)",
-                  }}
-                >
-                  <Sparkles size={14} />
-                  ADVANCED ACCOUNT SECURITY
-                </div>
+                  background: `${gold}10`,
 
-                <h1 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
-                  An additional layer of{" "}
-                  <span className="gold-text">
-                    account protection.
-                  </span>
-                </h1>
-
-                <p className="app-muted mx-auto max-w-md text-sm leading-7">
-                  Confirm your identity using your
-                  registered authenticator before
-                  continuing to SPL Tradex Pro.
-                </p>
+                  borderColor: `${gold}35`,
+                }}
+              >
+                <ShieldCheck size={34} />
               </div>
 
-              <div className="premium-card space-y-6 rounded-3xl p-6">
+              <h2 className="text-3xl font-bold leading-tight">
+                Your account.
+                <span
+                  className="mt-2 block"
+                  style={{ color: gold }}
+                >
+                  Your security.
+                </span>
+              </h2>
+
+              <p className="app-muted text-sm leading-relaxed">
+                Protect your account with an
+                additional time-based authentication
+                factor.
+              </p>
+
+              <div className="space-y-6">
                 <SecurityFeature
                   icon={Fingerprint}
-                  title="Two-factor authentication"
-                  description="Verify an additional authentication factor using your registered authenticator."
+                  title="Mandatory authentication"
+                  description="Complete authenticator verification before accessing your account."
+                  gold={gold}
                 />
 
                 <SecurityFeature
-                  icon={ShieldCheck}
-                  title="Server-issued challenge"
-                  description="Each verification attempt requests a fresh challenge from the authentication provider."
+                  icon={Smartphone}
+                  title="Time-based security codes"
+                  description="Your authenticator generates rotating verification codes."
+                  gold={gold}
+                />
+
+                <SecurityFeature
+                  icon={KeyRound}
+                  title="Private setup information"
+                  description="Setup keys are held temporarily in application memory."
+                  gold={gold}
                 />
 
                 <SecurityFeature
                   icon={LockKeyhole}
-                  title="Session assurance"
-                  description="Account access requires the appropriate verified authentication assurance level."
+                  title="Verified account session"
+                  description="Account access requires confirmed additional authentication."
+                  gold={gold}
                 />
               </div>
-            </motion.section>
+            </motion.aside>
 
-            {/* PREMIUM MFA CARD */}
+            {/* MAIN AUTHENTICATOR CARD */}
 
             <motion.section
               initial={
                 animationsEnabled
-                  ? { opacity: 0, y: 16 }
+                  ? { opacity: 0, y: 14 }
                   : false
               }
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration:
-                  animationsEnabled ? 0.35 : 0,
+              animate={{
+                opacity: 1,
+                y: 0,
               }}
-              className="mx-auto w-full max-w-[500px]"
+              className="relative mx-auto w-full max-w-xl space-y-7 overflow-hidden rounded-[30px] border p-6 backdrop-blur-xl sm:p-8 lg:max-w-none"
+              style={cardStyle}
             >
-              <div className="mb-8 lg:hidden">
-                <BrandLogo />
+              <div
+                aria-hidden="true"
+                className="absolute left-12 right-12 top-0 h-px"
+                style={{
+                  background:
+                    "linear-gradient(90deg,transparent,#d4af37,transparent)",
+                }}
+              />
+
+              <div className="text-center">
+                <span
+                  className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[10px] font-semibold"
+                  style={{
+                    color: gold,
+
+                    background: `${gold}08`,
+
+                    borderColor: `${gold}35`,
+                  }}
+                >
+                  <Fingerprint size={15} />
+
+                  TWO-FACTOR AUTHENTICATION
+                </span>
               </div>
 
-              <div
-                className="premium-card relative overflow-hidden rounded-[30px] border p-6 backdrop-blur-2xl sm:p-9"
-                style={{
-                  borderColor:
-                    "var(--app-gold-border)",
+              <SecurityProgress
+                gold={gold}
+                emailVerified={
+                  auth.emailVerified
+                }
+                authenticatorEnabled={
+                  auth.authenticatorEnabled ||
+                  security?.authenticatorEnabled
+                }
+                mfaVerified={
+                  auth.mfaVerified
+                }
+              />
 
-                  boxShadow:
-                    "var(--app-shadow), var(--app-gold-shadow)",
-                }}
-              >
+              {auth.user?.email && (
                 <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-8 top-0 h-px"
+                  className="rounded-xl border p-3 text-center"
                   style={{
-                    background:
-                      "linear-gradient(90deg, transparent, #efc872, transparent)",
+                    background: `${gold}05`,
+
+                    borderColor: `${gold}25`,
                   }}
-                />
-
-                <SecurityProgress
-                  identityVerified={identityVerified}
-                  mfaVerified={mfaVerified}
-                  accountAccessConfirmed={
-                    accountAccessConfirmed
-                  }
-                />
-
-                {/* SERVICE STATUS */}
-
-                <div className="space-y-3">
-                  {auth.ready &&
-                    !auth.configured && (
-                      <StatusMessage
-                        icon={ShieldAlert}
-                        title="Authentication unavailable"
-                      >
-                        Supabase authentication is not
-                        configured for this deployment.
-                      </StatusMessage>
-                    )}
-
-                  {!auth.online && (
-                    <StatusMessage
-                      icon={WifiOff}
-                      title="You are offline"
-                    >
-                      Check your internet connection.
-                    </StatusMessage>
-                  )}
-
-                  {localError && (
-                    <StatusMessage
-                      title="Action unsuccessful"
-                      type="error"
-                    >
-                      {localError}
-                    </StatusMessage>
-                  )}
-
-                  {notice && !mfaVerified && (
-                    <StatusMessage
-                      icon={ShieldCheck}
-                      title="Security update"
-                      type="info"
-                    >
-                      {notice}
-                    </StatusMessage>
-                  )}
-                </div>
-
-                <AnimatePresence
-                  mode="wait"
-                  initial={false}
                 >
-
-                  {/* SESSION LOADING */}
-
-                  {!auth.ready ||
-                    auth.isVerifying ? (
-                    <motion.div
-                      key="checking-session"
-                      role="status"
-                      className="mt-7 space-y-5 py-8 text-center"
-                    >
-                      <LoaderCircle
-                        size={40}
-                        className="mx-auto text-gold motion-safe:animate-spin"
-                      />
-
-                      <h2 className="text-xl font-semibold">
-                        Checking security session
-                      </h2>
-
-                      <p className="app-muted text-sm">
-                        Verifying your authentication
-                        status...
-                      </p>
-                    </motion.div>
-
-                  ) : mfaVerified ? (
-
-                    /* VERIFIED SECURITY SUCCESS */
-
-                    <motion.div
-                      key="security-success"
-                      initial={
-                        animationsEnabled
-                          ? { opacity: 0, scale: 0.96 }
-                          : false
-                      }
-                      animate={{
-                        opacity: 1,
-                        scale: 1,
-                      }}
-                      exit={{ opacity: 0 }}
-                      transition={{
-                        duration:
-                          animationsEnabled ? 0.3 : 0,
-                      }}
-                      className="mt-7 space-y-6 text-center"
-                    >
-                      <div className="flex justify-center">
-                        <SecurityIcon
-                          icon={ShieldCheck}
-                          large
-                          success
-                        />
-                      </div>
-
-                      <div role="status">
-                        <h2
-                          ref={successHeadingRef}
-                          tabIndex={-1}
-                          className="text-3xl font-semibold outline-none"
-                        >
-                          Security verified
-                        </h2>
-
-                        <p className="app-muted mt-3 text-sm leading-relaxed">
-                          Additional authentication
-                          has been confirmed.
-                        </p>
-                      </div>
-
-                      <div className="space-y-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="app-muted text-xs">
-                            Authentication level
-                          </span>
-
-                          <span className="rounded-lg bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-500">
-                            AAL2
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="app-muted text-xs">
-                            Two-factor verification
-                          </span>
-
-                          <span className="flex items-center gap-1 text-xs font-semibold text-emerald-500">
-                            <CheckCircle2 size={15} />
-                            Confirmed
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="app-muted text-xs">
-                            Account access
-                          </span>
-
-                          <span
-                            className={`text-right text-xs font-semibold ${
-                              accountAccessConfirmed
-                                ? "text-emerald-500"
-                                : "text-amber-500"
-                            }`}
-                          >
-                            {accountAccessConfirmed
-                              ? "Confirmed"
-                              : "Additional steps required"}
-                          </span>
-                        </div>
-                      </div>
-
-                      {!busy && (
-                        <Link
-                          href={continuationRoute}
-                          onClick={() => {
-                            void feedback("navigation");
-                          }}
-                          className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
-                        >
-                          {accountAccessConfirmed
-                            ? "Continue to dashboard"
-                            : auth.recoveryMode
-                              ? "Continue password recovery"
-                              : "Continue account verification"}
-
-                          <ArrowRight size={19} />
-                        </Link>
-                      )}
-                    </motion.div>
-
-                  ) : !identityVerified ? (
-
-                    /* SIGN IN REQUIRED */
-
-                    <motion.div
-                      key="sign-in-required"
-                      className="mt-7 space-y-5 text-center"
-                    >
-                      <div className="flex justify-center">
-                        <SecurityIcon
-                          icon={ShieldAlert}
-                          large
-                        />
-                      </div>
-
-                      <h2 className="text-2xl font-semibold">
-                        Sign in required
-                      </h2>
-
-                      <p className="app-muted text-sm leading-relaxed">
-                        Sign in to your account before
-                        completing two-factor
-                        authentication.
-                      </p>
-
-                      <Link
-                        href="/login"
-                        className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
-                      >
-                        Return to login
-                        <ArrowRight size={18} />
-                      </Link>
-                    </motion.div>
-
-                  ) : (
-
-                    /* AUTHENTICATOR VERIFICATION */
-
-                    <motion.div
-                      key="mfa-form"
-                      initial={
-                        animationsEnabled
-                          ? { opacity: 0, y: 8 }
-                          : false
-                      }
-                      animate={{
-                        opacity: 1,
-                        y: 0,
-                      }}
-                      exit={{ opacity: 0 }}
-                      transition={{
-                        duration:
-                          animationsEnabled ? 0.2 : 0,
-                      }}
-                      className="mt-7"
-                    >
-                      <div className="mb-7 space-y-4">
-                        <SecurityIcon
-                          icon={Fingerprint}
-                        />
-
-                        <h2 className="text-3xl font-semibold tracking-tight">
-                          Two-factor authentication
-                        </h2>
-
-                        <p className="app-muted text-sm leading-relaxed">
-                          Enter the current security
-                          code from your registered
-                          authenticator app.
-                        </p>
-                      </div>
-
-                      <div className="mb-6">
-                        <StatusMessage
-                          icon={ShieldCheck}
-                          title="Account session recognized"
-                          type="info"
-                        >
-                          Complete additional
-                          authentication to establish
-                          AAL2 session assurance.
-                        </StatusMessage>
-                      </div>
-
-                      {!factorsLoaded ? (
-
-                        /* LOAD AUTHENTICATORS */
-
-                        <button
-                          type="button"
-                          disabled={!canLoadFactors}
-                          onClick={handleLoadFactors}
-                          className="gold-button flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {operation === "factors" ? (
-                            <>
-                              <LoaderCircle
-                                size={20}
-                                className="motion-safe:animate-spin"
-                              />
-
-                              Loading authenticators...
-                            </>
-                          ) : (
-                            <>
-                              <Smartphone size={20} />
-
-                              Load registered authenticators
-                            </>
-                          )}
-                        </button>
-
-                      ) : factors.length === 0 ? (
-
-                        /* NO REGISTERED AUTHENTICATOR */
-
-                        <div className="space-y-4 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4">
-                          <ShieldAlert
-                            size={25}
-                            className="text-amber-500"
-                          />
-
-                          <p className="text-sm font-semibold">
-                            No verified authenticator
-                          </p>
-
-                          <p className="app-muted text-xs leading-relaxed">
-                            No supported TOTP
-                            authenticator is registered
-                            for this account.
-                            Security setup or another
-                            supported verification
-                            method may be required.
-                          </p>
-
-                          <button
-                            type="button"
-                            disabled={!canLoadFactors}
-                            onClick={handleLoadFactors}
-                            className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:opacity-50"
-                          >
-                            <RefreshCw size={17} />
-                            Check again
-                          </button>
-
-                          {MFA_CONFIG.securityPageReady &&
-                            auth.canAccessAccount && (
-                              <Link
-                                href="/security"
-                                className="text-sm font-medium text-gold"
-                              >
-                                Open security settings
-                              </Link>
-                            )}
-                        </div>
-
-                      ) : (
-
-                        /* MFA VERIFICATION FORM */
-
-                        <form
-                          onSubmit={handleVerify}
-                          noValidate
-                          aria-busy={busy}
-                          className="space-y-6"
-                        >
-                          <div className="space-y-2">
-                            <label
-                              htmlFor="mfa-factor"
-                              className="app-label text-sm font-medium"
-                            >
-                              Registered authenticator
-                            </label>
-
-                            <div className="relative">
-                              <Smartphone
-                                size={19}
-                                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gold"
-                              />
-
-                              <select
-                                id="mfa-factor"
-                                value={selectedFactorId}
-                                onChange={handleFactorChange}
-                                disabled={busy}
-                                className="app-select min-h-[58px] w-full rounded-2xl pl-12 pr-4"
-                              >
-                                {factors.map(
-                                  (factor, index) => (
-                                    <option
-                                      key={factor.id}
-                                      value={factor.id}
-                                    >
-                                      {preferences.privacyMode
-                                        ? `Authenticator ${index + 1}`
-                                        : factor.friendlyName ||
-                                          `Authenticator ${index + 1}`}
-                                    </option>
-                                  )
-                                )}
-                              </select>
-                            </div>
-                          </div>
-
-                          <TotpInput
-                            digits={digits}
-                            onChange={handleCodeChange}
-                            disabled={
-                              busy ||
-                              !auth.online ||
-                              !selectedFactor
-                            }
-                            error={codeError}
-                            masked={masked}
-                            privacyMode={
-                              preferences.privacyMode
-                            }
-                            onToggleVisibility={() => {
-                              setMasked(
-                                (previous) => !previous
-                              );
-
-                              void feedback("click");
-                            }}
-                          />
-
-                          {/* VERIFICATION STAGE */}
-
-                          {operation === "verify" && (
-                            <div
-                              role="status"
-                              className="space-y-3 rounded-2xl border border-gold/20 bg-gold/5 p-4"
-                            >
-                              <div className="flex items-center gap-3">
-                                <LoaderCircle
-                                  size={18}
-                                  className="shrink-0 text-gold motion-safe:animate-spin"
-                                />
-
-                                <p className="text-xs font-medium">
-                                  {verificationLabel}
-                                </p>
-                              </div>
-
-                              {challengeRemaining !== null &&
-                                verificationStage === "verification" && (
-                                  <p className="app-muted flex items-center gap-2 text-xs tabular-nums">
-                                    <Clock3 size={15} />
-
-                                    Server challenge expires
-                                    in {challengeRemaining}s
-                                  </p>
-                                )}
-                            </div>
-                          )}
-
-                          <RetryCountdown
-                            remainingSeconds={
-                              remainingSeconds
-                            }
-                            animationsEnabled={
-                              animationsEnabled
-                            }
-                          />
-
-                          <motion.button
-                            type="submit"
-                            disabled={!canVerify}
-                            whileTap={
-                              animationsEnabled &&
-                              canVerify
-                                ? { scale: 0.98 }
-                                : undefined
-                            }
-                            className="gold-button flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl text-base font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {operation === "verify" ? (
-                              <>
-                                <LoaderCircle
-                                  size={21}
-                                  className="motion-safe:animate-spin"
-                                />
-
-                                Verifying security...
-                              </>
-                            ) : cooldownActive ? (
-                              <>
-                                <Clock3 size={19} />
-
-                                Retry in {remainingSeconds}s
-                              </>
-                            ) : (
-                              <>
-                                <ShieldCheck size={21} />
-
-                                Verify and continue
-
-                                <ArrowRight size={19} />
-                              </>
-                            )}
-                          </motion.button>
-
-                          <button
-                            type="button"
-                            disabled={!canLoadFactors}
-                            onClick={handleLoadFactors}
-                            className="glass-button flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
-                          >
-                            <RefreshCw size={16} />
-
-                            Refresh authenticators
-                          </button>
-                        </form>
-                      )}
-
-                      {/* AUTHENTICATOR INSTRUCTIONS */}
-
-                      <div
-                        className="mt-6 space-y-4 rounded-2xl border p-4"
-                        style={{
-                          background:
-                            "var(--app-highlight)",
-
-                          borderColor:
-                            "var(--app-gold-border)",
-                        }}
-                      >
-                        <p className="text-sm font-semibold">
-                          How to get your code
-                        </p>
-
-                        <div className="app-muted flex items-start gap-3 text-xs leading-relaxed">
-                          <Smartphone
-                            size={17}
-                            className="shrink-0 text-gold"
-                          />
-
-                          Open your registered
-                          authenticator app.
-                        </div>
-
-                        <div className="app-muted flex items-start gap-3 text-xs leading-relaxed">
-                          <KeyRound
-                            size={17}
-                            className="shrink-0 text-gold"
-                          />
-
-                          Find your SPL Tradex Pro account.
-                        </div>
-
-                        <div className="app-muted flex items-start gap-3 text-xs leading-relaxed">
-                          <Clock3
-                            size={17}
-                            className="shrink-0 text-gold"
-                          />
-
-                          Enter the current code
-                          before it expires.
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* ACCOUNT ACTIONS */}
-
-                <div className="mt-6 space-y-3">
-                  {!mfaVerified && (
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        !auth.configured ||
-                        !auth.online
-                      }
-                      onClick={handleRefresh}
-                      className="glass-button flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
-                    >
-                      {operation === "refresh" ? (
-                        <LoaderCircle
-                          size={16}
-                          className="motion-safe:animate-spin"
-                        />
-                      ) : (
-                        <RefreshCw size={16} />
-                      )}
-
-                      {operation === "refresh"
-                        ? "Checking security..."
-                        : "Check security status"}
-                    </button>
-                  )}
-
-                  {identityVerified && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleSignOut}
-                      className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl disabled:opacity-50"
-                    >
-                      {operation === "logout" ? (
-                        <LoaderCircle
-                          size={18}
-                          className="motion-safe:animate-spin"
-                        />
-                      ) : (
-                        <LogOut size={18} />
-                      )}
-
-                      {operation === "logout"
-                        ? "Signing out..."
-                        : "Sign out"}
-                    </button>
-                  )}
-                </div>
-
-                {/* LOGIN NAVIGATION */}
-
-                <div
-                  className="my-7 border-t"
-                  style={{
-                    borderColor: "var(--app-border)",
-                  }}
-                />
-
-                <div className="text-center">
-                  <Link
-                    href="/login"
-                    onClick={() => {
-                      clearSensitiveCode();
-
-                      void feedback("navigation");
-                    }}
-                    className="inline-flex items-center gap-2 text-sm font-semibold text-gold hover:underline"
+                  <p className="app-muted text-[10px]">
+                    Registered account
+                  </p>
+
+                  <p
+                    className="mt-1 break-all text-xs font-medium"
+                    style={{ color: gold }}
                   >
-                    <ArrowLeft size={16} />
-                    Back to sign in
-                  </Link>
-                </div>
-
-                {/* SECURITY DISCLOSURE */}
-
-                <div
-                  className="mt-7 flex items-start gap-3 rounded-xl border p-4"
-                  style={{
-                    background:
-                      "var(--app-highlight)",
-
-                    borderColor:
-                      "var(--app-gold-border)",
-                  }}
-                >
-                  <ShieldCheck
-                    size={19}
-                    className="shrink-0 text-gold"
-                  />
-
-                  <p className="app-muted text-[11px] leading-relaxed">
-                    Never share your authentication
-                    code or authenticator setup secret.
-                    Multi-factor authentication does
-                    not establish KYC approval or
-                    financial trading eligibility.
+                    {privacyMode
+                      ? "••••••"
+                      : maskEmail(
+                          auth.user.email
+                        )}
                   </p>
                 </div>
+              )}
+
+              {error && (
+                <SecurityMessage>
+                  {error}
+                </SecurityMessage>
+              )}
+
+              {notice && (
+                <SecurityMessage type="success">
+                  {notice}
+                </SecurityMessage>
+              )}
+
+              {renderContent()}
+
+              <div
+                className="border-t"
+                style={{
+                  borderColor: `${gold}20`,
+                }}
+              />
+
+              {/* ACCOUNT ACTIONS */}
+
+              {auth.hasVerifiedIdentity && (
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      !auth.configured ||
+                      !auth.online
+                    }
+                    onClick={handleRefresh}
+                    className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      size={17}
+                      className={
+                        operation === "refreshing"
+                          ? "motion-safe:animate-spin"
+                          : ""
+                      }
+                    />
+
+                    Refresh security
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleSignOut}
+                    className="glass-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
+                  >
+                    {operation === "signing_out" ? (
+                      <LoaderCircle
+                        size={17}
+                        className="motion-safe:animate-spin"
+                      />
+                    ) : (
+                      <LogOut size={17} />
+                    )}
+
+                    Sign out
+                  </button>
+                </div>
+              )}
+
+              {/* SECURITY NOTICE */}
+
+              <div
+                className="flex items-start gap-3 rounded-xl border p-4"
+                style={{
+                  background: `${gold}08`,
+
+                  borderColor: `${gold}25`,
+                }}
+              >
+                <ShieldCheck
+                  size={19}
+                  className="shrink-0"
+                  style={{ color: gold }}
+                />
+
+                <p className="app-muted text-[11px] leading-relaxed">
+                  Never share your password,
+                  authenticator code, QR code
+                  or setup key with anyone.
+                </p>
               </div>
-
-              {/* PAGE FOOTER */}
-
-              <footer className="mt-6 space-y-3 text-center">
-                <p className="text-xs tracking-[0.2em] text-gold">
-                  ADVANCED ACCOUNT SECURITY
-                </p>
-
-                <p className="app-muted text-[10px]">
-                  © {new Date().getFullYear()} SPL Tradex Pro
-                </p>
-              </footer>
             </motion.section>
           </div>
+
+          {/* PREMIUM FOOTER */}
+
+          <footer className="space-y-4 pb-6 text-center">
+            <div className="flex flex-wrap justify-center gap-5">
+              <Link
+                href="/terms"
+                className="app-muted text-xs"
+              >
+                Terms & Conditions
+              </Link>
+
+              <Link
+                href="/privacy"
+                className="app-muted text-xs"
+              >
+                Privacy Policy
+              </Link>
+
+              <Link
+                href="/support"
+                className="app-muted text-xs"
+              >
+                Support
+              </Link>
+            </div>
+
+            <p
+              className="text-[10px] font-semibold tracking-[0.2em]"
+              style={{ color: gold }}
+            >
+              SPL TRADEX PRO
+            </p>
+
+            <p className="app-muted text-[10px]">
+              Account Security & Authentication
+            </p>
+
+            <p className="app-muted text-[10px]">
+              © {new Date().getFullYear()} SPL Tradex Pro
+            </p>
+          </footer>
         </div>
       </main>
     </MotionConfig>
@@ -2279,5 +2546,5 @@ export default function MfaPage() {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED TWO-FACTOR AUTHENTICATION V2
+// PREMIUM AUTHENTICATOR CENTER V2.0
 // ==========================================
