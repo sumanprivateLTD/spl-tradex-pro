@@ -1,12 +1,8 @@
-
 "use client";
 
-// ==========================================
 // SPL TRADEX PRO
-// ADVANCED GLOBAL AUTHENTICATION CONTEXT
-// VERSION 2.0
-// MANDATORY TOTP AUTHENTICATION
-// ==========================================
+// GLOBAL AUTHENTICATION CONTEXT V2.1
+// MANDATORY TOTP + SESSION DIAGNOSTICS
 
 import {
   createContext,
@@ -16,6 +12,7 @@ import {
   useCallback,
   useMemo,
   useRef,
+  useSyncExternalStore,
 } from "react";
 
 import {
@@ -25,15 +22,17 @@ import {
 } from "@/lib/auth-engine";
 
 import {
+  authDiagnostics,
+} from "@/lib/auth-diagnostics";
+
+import {
   useAppPreferences,
 } from "@/context/AppPreferencesContext";
 
-// ==========================================
-// 01. GLOBAL CONFIGURATION
-// ==========================================
+// 01. CONFIGURATION
 
 export const AUTH_CONTEXT_CONFIG = Object.freeze({
-  version: 2,
+  version: 2.1,
   provider: "supabase",
 
   requireEmailVerification: true,
@@ -47,34 +46,30 @@ export const AUTH_CONTEXT_CONFIG = Object.freeze({
   persistCredentials: false,
   exposeSessionTokens: false,
 
+  sessionDiagnosticsEnabled: true,
+  diagnosticsMemoryOnly: true,
+
   serverMfaEnforcementImplemented: false,
   sessionMfaExpirationImplemented: false,
 });
 
-// ==========================================
-// 02. GLOBAL AUTHENTICATION CONTEXT
-// ==========================================
+// 02. CONTEXT
 
 const AuthContext = createContext(null);
 
 const INITIAL_AUTH_STATE = Object.freeze({
   status: AUTH_STATUS.INITIALIZING,
-
   user: null,
   session: null,
   assurance: null,
-
   identityVerified: false,
   recoveryMode: false,
-
   initialized: false,
   error: null,
   lastVerifiedAt: null,
 });
 
-// ==========================================
-// 03. STANDARD AUTHENTICATION RESULTS
-// ==========================================
+// 03. STANDARD RESULTS
 
 function createFailure(
   code,
@@ -100,9 +95,7 @@ function createSuccess(data = null) {
   };
 }
 
-// ==========================================
-// 04. MANDATORY MFA VALIDATION
-// ==========================================
+// 04. MFA VALIDATION
 
 function isValidAssurance(assurance) {
   return Boolean(
@@ -134,20 +127,14 @@ function hasVerifiedMfa(assurance) {
   );
 }
 
-// ==========================================
-// 05. AUTHENTICATION STATUS RESOLVER
-// ==========================================
+// 05. STATUS RESOLVER
 
 function resolveAuthStatus({
   user,
   assurance,
   recoveryMode,
 }) {
-  if (!user?.id) {
-    return AUTH_STATUS.UNAUTHENTICATED;
-  }
-
-  if (user.isAnonymous === true) {
+  if (!user?.id || user.isAnonymous === true) {
     return AUTH_STATUS.UNAUTHENTICATED;
   }
 
@@ -170,9 +157,37 @@ function resolveAuthStatus({
   return AUTH_STATUS.AUTHENTICATED;
 }
 
-// ==========================================
-// 06. GLOBAL AUTHENTICATION PROVIDER
-// ==========================================
+// 06. DIAGNOSTIC SAFETY
+
+function clearDiagnosticsSafely() {
+  try {
+    authDiagnostics.clear();
+  } catch {
+    // Diagnostics must never block authentication.
+  }
+}
+
+function startDiagnosticSafely() {
+  try {
+    return authDiagnostics.start(
+      "refresh_session"
+    );
+  } catch {
+    return null;
+  }
+}
+
+function completeDiagnosticSafely(id, result) {
+  if (!id) return;
+
+  try {
+    authDiagnostics.complete(id, result);
+  } catch {
+    // Diagnostics are observational only.
+  }
+}
+
+// 07. AUTHENTICATION PROVIDER
 
 export function AuthProvider({ children }) {
   const { feedback } = useAppPreferences();
@@ -194,8 +209,7 @@ export function AuthProvider({ children }) {
 
   const mountedRef = useRef(false);
 
-  const stateRef =
-    useRef(INITIAL_AUTH_STATE);
+  const stateRef = useRef(INITIAL_AUTH_STATE);
 
   const operationRef = useRef(null);
 
@@ -209,26 +223,57 @@ export function AuthProvider({ children }) {
 
   const feedbackRef = useRef(feedback);
 
+  const diagnosticGenerationRef = useRef(0);
+
+  const refreshLockRef = useRef(false);
+
+  const diagnosticSnapshot = useSyncExternalStore(
+    authDiagnostics.subscribe,
+    authDiagnostics.getSnapshot,
+    authDiagnostics.getServerSnapshot
+  );
+
   useEffect(() => {
     feedbackRef.current = feedback;
   }, [feedback]);
 
-  // ========================================
-  // 07. CENTRALIZED STATE MANAGEMENT
-  // ========================================
+  // 08. DIAGNOSTIC LIFECYCLE
 
-  const commitState = useCallback((patch) => {
-    if (!mountedRef.current) return;
+  const resetDiagnostics = useCallback(() => {
+    diagnosticGenerationRef.current += 1;
 
-    const nextState = {
-      ...stateRef.current,
-      ...patch,
-    };
-
-    stateRef.current = nextState;
-
-    setState(nextState);
+    clearDiagnosticsSafely();
   }, []);
+
+  // 09. CENTRAL STATE MANAGEMENT
+
+  const commitState = useCallback(
+    (patch) => {
+      if (!mountedRef.current) return;
+
+      const previousState = stateRef.current;
+
+      const nextState = {
+        ...previousState,
+        ...patch,
+      };
+
+      const previousUserId =
+        previousState.user?.id ?? null;
+
+      const nextUserId =
+        nextState.user?.id ?? null;
+
+      if (previousUserId !== nextUserId) {
+        resetDiagnostics();
+      }
+
+      stateRef.current = nextState;
+
+      setState(nextState);
+    },
+    [resetDiagnostics]
+  );
 
   const clearIdentity = useCallback(
     ({
@@ -241,27 +286,24 @@ export function AuthProvider({ children }) {
 
       lastVerificationRef.current = 0;
 
+      resetDiagnostics();
+
       commitState({
         status,
-
         user: null,
         session: null,
         assurance: null,
-
         identityVerified: false,
         recoveryMode: false,
-
         initialized: true,
         lastVerifiedAt: null,
         error,
       });
     },
-    [commitState]
+    [commitState, resetDiagnostics]
   );
 
-  // ========================================
-  // 08. VERIFIED SESSION SYNCHRONIZATION
-  // ========================================
+  // 10. VERIFIED SESSION SYNCHRONIZATION
 
   const synchronizeAuth = useCallback(
     async ({ force = false } = {}) => {
@@ -323,11 +365,8 @@ export function AuthProvider({ children }) {
 
       commitState({
         status: AUTH_STATUS.INITIALIZING,
-
         identityVerified: false,
-
         assurance: null,
-
         error: null,
       });
 
@@ -355,8 +394,6 @@ export function AuthProvider({ children }) {
             stateRef.current
           );
         }
-
-        // Verify identity through Supabase.
 
         const userResult =
           await authEngine.getUser();
@@ -396,8 +433,6 @@ export function AuthProvider({ children }) {
 
         const session = sessionResult.data;
 
-        // Prevent cross-account state mixing.
-
         if (
           session.user?.id !== user.id ||
           user.isAnonymous === true
@@ -415,26 +450,17 @@ export function AuthProvider({ children }) {
           return result;
         }
 
-        // Email verification comes before MFA.
-
         if (!user.emailVerified) {
           commitState({
             status:
               AUTH_STATUS.EMAIL_VERIFICATION_REQUIRED,
-
             user,
             session,
-
             assurance: null,
-
             identityVerified: true,
-
             initialized: true,
-
             recoveryMode: recoveryRef.current,
-
             lastVerifiedAt: Date.now(),
-
             error: null,
           });
 
@@ -442,8 +468,6 @@ export function AuthProvider({ children }) {
             stateRef.current
           );
         }
-
-        // Mandatory authenticator assurance.
 
         const assuranceResult =
           await authEngine.getAssuranceLevel();
@@ -470,20 +494,13 @@ export function AuthProvider({ children }) {
 
           commitState({
             status: AUTH_STATUS.UNAVAILABLE,
-
             user,
             session,
-
             assurance: null,
-
             identityVerified: true,
-
             initialized: true,
-
             recoveryMode: recoveryRef.current,
-
             lastVerifiedAt: null,
-
             error,
           });
 
@@ -493,9 +510,6 @@ export function AuthProvider({ children }) {
             error,
           };
         }
-
-        // Confirm that the verified account
-        // still matches the active session.
 
         const latestSession =
           await authEngine.getSession();
@@ -537,21 +551,13 @@ export function AuthProvider({ children }) {
 
         commitState({
           status: nextStatus,
-
           user,
-
           session: latestSession.data,
-
           assurance,
-
           identityVerified: true,
-
           initialized: true,
-
           recoveryMode: recoveryRef.current,
-
           lastVerifiedAt: verifiedAt,
-
           error: null,
         });
 
@@ -580,17 +586,13 @@ export function AuthProvider({ children }) {
     [commitState, clearIdentity]
   );
 
-  // ========================================
-  // 09. AUTHENTICATION INITIALIZATION
-  // ========================================
+  // 11. AUTHENTICATION INITIALIZATION
 
   useEffect(() => {
     mountedRef.current = true;
 
     let active = true;
-
     let unsubscribe = null;
-
     let synchronizationTimer = null;
 
     const config = authEngine.getStatus();
@@ -615,9 +617,6 @@ export function AuthProvider({ children }) {
 
         if (!active) return;
 
-        // The operation runner performs
-        // synchronization after auth actions.
-
         if (operationRef.current) return;
 
         void synchronizeAuth({
@@ -629,7 +628,6 @@ export function AuthProvider({ children }) {
     if (!config.configured) {
       clearIdentity({
         status: AUTH_STATUS.UNAVAILABLE,
-
         error: {
           code: "SUPABASE_NOT_CONFIGURED",
           message:
@@ -671,20 +669,14 @@ export function AuthProvider({ children }) {
               recoveryRef.current = true;
             }
 
-            // Never perform asynchronous
-            // Supabase requests in this callback.
-
             verificationIdRef.current += 1;
 
             lastVerificationRef.current = 0;
 
             commitState({
               status: AUTH_STATUS.INITIALIZING,
-
               identityVerified: false,
-
               assurance: null,
-
               recoveryMode: recoveryRef.current,
             });
 
@@ -696,7 +688,6 @@ export function AuthProvider({ children }) {
       } catch {
         clearIdentity({
           status: AUTH_STATUS.UNAVAILABLE,
-
           error: {
             code: "AUTH_INITIALIZATION_FAILED",
             message:
@@ -718,6 +709,10 @@ export function AuthProvider({ children }) {
 
       operationRef.current = null;
 
+      refreshLockRef.current = false;
+
+      resetDiagnostics();
+
       cancelScheduledSync();
 
       if (typeof unsubscribe === "function") {
@@ -728,11 +723,10 @@ export function AuthProvider({ children }) {
     clearIdentity,
     commitState,
     synchronizeAuth,
+    resetDiagnostics,
   ]);
 
-  // ========================================
-  // 10. NETWORK AND WINDOW MONITORING
-  // ========================================
+  // 12. NETWORK AND WINDOW MONITORING
 
   useEffect(() => {
     function updateOnlineStatus() {
@@ -808,9 +802,7 @@ export function AuthProvider({ children }) {
     };
   }, [synchronizeAuth]);
 
-  // ========================================
-  // 11. CENTRALIZED OPERATION RUNNER
-  // ========================================
+  // 13. CENTRAL OPERATION RUNNER
 
   const runOperation = useCallback(
     async (
@@ -932,19 +924,11 @@ export function AuthProvider({ children }) {
             verification.error
           );
 
-          // The original action may already
-          // have succeeded. Do not encourage
-          // duplicate signup or OTP requests.
-
           return {
             ...result,
-
             verification,
-
             identityVerified: false,
-
             accountAccessConfirmed: false,
-
             requiresSecurityRefresh: true,
           };
         }
@@ -993,9 +977,6 @@ export function AuthProvider({ children }) {
 
           setOperation(null);
 
-          // Recover auth events that occurred
-          // while an operation was running.
-
           if (
             stateRef.current.status ===
             AUTH_STATUS.INITIALIZING
@@ -1010,9 +991,7 @@ export function AuthProvider({ children }) {
     [synchronizeAuth]
   );
 
-  // ========================================
-  // 12. USER REGISTRATION
-  // ========================================
+  // 14. REGISTRATION
 
   const register = useCallback(
     (input) =>
@@ -1026,9 +1005,7 @@ export function AuthProvider({ children }) {
     [runOperation]
   );
 
-  // ========================================
-  // 13. USER LOGIN
-  // ========================================
+  // 15. LOGIN
 
   const login = useCallback(
     (input) =>
@@ -1046,9 +1023,7 @@ export function AuthProvider({ children }) {
     [runOperation]
   );
 
-  // ========================================
-  // 14. USER LOGOUT
-  // ========================================
+  // 16. LOGOUT
 
   const logout = useCallback(
     ({ scope = "local" } = {}) =>
@@ -1078,27 +1053,105 @@ export function AuthProvider({ children }) {
     [logout]
   );
 
-  // ========================================
-  // 15. SESSION REFRESH
-  // ========================================
+  // 17. SESSION REFRESH WITH DIAGNOSTICS
 
   const refreshSession = useCallback(
-    () =>
-      runOperation(
-        "refresh_session",
-        () => authEngine.refreshSession(),
-        {
-          synchronize: true,
+    async () => {
+      if (!mountedRef.current) {
+        return createFailure(
+          "AUTH_NOT_READY",
+          "Authentication is not ready."
+        );
+      }
 
-          successFeedback: false,
+      if (
+        refreshLockRef.current ||
+        operationRef.current
+      ) {
+        return createFailure(
+          "AUTH_OPERATION_BUSY",
+          "Another authentication request is in progress.",
+          409
+        );
+      }
+
+      const current = stateRef.current;
+
+      if (
+        !current.user?.id ||
+        !current.session
+      ) {
+        return createFailure(
+          "SESSION_REQUIRED",
+          "An account session is required.",
+          401
+        );
+      }
+
+      const ownerId = current.user.id;
+
+      const generation =
+        diagnosticGenerationRef.current;
+
+      refreshLockRef.current = true;
+
+      let diagnosticId = null;
+
+      const isSameAccount = () =>
+        mountedRef.current &&
+        generation ===
+          diagnosticGenerationRef.current &&
+        stateRef.current.user?.id === ownerId;
+
+      try {
+        const result = await runOperation(
+          "refresh_session",
+
+          async () => {
+            // Start only when the engine is invoked.
+            diagnosticId =
+              startDiagnosticSafely();
+
+            return authEngine.refreshSession();
+          },
+
+          {
+            synchronize: true,
+            successFeedback: false,
+          }
+        );
+
+        if (isSameAccount()) {
+          completeDiagnosticSafely(
+            diagnosticId,
+            result
+          );
         }
-      ),
+
+        return result;
+      } catch {
+        const result = createFailure(
+          "AUTH_OPERATION_FAILED",
+          "Unable to refresh the account session.",
+          503
+        );
+
+        if (isSameAccount()) {
+          completeDiagnosticSafely(
+            diagnosticId,
+            result
+          );
+        }
+
+        return result;
+      } finally {
+        refreshLockRef.current = false;
+      }
+    },
     [runOperation]
   );
 
-  // ========================================
-  // 16. EMAIL VERIFICATION
-  // ========================================
+  // 18. EMAIL VERIFICATION
 
   const resendVerification = useCallback(
     (input) =>
@@ -1122,9 +1175,7 @@ export function AuthProvider({ children }) {
     [runOperation]
   );
 
-  // ========================================
-  // 17. PASSWORD RECOVERY
-  // ========================================
+  // 19. PASSWORD RECOVERY
 
   const forgotPassword = useCallback(
     (input) =>
@@ -1170,12 +1221,7 @@ export function AuthProvider({ children }) {
     [runOperation]
   );
 
-  // ========================================
-  // 18. ACCOUNT ACCESS GUARD
-  //
-  // UI guard only.
-  // Server and database guards are required.
-  // ========================================
+  // 20. ACCOUNT ACCESS GUARD
 
   const requireAccountAccess = useCallback(() => {
     const current = stateRef.current;
@@ -1198,9 +1244,7 @@ export function AuthProvider({ children }) {
     return null;
   }, []);
 
-  // ========================================
-  // 19. MFA ACCESS GUARD
-  // ========================================
+  // 21. MFA ACCESS GUARD
 
   const requireMfaAccess = useCallback(() => {
     const current = stateRef.current;
@@ -1221,9 +1265,7 @@ export function AuthProvider({ children }) {
     return null;
   }, []);
 
-  // ========================================
-  // 20. REAUTHENTICATION
-  // ========================================
+  // 22. REAUTHENTICATION
 
   const requestReauthentication = useCallback(
     () => {
@@ -1242,9 +1284,7 @@ export function AuthProvider({ children }) {
     [runOperation, requireAccountAccess]
   );
 
-  // ========================================
-  // 21. CHANGE ACCOUNT PASSWORD
-  // ========================================
+  // 23. CHANGE PASSWORD
 
   const changePassword = useCallback(
     (input) => {
@@ -1265,9 +1305,7 @@ export function AuthProvider({ children }) {
     [runOperation, requireAccountAccess]
   );
 
-  // ========================================
-  // 22. UPDATE USER PROFILE
-  // ========================================
+  // 24. UPDATE PROFILE
 
   const updateFullName = useCallback(
     (fullName) => {
@@ -1288,9 +1326,7 @@ export function AuthProvider({ children }) {
     [runOperation, requireAccountAccess]
   );
 
-  // ========================================
-  // 23. CHANGE EMAIL ADDRESS
-  // ========================================
+  // 25. CHANGE EMAIL
 
   const changeEmail = useCallback(
     (email) => {
@@ -1311,9 +1347,7 @@ export function AuthProvider({ children }) {
     [runOperation, requireAccountAccess]
   );
 
-  // ========================================
-  // 24. MFA FACTOR MANAGEMENT
-  // ========================================
+  // 26. MFA FACTOR MANAGEMENT
 
   const listMfaFactors = useCallback(
     () => {
@@ -1333,10 +1367,6 @@ export function AuthProvider({ children }) {
     },
     [runOperation, requireMfaAccess]
   );
-
-  // ========================================
-  // 25. CREATE MFA CHALLENGE
-  // ========================================
 
   const createMfaChallenge = useCallback(
     (factorId) => {
@@ -1358,10 +1388,6 @@ export function AuthProvider({ children }) {
     [runOperation, requireMfaAccess]
   );
 
-  // ========================================
-  // 26. VERIFY AUTHENTICATOR CODE
-  // ========================================
-
   const verifyMfa = useCallback(
     (input) => {
       const denied = requireMfaAccess();
@@ -1381,9 +1407,7 @@ export function AuthProvider({ children }) {
     [runOperation, requireMfaAccess]
   );
 
-  // ========================================
   // 27. ERROR MANAGEMENT
-  // ========================================
 
   const clearError = useCallback(() => {
     setOperationError(null);
@@ -1393,18 +1417,13 @@ export function AuthProvider({ children }) {
     });
   }, [commitState]);
 
-  // ========================================
-  // 28. VERIFIED IDENTITY STATUS
-  // ========================================
+  // 28. VERIFIED IDENTITY
 
   const hasVerifiedIdentity = Boolean(
     state.identityVerified &&
     state.user?.id &&
     state.user?.isAnonymous !== true
   );
-
-  // Authentication means a verified identity.
-  // Account access additionally requires MFA.
 
   const isAuthenticated = Boolean(
     hasVerifiedIdentity &&
@@ -1421,9 +1440,7 @@ export function AuthProvider({ children }) {
     !emailVerified
   );
 
-  // ========================================
   // 29. MANDATORY MFA STATUS
-  // ========================================
 
   const assuranceAvailable = Boolean(
     hasVerifiedIdentity &&
@@ -1452,8 +1469,6 @@ export function AuthProvider({ children }) {
     state.assurance.requiresMfaChallenge === true
   );
 
-  // Fail closed when MFA status is unknown.
-
   const requiresMfa = Boolean(
     emailVerified &&
     !mfaVerified
@@ -1464,9 +1479,7 @@ export function AuthProvider({ children }) {
     !assuranceAvailable
   );
 
-  // ========================================
   // 30. SECURE ACCOUNT ACCESS
-  // ========================================
 
   const canAccessAccount = Boolean(
     configured &&
@@ -1493,9 +1506,7 @@ export function AuthProvider({ children }) {
     isBusy
   );
 
-  // ========================================
-  // 31. SECURITY ROUTING INFORMATION
-  // ========================================
+  // 31. SECURITY ROUTING
 
   let securityStatus = "unauthenticated";
 
@@ -1505,74 +1516,52 @@ export function AuthProvider({ children }) {
 
   if (isInitializing || isVerifying) {
     securityStatus = "checking";
-
     requiredAction = "wait";
-
     requiredPath = null;
   } else if (
     state.status === AUTH_STATUS.UNAVAILABLE &&
     !hasVerifiedIdentity
   ) {
     securityStatus = "unavailable";
-
     requiredAction = "refresh";
-
     requiredPath = null;
   } else if (hasVerifiedIdentity) {
     if (requiresEmailVerification) {
       securityStatus = "email_required";
-
       requiredAction = "verify_email";
-
       requiredPath = "/verify-email";
     } else if (mfaStatusUnavailable) {
       securityStatus = "mfa_unavailable";
-
       requiredAction = "refresh_security";
-
       requiredPath = "/auth/mfa";
     } else if (requiresMfaEnrollment) {
       securityStatus = "enrollment_required";
-
       requiredAction = "enroll_authenticator";
-
       requiredPath = "/auth/mfa";
     } else if (requiresMfaChallenge) {
       securityStatus = "challenge_required";
-
       requiredAction = "verify_authenticator";
-
       requiredPath = "/auth/mfa";
     } else if (requiresMfa) {
       securityStatus = "mfa_required";
-
       requiredAction = "verify_authenticator";
-
       requiredPath = "/auth/mfa";
     } else if (state.recoveryMode) {
       securityStatus = "password_recovery";
-
       requiredAction = "reset_password";
-
       requiredPath = "/reset-password";
     } else if (canAccessAccount) {
       securityStatus = "verified";
-
       requiredAction = "none";
-
       requiredPath = "/";
     } else {
       securityStatus = "access_unavailable";
-
       requiredAction = "refresh";
-
       requiredPath = null;
     }
   }
 
-  // ========================================
   // 32. SAFE ACCOUNT DISPLAY
-  // ========================================
 
   const displayName =
     state.user?.fullName ||
@@ -1594,9 +1583,7 @@ export function AuthProvider({ children }) {
     );
   }, [displayName]);
 
-  // ========================================
-  // 33. GLOBAL CONNECTION STATUS
-  // ========================================
+  // 33. CONNECTION STATUS
 
   const connectionStatus =
     !configured
@@ -1611,52 +1598,61 @@ export function AuthProvider({ children }) {
               ? "verified"
               : "unverified";
 
-  // ========================================
-  // 34. GLOBAL AUTHENTICATION INTERFACE
-  // ========================================
+  // 34. SAFE DIAGNOSTIC INTERFACE
+
+  const sessionRefreshDiagnostic =
+    canAccessAccount
+      ? diagnosticSnapshot
+      : null;
+
+  const getSessionRefreshDiagnostics =
+    useCallback(() => {
+      const current = stateRef.current;
+
+      if (
+        !current.identityVerified ||
+        !current.user?.id ||
+        current.status !== AUTH_STATUS.AUTHENTICATED ||
+        !hasVerifiedMfa(current.assurance)
+      ) {
+        return [];
+      }
+
+      try {
+        return authDiagnostics.getHistory();
+      } catch {
+        return [];
+      }
+    }, []);
+
+  // 35. GLOBAL AUTHENTICATION INTERFACE
 
   const value = useMemo(
     () => ({
       version: AUTH_CONTEXT_CONFIG.version,
 
-      // Application state
-
       ready: state.initialized,
-
       initialized: state.initialized,
 
       configured,
-
       online,
-
       loading,
-
       isInitializing,
-
       isVerifying,
-
       isBusy,
-
       operation,
 
       status: state.status,
-
       connectionStatus,
 
-      // Verified user identity
-
       user: state.user,
-
       userId: state.user?.id ?? null,
-
       session: state.session,
 
       displayName,
-
       initials,
 
       isAuthenticated,
-
       hasVerifiedIdentity,
 
       isGuest: !hasVerifiedIdentity,
@@ -1666,13 +1662,8 @@ export function AuthProvider({ children }) {
       accountAccessConfirmed:
         canAccessAccount,
 
-      // Email security
-
       emailVerified,
-
       requiresEmailVerification,
-
-      // Mandatory authenticator security
 
       mandatoryMfa: true,
 
@@ -1693,13 +1684,9 @@ export function AuthProvider({ children }) {
         state.assurance?.nextLevel ?? null,
 
       requiresMfa,
-
       requiresMfaEnrollment,
-
       requiresMfaChallenge,
-
       mfaStatusUnavailable,
-
       mfaVerified,
 
       verifiedFactorCount:
@@ -1711,21 +1698,13 @@ export function AuthProvider({ children }) {
       verifiedFactorIds:
         state.assurance?.verifiedFactorIds ?? [],
 
-      // Security routing
-
       securityStatus,
-
       requiredAction,
-
       requiredPath,
-
-      // Recovery state
 
       recoveryMode: state.recoveryMode,
 
       lastVerifiedAt: state.lastVerifiedAt,
-
-      // Error management
 
       error: operationError ?? state.error,
 
@@ -1735,51 +1714,44 @@ export function AuthProvider({ children }) {
 
       clearError,
 
-      // Authentication operations
-
       register,
-
       login,
-
       logout,
-
       logoutAllSessions,
-
       logoutOtherSessions,
 
       refreshSession,
-
       synchronizeAuth,
 
-      // Email verification
-
       resendVerification,
-
       verifyEmail,
 
-      // Password management
-
       forgotPassword,
-
       resetPassword,
-
       changePassword,
-
       requestReauthentication,
 
-      // Profile management
-
       updateFullName,
-
       changeEmail,
 
-      // MFA management
-
       listMfaFactors,
-
       createMfaChallenge,
-
       verifyMfa,
+
+      // Session diagnostics
+
+      sessionDiagnosticsEnabled: true,
+
+      diagnosticsMemoryOnly: true,
+
+      sessionRefreshDiagnostic,
+
+      getSessionRefreshDiagnostics,
+
+      clearSessionDiagnostics:
+        resetDiagnostics,
+
+      diagnosticsServerVerified: false,
 
       // Form validation
 
@@ -1874,6 +1846,9 @@ export function AuthProvider({ children }) {
       listMfaFactors,
       createMfaChallenge,
       verifyMfa,
+      sessionRefreshDiagnostic,
+      getSessionRefreshDiagnostics,
+      resetDiagnostics,
     ]
   );
 
@@ -1884,9 +1859,7 @@ export function AuthProvider({ children }) {
   );
 }
 
-// ==========================================
-// 35. PRIMARY AUTHENTICATION HOOK
-// ==========================================
+// 36. PRIMARY AUTHENTICATION HOOK
 
 export function useAuth() {
   const context = useContext(AuthContext);
@@ -1900,56 +1873,38 @@ export function useAuth() {
   return context;
 }
 
-// ==========================================
-// 36. USER IDENTITY HOOK
-// ==========================================
+// 37. USER IDENTITY HOOK
 
 export function useAuthUser() {
   const auth = useAuth();
 
   return {
     user: auth.user,
-
     userId: auth.userId,
-
     displayName: auth.displayName,
-
     initials: auth.initials,
-
     isAuthenticated: auth.isAuthenticated,
-
     hasVerifiedIdentity:
       auth.hasVerifiedIdentity,
-
     canAccessAccount:
       auth.canAccessAccount,
-
     emailVerified: auth.emailVerified,
-
     mfaVerified: auth.mfaVerified,
-
     isGuest: auth.isGuest,
-
     loading: auth.loading,
-
     updateFullName: auth.updateFullName,
-
     changeEmail: auth.changeEmail,
   };
 }
 
-// ==========================================
-// 37. AUTHENTICATION ACTIONS HOOK
-// ==========================================
+// 38. AUTHENTICATION ACTIONS HOOK
 
 export function useAuthActions() {
   const auth = useAuth();
 
   return {
     register: auth.register,
-
     login: auth.login,
-
     logout: auth.logout,
 
     logoutAllSessions:
@@ -1959,33 +1914,23 @@ export function useAuthActions() {
       auth.logoutOtherSessions,
 
     loading: auth.loading,
-
     isBusy: auth.isBusy,
-
     operation: auth.operation,
-
     error: auth.error,
-
     clearError: auth.clearError,
   };
 }
 
-// ==========================================
-// 38. SESSION MANAGEMENT HOOK
-// ==========================================
+// 39. SESSION MANAGEMENT HOOK
 
 export function useAuthSession() {
   const auth = useAuth();
 
   return {
     session: auth.session,
-
     status: auth.status,
-
     ready: auth.ready,
-
     configured: auth.configured,
-
     online: auth.online,
 
     connectionStatus:
@@ -2014,12 +1959,22 @@ export function useAuthSession() {
 
     mfaVerified:
       auth.mfaVerified,
+
+    sessionDiagnosticsEnabled:
+      auth.sessionDiagnosticsEnabled,
+
+    sessionRefreshDiagnostic:
+      auth.sessionRefreshDiagnostic,
+
+    getSessionRefreshDiagnostics:
+      auth.getSessionRefreshDiagnostics,
+
+    clearSessionDiagnostics:
+      auth.clearSessionDiagnostics,
   };
 }
 
-// ==========================================
-// 39. EMAIL VERIFICATION HOOK
-// ==========================================
+// 40. EMAIL VERIFICATION HOOK
 
 export function useEmailVerification() {
   const auth = useAuth();
@@ -2046,16 +2001,12 @@ export function useEmailVerification() {
       auth.requiredPath,
 
     loading: auth.loading,
-
     error: auth.error,
-
     clearError: auth.clearError,
   };
 }
 
-// ==========================================
-// 40. PASSWORD MANAGEMENT HOOK
-// ==========================================
+// 41. PASSWORD MANAGEMENT HOOK
 
 export function usePasswordManagement() {
   const auth = useAuth();
@@ -2089,16 +2040,12 @@ export function usePasswordManagement() {
       auth.mfaVerified,
 
     loading: auth.loading,
-
     error: auth.error,
-
     clearError: auth.clearError,
   };
 }
 
-// ==========================================
-// 41. MULTI-FACTOR AUTHENTICATION HOOK
-// ==========================================
+// 42. MFA HOOK
 
 export function useAuthMfa() {
   const auth = useAuth();
@@ -2167,20 +2114,13 @@ export function useAuthMfa() {
     synchronize:
       auth.synchronizeAuth,
 
-    loading:
-      auth.loading,
-
-    error:
-      auth.error,
-
-    clearError:
-      auth.clearError,
+    loading: auth.loading,
+    error: auth.error,
+    clearError: auth.clearError,
   };
 }
 
-// ==========================================
-// 42. AUTHENTICATION CONNECTION HOOK
-// ==========================================
+// 43. CONNECTION HOOK
 
 export function useAuthConnection() {
   const auth = useAuth();
@@ -2212,9 +2152,7 @@ export function useAuthConnection() {
   };
 }
 
-// ==========================================
-// 43. ACCOUNT SECURITY HOOK
-// ==========================================
+// 44. ACCOUNT SECURITY HOOK
 
 export function useAccountSecurity() {
   const auth = useAuth();
@@ -2277,6 +2215,12 @@ export function useAccountSecurity() {
     refreshSecurity:
       auth.synchronizeAuth,
 
+    refreshSession:
+      auth.refreshSession,
+
+    sessionRefreshDiagnostic:
+      auth.sessionRefreshDiagnostic,
+
     loading:
       auth.loading,
 
@@ -2285,7 +2229,42 @@ export function useAccountSecurity() {
   };
 }
 
+// 45. AUTHENTICATION DIAGNOSTICS HOOK
+
+export function useAuthDiagnostics() {
+  const auth = useAuth();
+
+  return {
+    enabled:
+      auth.sessionDiagnosticsEnabled,
+
+    memoryOnly:
+      auth.diagnosticsMemoryOnly,
+
+    latest:
+      auth.sessionRefreshDiagnostic,
+
+    getHistory:
+      auth.getSessionRefreshDiagnostics,
+
+    clear:
+      auth.clearSessionDiagnostics,
+
+    refreshSession:
+      auth.refreshSession,
+
+    serverVerified:
+      auth.diagnosticsServerVerified,
+
+    canAccessAccount:
+      auth.canAccessAccount,
+
+    loading:
+      auth.loading,
+  };
+}
+
 // ==========================================
 // END — SPL TRADEX PRO
-// GLOBAL AUTHENTICATION CONTEXT V2.0
+// GLOBAL AUTHENTICATION CONTEXT V2.1
 // ==========================================
