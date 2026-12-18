@@ -4,23 +4,14 @@
 // ==========================================
 // SPL TRADEX PRO
 // PREMIUM EMAIL VERIFICATION CENTER
-// VERSION 4.0
-// AUTOMATIC REGISTRATION EMAIL HANDOFF
+// VERSION 4.1
+// SECURE PARTNER RETURN PATH INTEGRATION
 // ==========================================
 
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
-import {
-  motion,
-  MotionConfig,
-} from "motion/react";
+import { motion, MotionConfig } from "motion/react";
 
 import {
   ArrowLeft,
@@ -47,10 +38,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
-
-import {
-  useAppPreferences,
-} from "@/context/AppPreferencesContext";
+import { useAppPreferences } from "@/context/AppPreferencesContext";
 
 import {
   getPendingRegistration,
@@ -59,12 +47,17 @@ import {
   REGISTRATION_FLOW_CONFIG,
 } from "@/lib/registration-flow";
 
+import {
+  readPartnerReturnPath,
+  partnerVerificationPath,
+} from "@/lib/partner/return-path";
+
 // ==========================================
 // 01. CONFIGURATION
 // ==========================================
 
 const CONFIG = Object.freeze({
-  version: 4,
+  version: 4.1,
   codeLength: 6,
   maximumEmailLength: 254,
   resendCooldownSeconds: 60,
@@ -154,10 +147,7 @@ function Brand({ gold }) {
             "0 12px 40px rgba(212,175,55,0.22)",
         }}
       >
-        <ChartCandlestick
-          size={40}
-          color="#17130b"
-        />
+        <ChartCandlestick size={40} color="#17130b" />
       </div>
 
       <h1
@@ -178,10 +168,7 @@ function Brand({ gold }) {
 // 04. STATUS MESSAGE
 // ==========================================
 
-function StatusMessage({
-  children,
-  type = "error",
-}) {
+function StatusMessage({ children, type = "error" }) {
   const success = type === "success";
 
   const color = success
@@ -190,9 +177,7 @@ function StatusMessage({
       ? "#f59e0b"
       : "#ef4444";
 
-  const Icon = success
-    ? CheckCircle2
-    : AlertCircle;
+  const Icon = success ? CheckCircle2 : AlertCircle;
 
   return (
     <div
@@ -229,9 +214,7 @@ function VerificationCodeInput({
   dark,
 }) {
   const inputRef = useRef(null);
-
-  const [focused, setFocused] =
-    useState(false);
+  const [focused, setFocused] = useState(false);
 
   return (
     <div className="space-y-3">
@@ -252,7 +235,7 @@ function VerificationCodeInput({
           autoComplete="one-time-code"
           autoCapitalize="none"
           spellCheck={false}
-          maxLength={6}
+          maxLength={CONFIG.codeLength}
           value={value}
           disabled={disabled}
           aria-label="Six-digit email verification code"
@@ -262,7 +245,7 @@ function VerificationCodeInput({
             onChange(
               event.target.value
                 .replace(/\D/g, "")
-                .slice(0, 6)
+                .slice(0, CONFIG.codeLength)
             );
           }}
           onPaste={(event) => {
@@ -274,7 +257,7 @@ function VerificationCodeInput({
               event.clipboardData
                 .getData("text")
                 .replace(/\D/g, "")
-                .slice(0, 6)
+                .slice(0, CONFIG.codeLength)
             );
           }}
           className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
@@ -301,15 +284,12 @@ function VerificationCodeInput({
                   background: dark
                     ? "#101113"
                     : "#ffffff",
-
                   color: gold,
-
                   borderColor: active
                     ? gold
                     : filled
                       ? `${gold}90`
                       : `${gold}30`,
-
                   boxShadow: active
                     ? `0 0 0 2px ${gold}20`
                     : "none",
@@ -334,7 +314,7 @@ function VerificationCodeInput({
 }
 
 // ==========================================
-// 06. REGISTRATION PROGRESS
+// 06. VERIFICATION PROGRESS
 // ==========================================
 
 function Progress({
@@ -342,10 +322,11 @@ function Progress({
   verified,
   mfaVerified,
   completed,
+  partnerMode,
 }) {
   const steps = [
     {
-      label: "Registration",
+      label: partnerMode ? "Identity" : "Registration",
       icon: UserPlus,
       done: true,
     },
@@ -423,7 +404,6 @@ function Progress({
 
 export default function VerifyEmailPage() {
   const router = useRouter();
-
   const auth = useAuth();
 
   const {
@@ -435,51 +415,66 @@ export default function VerifyEmailPage() {
   } = useAppPreferences();
 
   const [email, setEmail] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [handoffReady, setHandoffReady] = useState(false);
 
-  const [pendingEmail, setPendingEmail] =
-    useState("");
-
-  const [handoffReady, setHandoffReady] =
-    useState(false);
+  const [partnerNext, setPartnerNext] = useState(null);
 
   const [token, setToken] = useState("");
-
   const [error, setError] = useState("");
-
   const [notice, setNotice] = useState("");
-
-  const [operation, setOperation] =
-    useState(null);
-
-  const [cooldownUntil, setCooldownUntil] =
-    useState(0);
-
-  const [
-    remainingSeconds,
-    setRemainingSeconds,
-  ] = useState(0);
+  const [operation, setOperation] = useState(null);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
 
   const mounted = useRef(false);
-
   const operationLock = useRef(false);
-
   const navigationLock = useRef(false);
 
-  const dark =
-    preferences.theme === "dark";
-
-  const gold = dark
-    ? "#efc872"
-    : "#94651d";
+  const dark = preferences.theme === "dark";
+  const gold = dark ? "#efc872" : "#94651d";
 
   // ========================================
-  // 08. VERIFIED ACCOUNT STATE
+  // 08. SECURE RETURN PATH CONFIGURATION
   // ========================================
 
-  const accountEmail =
-    auth.hasVerifiedIdentity
-      ? auth.user?.email || ""
-      : "";
+  const partnerMode = Boolean(partnerNext);
+
+  const partnerQuery = partnerNext
+    ? new URLSearchParams({
+        next: partnerNext,
+      }).toString()
+    : "";
+
+  const mfaDestination = partnerMode
+    ? partnerVerificationPath(
+        REGISTRATION_FLOW_CONFIG.authenticatorPath,
+        partnerQuery
+      )
+    : REGISTRATION_FLOW_CONFIG.authenticatorPath;
+
+  const dashboardDestination = partnerMode
+    ? partnerNext
+    : REGISTRATION_FLOW_CONFIG.dashboardPath;
+
+  const loginDestination = partnerMode
+    ? partnerVerificationPath(
+        "/partner/login",
+        partnerQuery
+      )
+    : "/login";
+
+  const registrationDestination = partnerMode
+    ? loginDestination
+    : "/register";
+
+  // ========================================
+  // 09. VERIFIED ACCOUNT STATE
+  // ========================================
+
+  const accountEmail = auth.hasVerifiedIdentity
+    ? auth.user?.email || ""
+    : "";
 
   const selectedEmail =
     accountEmail || pendingEmail || email;
@@ -493,12 +488,25 @@ export default function VerifyEmailPage() {
     auth.emailVerified === true
   );
 
+  const partnerMfaReady = Boolean(
+    auth.authenticatorEnabled &&
+    auth.mfaVerified &&
+    auth.assuranceLevel === "aal2" &&
+    !auth.requiresMfa
+  );
+
+  const requiresSecurityVerification = Boolean(
+    auth.requiresMfa ||
+    (partnerMode && !partnerMfaReady)
+  );
+
   const completed = Boolean(
+    handoffReady &&
     auth.ready &&
     auth.isAuthenticated &&
     emailVerified &&
     auth.canAccessAccount &&
-    !auth.requiresMfa &&
+    !requiresSecurityVerification &&
     !auth.requiresEmailVerification &&
     !auth.recoveryMode
   );
@@ -525,27 +533,45 @@ export default function VerifyEmailPage() {
     )
   );
 
-  const codeComplete =
-    /^\d{6}$/.test(token);
-
-  const cooldownActive =
-    remainingSeconds > 0;
+  const codeComplete = /^\d{6}$/.test(token);
+  const cooldownActive = remainingSeconds > 0;
 
   // ========================================
-  // 09. SECURE PAGE LIFECYCLE
+  // 10. SAFE OPTIONAL SOUND FEEDBACK
+  // ========================================
+
+  function playFeedback(event) {
+    try {
+      void Promise.resolve(
+        feedback(event)
+      ).catch(() => {});
+    } catch {
+      // Optional feedback must not interrupt authentication.
+    }
+  }
+
+  // ========================================
+  // 11. SECURE PAGE LIFECYCLE
   // ========================================
 
   useEffect(() => {
     mounted.current = true;
 
-    const pending =
-      getPendingRegistration();
+    const validatedPartnerPath =
+      readPartnerReturnPath(window.location.search);
+
+    setPartnerNext(validatedPartnerPath);
+
+    // Customer registration handoff is separate
+    // from the Partner authentication flow.
+
+    const pending = validatedPartnerPath
+      ? null
+      : getPendingRegistration();
 
     if (pending?.email) {
       setPendingEmail(pending.email);
       setEmail(pending.email);
-
-      // Respect the initial resend cooldown.
 
       const resendAt =
         pending.createdAt +
@@ -584,7 +610,7 @@ export default function VerifyEmailPage() {
   }, []);
 
   // ========================================
-  // 10. ACCOUNT CHANGE PROTECTION
+  // 12. ACCOUNT CHANGE PROTECTION
   // ========================================
 
   useEffect(() => {
@@ -602,11 +628,12 @@ export default function VerifyEmailPage() {
   }, [auth.userId, accountEmail]);
 
   // ========================================
-  // 11. AUTOMATIC AUTHENTICATION ROUTING
+  // 13. SECURE AUTOMATIC ROUTING
   // ========================================
 
   useEffect(() => {
     if (
+      !handoffReady ||
       !auth.ready ||
       busy ||
       !auth.hasVerifiedIdentity ||
@@ -615,6 +642,8 @@ export default function VerifyEmailPage() {
     ) {
       return;
     }
+
+    // Password recovery always takes priority.
 
     if (auth.recoveryMode) {
       navigationLock.current = true;
@@ -635,12 +664,13 @@ export default function VerifyEmailPage() {
 
     clearPendingRegistration();
 
-    if (auth.requiresMfa) {
+    // Preserve the validated Partner destination
+    // through the authenticator challenge.
+
+    if (requiresSecurityVerification) {
       navigationLock.current = true;
 
-      router.replace(
-        REGISTRATION_FLOW_CONFIG.authenticatorPath
-      );
+      router.replace(mfaDestination);
 
       return;
     }
@@ -648,25 +678,38 @@ export default function VerifyEmailPage() {
     if (completed) {
       navigationLock.current = true;
 
-      router.replace(
-        REGISTRATION_FLOW_CONFIG.dashboardPath
-      );
+      if (partnerMode) {
+        // Full server request.
+        // Partner authorization remains server-side.
+
+        window.location.replace(
+          dashboardDestination
+        );
+      } else {
+        router.replace(
+          dashboardDestination
+        );
+      }
     }
   }, [
+    handoffReady,
     auth.ready,
     auth.hasVerifiedIdentity,
     auth.isAuthenticated,
     auth.recoveryMode,
-    auth.requiresMfa,
     auth.requiresEmailVerification,
     emailVerified,
+    requiresSecurityVerification,
     completed,
     busy,
+    partnerMode,
+    mfaDestination,
+    dashboardDestination,
     router,
   ]);
 
   // ========================================
-  // 12. RESEND COUNTDOWN
+  // 14. RESEND COUNTDOWN
   // ========================================
 
   useEffect(() => {
@@ -710,7 +753,7 @@ export default function VerifyEmailPage() {
   }, [cooldownUntil]);
 
   // ========================================
-  // 13. EMAIL VALIDATION
+  // 15. EMAIL VALIDATION
   // ========================================
 
   function getValidatedEmail() {
@@ -722,7 +765,7 @@ export default function VerifyEmailPage() {
         "Please enter a valid registered email address."
       );
 
-      void feedback("error");
+      playFeedback("error");
 
       return null;
     }
@@ -731,7 +774,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 14. VERIFY EMAIL OTP
+  // 16. VERIFY EMAIL OTP
   // ========================================
 
   async function handleVerify(event) {
@@ -747,8 +790,7 @@ export default function VerifyEmailPage() {
     setError("");
     setNotice("");
 
-    const validatedEmail =
-      getValidatedEmail();
+    const validatedEmail = getValidatedEmail();
 
     if (!validatedEmail) return;
 
@@ -757,13 +799,12 @@ export default function VerifyEmailPage() {
         "Please enter the complete six-digit verification code."
       );
 
-      void feedback("error");
+      playFeedback("error");
 
       return;
     }
 
     operationLock.current = true;
-
     setOperation("verify");
 
     try {
@@ -783,13 +824,13 @@ export default function VerifyEmailPage() {
           "The verification code is invalid or expired. Please try again or request a new code."
         );
 
-        void feedback("error");
+        playFeedback("error");
 
         return;
       }
 
-      // Synchronize the real Supabase session.
-      // Never authenticate from local storage.
+      // Synchronize the actual authenticated session.
+      // Browser storage is never proof of identity.
 
       await auth.synchronizeAuth({
         force: true,
@@ -801,10 +842,8 @@ export default function VerifyEmailPage() {
         "Verification completed. Checking your secure account session."
       );
 
-      void feedback("success");
+      playFeedback("success");
 
-      // The routing effect will redirect only
-      // after authenticated identity is confirmed.
     } catch {
       if (mounted.current) {
         setToken("");
@@ -813,7 +852,7 @@ export default function VerifyEmailPage() {
           "Unable to complete verification. Refresh your account status before trying again."
         );
 
-        void feedback("error");
+        playFeedback("error");
       }
     } finally {
       operationLock.current = false;
@@ -825,7 +864,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 15. RESEND EMAIL OTP
+  // 17. RESEND EMAIL OTP
   // ========================================
 
   async function handleResend() {
@@ -840,15 +879,13 @@ export default function VerifyEmailPage() {
     setError("");
     setNotice("");
 
-    const validatedEmail =
-      getValidatedEmail();
+    const validatedEmail = getValidatedEmail();
 
     if (!validatedEmail) return;
 
     operationLock.current = true;
 
     setOperation("resend");
-
     setToken("");
 
     const seconds =
@@ -875,12 +912,12 @@ export default function VerifyEmailPage() {
           "Unable to request a new code. Please wait and try again."
         );
 
-        void feedback("error");
+        playFeedback("error");
 
         return;
       }
 
-      if (!accountEmail) {
+      if (!accountEmail && !partnerMode) {
         refreshPendingRegistration(
           validatedEmail
         );
@@ -892,14 +929,15 @@ export default function VerifyEmailPage() {
         "If your account is eligible, a new verification code will be sent to your email."
       );
 
-      void feedback("success");
+      playFeedback("success");
+
     } catch {
       if (mounted.current) {
         setError(
           "Unable to request a verification email. Please try again later."
         );
 
-        void feedback("error");
+        playFeedback("error");
       }
     } finally {
       operationLock.current = false;
@@ -911,7 +949,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 16. REFRESH ACCOUNT STATUS
+  // 18. REFRESH ACCOUNT STATUS
   // ========================================
 
   async function handleRefresh() {
@@ -927,7 +965,6 @@ export default function VerifyEmailPage() {
     operationLock.current = true;
 
     setOperation("refresh");
-
     setError("");
     setNotice("");
 
@@ -953,7 +990,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 17. SECURE SIGN OUT
+  // 19. SECURE SIGN OUT
   // ========================================
 
   async function handleSignOut() {
@@ -967,7 +1004,6 @@ export default function VerifyEmailPage() {
     operationLock.current = true;
 
     setOperation("logout");
-
     setToken("");
     setError("");
     setNotice("");
@@ -990,7 +1026,10 @@ export default function VerifyEmailPage() {
       setEmail("");
       setPendingEmail("");
 
-      router.replace("/login");
+      navigationLock.current = true;
+
+      router.replace(loginDestination);
+
     } catch {
       if (mounted.current) {
         setError(
@@ -1007,7 +1046,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 18. CHANGE EMAIL FALLBACK
+  // 20. CHANGE EMAIL FALLBACK
   // ========================================
 
   function handleChangeEmail() {
@@ -1027,11 +1066,11 @@ export default function VerifyEmailPage() {
     setError("");
     setNotice("");
 
-    void feedback("click");
+    playFeedback("click");
   }
 
   // ========================================
-  // 19. PREMIUM CARD STYLE
+  // 21. PREMIUM CARD STYLE
   // ========================================
 
   const cardStyle = {
@@ -1047,32 +1086,38 @@ export default function VerifyEmailPage() {
   };
 
   // ========================================
-  // 20. VERIFIED ACCOUNT SCREEN
+  // 22. VERIFIED ACCOUNT SCREEN
   // ========================================
 
   function renderVerifiedAccount() {
     let destination = null;
-
     let buttonLabel = "";
+    let fullNavigation = false;
 
     if (auth.recoveryMode) {
       destination = "/reset-password";
 
       buttonLabel =
         "Continue password recovery";
-    } else if (auth.requiresMfa) {
-      destination =
-        REGISTRATION_FLOW_CONFIG.authenticatorPath;
+
+    } else if (requiresSecurityVerification) {
+      destination = mfaDestination;
 
       buttonLabel =
         "Continue security verification";
-    } else if (completed) {
-      destination =
-        REGISTRATION_FLOW_CONFIG.dashboardPath;
 
-      buttonLabel =
-        "Continue to dashboard";
+    } else if (completed) {
+      destination = dashboardDestination;
+
+      buttonLabel = partnerMode
+        ? "Continue to Partner Portal"
+        : "Continue to dashboard";
+
+      fullNavigation = partnerMode;
     }
+
+    const buttonClass =
+      "gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl font-semibold";
 
     return (
       <motion.div
@@ -1123,15 +1168,47 @@ export default function VerifyEmailPage() {
           </div>
         )}
 
-        {destination ? (
-          <Link
-            href={destination}
-            className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl font-semibold"
+        {partnerMode && (
+          <div
+            className="flex items-start gap-3 rounded-xl border p-4 text-left"
+            style={{
+              background: `${gold}08`,
+              borderColor: `${gold}30`,
+            }}
           >
-            {buttonLabel}
+            <ShieldCheck
+              size={20}
+              className="shrink-0"
+              style={{ color: gold }}
+            />
 
-            <ArrowRight size={19} />
-          </Link>
+            <p className="app-muted text-xs leading-relaxed">
+              Partner access requires authenticator
+              MFA and separate server-side
+              administrative authorization.
+            </p>
+          </div>
+        )}
+
+        {destination ? (
+          fullNavigation ? (
+            <a
+              href={destination}
+              className={buttonClass}
+            >
+              {buttonLabel}
+              <ArrowRight size={19} />
+            </a>
+          ) : (
+            <Link
+              href={destination}
+              prefetch={false}
+              className={buttonClass}
+            >
+              {buttonLabel}
+              <ArrowRight size={19} />
+            </Link>
+          )
         ) : (
           <StatusMessage type="warning">
             Checking account access.
@@ -1162,7 +1239,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 21. OTP VERIFICATION FORM
+  // 23. OTP VERIFICATION FORM
   // ========================================
 
   function renderVerificationForm() {
@@ -1243,7 +1320,6 @@ export default function VerifyEmailPage() {
               style={{ color: gold }}
             >
               <CheckCircle2 size={15} />
-
               Email automatically selected
             </div>
           </div>
@@ -1272,9 +1348,7 @@ export default function VerifyEmailPage() {
                 autoCapitalize="none"
                 spellCheck={false}
                 value={email}
-                maxLength={
-                  CONFIG.maximumEmailLength
-                }
+                maxLength={CONFIG.maximumEmailLength}
                 disabled={formDisabled}
                 required
                 placeholder="Enter registered email"
@@ -1311,7 +1385,8 @@ export default function VerifyEmailPage() {
           <Clock3 size={16} />
 
           <span>
-            Verification code validity: 10 minutes
+            Verification code validity:{" "}
+            {CONFIG.otpExpirationSeconds / 60} minutes
           </span>
         </div>
 
@@ -1429,7 +1504,7 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 22. CONTENT ROUTING
+  // 24. CONTENT ROUTING
   // ========================================
 
   function renderContent() {
@@ -1467,6 +1542,7 @@ export default function VerifyEmailPage() {
 
           <Link
             href="/reset-password"
+            prefetch={false}
             className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
           >
             Continue recovery
@@ -1484,15 +1560,13 @@ export default function VerifyEmailPage() {
   }
 
   // ========================================
-  // 23. MAIN PREMIUM INTERFACE
+  // 25. MAIN PREMIUM INTERFACE
   // ========================================
 
   return (
     <MotionConfig
       reducedMotion={
-        animationsEnabled
-          ? "user"
-          : "always"
+        animationsEnabled ? "user" : "always"
       }
     >
       <main
@@ -1511,15 +1585,18 @@ export default function VerifyEmailPage() {
 
           <header className="flex items-center justify-between gap-3">
             <Link
-              href="/register"
+              href={registrationDestination}
+              prefetch={false}
               onClick={() => {
-                void feedback("navigation");
+                playFeedback("navigation");
               }}
               className="glass-button inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-xs"
             >
               <ArrowLeft size={17} />
 
-              Registration
+              {partnerMode
+                ? "Partner Sign In"
+                : "Registration"}
             </Link>
 
             <div className="flex items-center gap-2">
@@ -1528,7 +1605,7 @@ export default function VerifyEmailPage() {
                 aria-label="Toggle theme"
                 onClick={() => {
                   toggleTheme();
-                  void feedback("click");
+                  playFeedback("click");
                 }}
                 className="glass-button flex size-11 items-center justify-center rounded-xl"
                 style={{ color: gold }}
@@ -1596,7 +1673,9 @@ export default function VerifyEmailPage() {
               >
                 <ShieldCheck size={15} />
 
-                ACCOUNT SECURITY CENTER
+                {partnerMode
+                  ? "PARTNER SECURITY CENTER"
+                  : "ACCOUNT SECURITY CENTER"}
               </div>
 
               <div className="space-y-4">
@@ -1634,8 +1713,9 @@ export default function VerifyEmailPage() {
                 {
                   icon: Fingerprint,
                   title: "Additional security",
-                  description:
-                    "Accounts requiring MFA must complete the additional security challenge.",
+                  description: partnerMode
+                    ? "Partner accounts require authenticator MFA before administrative access."
+                    : "Accounts requiring MFA must complete the additional security challenge.",
                 },
                 {
                   icon: ShieldCheck,
@@ -1715,7 +1795,9 @@ export default function VerifyEmailPage() {
                 >
                   <ShieldCheck size={14} />
 
-                  SECURE EMAIL VERIFICATION
+                  {partnerMode
+                    ? "SECURE PARTNER EMAIL VERIFICATION"
+                    : "SECURE EMAIL VERIFICATION"}
                 </span>
               </div>
 
@@ -1723,9 +1805,12 @@ export default function VerifyEmailPage() {
                 gold={gold}
                 verified={emailVerified}
                 mfaVerified={
-                  Boolean(auth.mfaVerified)
+                  partnerMode
+                    ? partnerMfaReady
+                    : Boolean(auth.mfaVerified)
                 }
                 completed={completed}
+                partnerMode={partnerMode}
               />
 
               {auth.ready &&
@@ -1808,11 +1893,14 @@ export default function VerifyEmailPage() {
                   </p>
 
                   <Link
-                    href="/login"
+                    href={loginDestination}
+                    prefetch={false}
                     className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl font-medium"
                     style={{ color: gold }}
                   >
-                    Sign in to your account
+                    {partnerMode
+                      ? "Sign in to Partner Portal"
+                      : "Sign in to your account"}
 
                     <ArrowRight size={17} />
                   </Link>
@@ -1883,5 +1971,6 @@ export default function VerifyEmailPage() {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// EMAIL VERIFICATION CENTER V4.0
+// EMAIL VERIFICATION CENTER V4.1
+// SECURE PARTNER RETURN PATH INTEGRATION
 // ==========================================
