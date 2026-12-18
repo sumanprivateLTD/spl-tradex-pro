@@ -10,12 +10,14 @@ import {
   getSessionAccessDecision,
 } from "./lib/supabase/proxy";
 
+// ==========================================
 // SPL TRADEX PRO
-// GLOBAL SECURITY GATEWAY V5.0.0
-// CUSTOMER & PARTNER ROUTE INTEGRATION
+// GLOBAL SECURITY GATEWAY V5.1.0
+// SECURE PARTNER DASHBOARD INTEGRATION
+// ==========================================
 
 const CONFIG = Object.freeze({
-  version: "5.0.0",
+  version: "5.1.0",
   mandatoryMfa: true,
   requiredAssuranceLevel: "aal2",
   marketDataEnabled: true,
@@ -26,6 +28,10 @@ const CONFIG = Object.freeze({
   sessionMfaExpirationImplemented: false,
   withdrawalMfaImplemented: false,
 });
+
+// ==========================================
+// 01. ROUTE CONFIGURATION
+// ==========================================
 
 const PUBLIC_ROUTES = [
   "/about",
@@ -50,6 +56,13 @@ const PARTNER_PUBLIC_ROUTES = [
   "/partner/access-denied",
   "/partner/unavailable",
 ];
+
+// Only explicitly reviewed pages with mandatory
+// server-side authorization may be enabled.
+
+const PARTNER_ENABLED_PAGE_ROUTES = Object.freeze([
+  "/partner/dashboard",
+]);
 
 const PUBLIC_API_ROUTES = [
   "/api/health",
@@ -101,12 +114,11 @@ const FINANCIAL_PAGE_ROUTES = [
   "/payment-methods",
 ];
 
-// Partner API endpoints remain locked until
-// individual authorization handlers are ready.
-
 const PARTNER_API_ROUTES = Object.freeze([]);
 
-// SAFE PATH NORMALIZATION
+// ==========================================
+// 02. SAFE PATH NORMALIZATION
+// ==========================================
 
 function normalizePathname(value) {
   if (
@@ -164,7 +176,9 @@ function isReadOnly(method) {
   return method === "GET" || method === "HEAD";
 }
 
-// ROUTE CLASSIFICATION
+// ==========================================
+// 03. ROUTE CLASSIFICATION
+// ==========================================
 
 function classifyRoute(path, method) {
   if (matchesAny(path, LOCKED_ADMIN_ROUTES)) {
@@ -227,7 +241,9 @@ function classifyRoute(path, method) {
   return "protected";
 }
 
-// SECURITY RESPONSE HEADERS
+// ==========================================
+// 04. SECURITY RESPONSE HEADERS
+// ==========================================
 
 function secureHeaders(response) {
   response.headers.set(
@@ -307,7 +323,9 @@ function securityResponse({
   return secureHeaders(response);
 }
 
-// TRUSTED APPLICATION ORIGIN
+// ==========================================
+// 05. TRUSTED APPLICATION ORIGIN
+// ==========================================
 
 function getTrustedOrigin(request) {
   const configured =
@@ -369,7 +387,9 @@ function getTrustedOrigin(request) {
   throw new Error("Application origin unavailable.");
 }
 
-// SAFE RETURN PATH
+// ==========================================
+// 06. SAFE RETURN PATH
+// ==========================================
 
 function getSafeReturnPath(value) {
   const path = normalizePathname(value);
@@ -383,7 +403,9 @@ function getSafeReturnPath(value) {
     : null;
 }
 
-// AUTHENTICATION REDIRECT
+// ==========================================
+// 07. AUTHENTICATION REDIRECT
+// ==========================================
 
 function authRedirect(
   request,
@@ -453,7 +475,9 @@ function authRedirect(
   return response;
 }
 
-// VERIFIED SESSION
+// ==========================================
+// 08. VERIFIED SESSION
+// ==========================================
 
 function hasVerifiedSession(session) {
   return Boolean(
@@ -488,7 +512,9 @@ function hasMandatoryMfa(session) {
   );
 }
 
-// UNAUTHENTICATED ACCESS
+// ==========================================
+// 09. UNAUTHENTICATED ACCESS
+// ==========================================
 
 function handleUnauthenticated(
   request,
@@ -535,7 +561,9 @@ function handleUnauthenticated(
   );
 }
 
-// EMAIL VERIFICATION
+// ==========================================
+// 10. EMAIL VERIFICATION
+// ==========================================
 
 function handleUnverifiedEmail(
   request,
@@ -565,7 +593,9 @@ function handleUnverifiedEmail(
   );
 }
 
-// MANDATORY MFA
+// ==========================================
+// 11. MANDATORY MFA
+// ==========================================
 
 function handleMfa(
   request,
@@ -630,7 +660,9 @@ function handleMfa(
   );
 }
 
-// PRIVATE MARKET API
+// ==========================================
+// 12. PRIVATE MARKET API
+// ==========================================
 
 function handleMarketApi(
   request,
@@ -683,13 +715,17 @@ function handleMarketApi(
   return secureHeaders(session.response);
 }
 
-// PARTNER PAGE GATEWAY
+// ==========================================
+// 13. SECURE PARTNER PAGE GATEWAY
+// ==========================================
 //
-// This gateway checks authentication and MFA.
-// Database role verification MUST also occur
-// inside every protected Partner page.
+// Gateway verifies identity, email and MFA.
+//
+// Each enabled Partner page MUST independently
+// verify database roles and permissions.
 //
 // Never trust client roles or request headers.
+// ==========================================
 
 function handlePartnerPage(
   request,
@@ -721,19 +757,43 @@ function handlePartnerPage(
     });
   }
 
-  // No protected Partner page is released
-  // until its server-side guard is integrated.
-  // Future pages must be explicitly enabled.
+  // Exact route allowlist.
+  // Nested and unreleased pages remain locked.
 
-  return securityResponse({
-    session,
-    code: "PARTNER_PAGE_NOT_ENABLED",
-    message: "This Partner page is not available yet.",
-    status: 503,
-  });
+  if (!PARTNER_ENABLED_PAGE_ROUTES.includes(path)) {
+    return securityResponse({
+      session,
+      code: "PARTNER_PAGE_NOT_ENABLED",
+      message: "This Partner page is not available yet.",
+      status: 503,
+    });
+  }
+
+  // Fail closed if the refreshed session
+  // response is unexpectedly unavailable.
+
+  if (!session?.response) {
+    return securityResponse({
+      session,
+      code: "PARTNER_SESSION_UNAVAILABLE",
+      message: "Secure Partner session is unavailable.",
+      status: 503,
+      requiredAction: "retry",
+    });
+  }
+
+  // The dashboard server component executes
+  // requirePartnerPage() before rendering.
+  //
+  // This response does not grant admin roles.
+  // Database authorization remains mandatory.
+
+  return secureHeaders(session.response);
 }
 
-// GLOBAL SECURITY GATEWAY
+// ==========================================
+// 14. GLOBAL SECURITY GATEWAY
+// ==========================================
 
 export async function proxy(request) {
   const method = request.method.toUpperCase();
@@ -879,8 +939,6 @@ export async function proxy(request) {
     }
 
     if (type === "partner_api") {
-      // Reserved until independently protected
-      // Partner API handlers are implemented.
       return securityResponse({
         session,
         code: "PARTNER_API_NOT_ENABLED",
@@ -927,7 +985,9 @@ export async function proxy(request) {
   }
 }
 
-// NEXT.JS REQUEST MATCHER
+// ==========================================
+// 15. NEXT.JS REQUEST MATCHER
+// ==========================================
 
 export const config = {
   matcher: [
@@ -935,4 +995,7 @@ export const config = {
   ],
 };
 
-// END — GLOBAL SECURITY GATEWAY V5.0.0
+// ==========================================
+// END — GLOBAL SECURITY GATEWAY V5.1.0
+// SPL TRADEX PRO
+// ==========================================
