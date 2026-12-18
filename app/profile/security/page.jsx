@@ -1,12 +1,25 @@
 
 "use client";
 
+// ==========================================
 // SPL TRADEX PRO
-// ADVANCED SECURITY CENTER V1.3
+// ADVANCED ACCOUNT SECURITY CENTER
+// VERSION 1.4
+// SESSION REFRESH DIAGNOSTICS
+// ==========================================
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
 import Link from "next/link";
-import { motion, MotionConfig } from "motion/react";
+
+import {
+  motion,
+  MotionConfig,
+} from "motion/react";
 
 import {
   ArrowLeft,
@@ -26,37 +39,54 @@ import {
   Clock3,
   AlertCircle,
   LoaderCircle,
-  ChartCandlestick,
   Eye,
   EyeOff,
   WifiOff,
   Activity,
   Monitor,
+  Timer,
+  Server,
+  Trash2,
 } from "lucide-react";
 
-import { useAuth } from "@/context/AuthContext";
-import { useSecurity } from "@/context/SecurityContext";
-import { useAppPreferences } from "@/context/AppPreferencesContext";
+import {
+  useAuth,
+} from "@/context/AuthContext";
+
+import {
+  useSecurity,
+} from "@/context/SecurityContext";
+
+import {
+  useAppPreferences,
+} from "@/context/AppPreferencesContext";
 
 // ==========================================
-// 01. SECURITY CONFIGURATION
+// 01. CONFIGURATION
 // ==========================================
 
 const CONFIG = Object.freeze({
-  version: "1.3",
+  version: "1.4",
+
   passwordReady: false,
   mfaReady: false,
   devicesReady: true,
   recoveryReady: false,
   biometricsReady: false,
   activityReady: false,
+
   sessionRefreshReady: true,
+  sessionDiagnosticsEnabled: true,
+
+  diagnosticsMemoryOnly: true,
+  diagnosticsServerVerified: false,
+
   sessionMfaExpiryImplemented: false,
   withdrawalMfaImplemented: false,
 });
 
 // ==========================================
-// 02. DISPLAY UTILITIES
+// 02. FORMATTERS
 // ==========================================
 
 function formatDate(value) {
@@ -74,10 +104,55 @@ function formatDate(value) {
   }).format(date);
 }
 
+function formatDuration(value) {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0
+  ) {
+    return "Unavailable";
+  }
+
+  return value >= 1000
+    ? `${(value / 1000).toFixed(2)} seconds`
+    : `${Math.round(value)} ms`;
+}
+
+function diagnosticStatus(value) {
+  switch (value) {
+    case "running":
+      return "In progress";
+
+    case "completed":
+      return "Completed";
+
+    case "failed":
+      return "Failed";
+
+    case "verification_required":
+      return "Verification required";
+
+    default:
+      return "Unavailable";
+  }
+}
+
+function diagnosticBoolean(value) {
+  if (value === true) return "Confirmed";
+
+  if (value === false) return "Not confirmed";
+
+  return "Unavailable";
+}
+
+// ==========================================
+// 03. STATUS BADGE
+// ==========================================
+
 function Status({ value, color }) {
   return (
     <span
-      className="inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold"
+      className="inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold"
       style={{
         color,
         background: `${color}10`,
@@ -89,19 +164,315 @@ function Status({ value, color }) {
   );
 }
 
-function SectionTitle({ children, gold }) {
+// ==========================================
+// 04. SECTION HEADING
+// ==========================================
+
+function SectionTitle({
+  icon: Icon,
+  title,
+  description,
+  gold,
+}) {
   return (
-    <h2
-      className="text-xs font-semibold uppercase tracking-widest"
-      style={{ color: gold }}
-    >
-      {children}
-    </h2>
+    <div className="flex items-start gap-3">
+      {Icon && (
+        <div
+          className="flex size-12 shrink-0 items-center justify-center rounded-2xl border"
+          style={{
+            color: gold,
+            background: `${gold}10`,
+            borderColor: `${gold}25`,
+          }}
+        >
+          <Icon size={24} strokeWidth={1.8} />
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <h2 className="text-base font-bold">
+          {title}
+        </h2>
+
+        {description && (
+          <p className="app-muted mt-1 text-xs leading-relaxed">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
 // ==========================================
-// 03. PREMIUM FEATURE CARD
+// 05. INFORMATION ROW
+// ==========================================
+
+function InfoRow({
+  label,
+  value,
+  color,
+  gold,
+  badge = false,
+}) {
+  return (
+    <div
+      className="flex min-h-10 items-center justify-between gap-4 border-b py-2 last:border-b-0"
+      style={{
+        borderColor: `${gold}15`,
+      }}
+    >
+      <span className="app-muted min-w-0 text-xs">
+        {label}
+      </span>
+
+      {badge ? (
+        <Status
+          value={value}
+          color={color || gold}
+        />
+      ) : (
+        <span
+          className="max-w-[60%] break-words text-right text-xs font-semibold"
+          style={{
+            color: color || undefined,
+          }}
+        >
+          {value}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 06. OVERVIEW CARD
+// ==========================================
+
+function OverviewCard({
+  icon: Icon,
+  title,
+  value,
+  description,
+  gold,
+  color,
+  cardStyle,
+}) {
+  return (
+    <div
+      className="min-w-0 space-y-3 rounded-2xl border p-4"
+      style={cardStyle}
+    >
+      <Icon
+        size={23}
+        strokeWidth={1.8}
+        style={{
+          color: color || gold,
+        }}
+      />
+
+      <p className="app-muted text-xs">
+        {title}
+      </p>
+
+      <p
+        className="break-words text-sm font-bold"
+        style={{
+          color: color || undefined,
+        }}
+      >
+        {value}
+      </p>
+
+      <p className="app-muted text-[10px] leading-relaxed">
+        {description}
+      </p>
+    </div>
+  );
+}
+
+// ==========================================
+// 07. SECURITY SCORE RING
+// ==========================================
+
+function ScoreRing({
+  score,
+  gold,
+  dark,
+  animationsEnabled,
+}) {
+  const radius = 60;
+
+  const circumference =
+    2 * Math.PI * radius;
+
+  return (
+    <div
+      className="relative mx-auto size-40 shrink-0"
+      aria-label={
+        score === null
+          ? "Security assessment unavailable"
+          : `Security assessment ${score} out of 100`
+      }
+    >
+      <svg
+        viewBox="0 0 144 144"
+        className="size-full -rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx="72"
+          cy="72"
+          r={radius}
+          fill="none"
+          stroke={
+            dark ? "#38383d" : "#e4e4e7"
+          }
+          strokeWidth="8"
+        />
+
+        {score !== null && (
+          <motion.circle
+            cx="72"
+            cy="72"
+            r={radius}
+            fill="none"
+            stroke={gold}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            initial={
+              animationsEnabled
+                ? {
+                    strokeDashoffset:
+                      circumference,
+                  }
+                : false
+            }
+            animate={{
+              strokeDashoffset:
+                circumference *
+                (1 - score / 100),
+            }}
+            transition={{
+              duration:
+                animationsEnabled ? 0.8 : 0,
+            }}
+          />
+        )}
+      </svg>
+
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
+        <ShieldCheck
+          size={25}
+          style={{ color: gold }}
+        />
+
+        <span
+          className="text-3xl font-bold"
+          style={{ color: gold }}
+        >
+          {score === null ? "—" : score}
+        </span>
+
+        <span className="app-muted text-[10px]">
+          {score === null
+            ? "UNAVAILABLE"
+            : "OUT OF 100"}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 08. SECURITY ACTION BUTTON
+// ==========================================
+
+function SessionAction({
+  icon: Icon,
+  title,
+  description,
+  loading = false,
+  disabled = false,
+  onClick,
+  gold,
+  primary = false,
+  animationsEnabled,
+}) {
+  return (
+    <motion.button
+      type="button"
+      disabled={disabled}
+      aria-busy={loading}
+      onClick={onClick}
+      whileTap={
+        animationsEnabled && !disabled
+          ? { scale: 0.98 }
+          : undefined
+      }
+      className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-opacity disabled:cursor-not-allowed disabled:opacity-50 ${
+        primary
+          ? "gold-button"
+          : "glass-button"
+      }`}
+      style={
+        primary
+          ? undefined
+          : {
+              borderColor: `${gold}35`,
+            }
+      }
+    >
+      <div
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl"
+        style={{
+          background: primary
+            ? "rgba(0,0,0,0.08)"
+            : `${gold}12`,
+          color: primary
+            ? undefined
+            : gold,
+        }}
+      >
+        {loading ? (
+          <LoaderCircle
+            size={22}
+            className="motion-safe:animate-spin"
+          />
+        ) : (
+          <Icon size={22} />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">
+          {loading
+            ? "Please wait..."
+            : title}
+        </p>
+
+        <p
+          className={`mt-1 text-[11px] leading-relaxed ${
+            primary
+              ? "opacity-80"
+              : "app-muted"
+          }`}
+        >
+          {description}
+        </p>
+      </div>
+
+      <ChevronRight
+        size={18}
+        className="shrink-0"
+      />
+    </motion.button>
+  );
+}
+
+// ==========================================
+// 09. SECURITY FEATURE CARD
 // ==========================================
 
 function FeatureCard({
@@ -123,7 +494,10 @@ function FeatureCard({
           borderColor: `${gold}30`,
         }}
       >
-        <Icon size={24} strokeWidth={1.8} />
+        <Icon
+          size={24}
+          strokeWidth={1.8}
+        />
       </div>
 
       <div className="min-w-0 flex-1 space-y-2">
@@ -188,7 +562,9 @@ function FeatureCard({
         href={item.href}
         className={`${className} transition-shadow hover:shadow-lg`}
         style={cardStyle}
-        onClick={() => void feedback("navigation")}
+        onClick={() =>
+          void feedback("navigation")
+        }
       >
         {content}
       </Link>
@@ -197,133 +573,7 @@ function FeatureCard({
 }
 
 // ==========================================
-// 04. SECURITY OVERVIEW CARD
-// ==========================================
-
-function OverviewCard({
-  icon: Icon,
-  title,
-  value,
-  description,
-  gold,
-  color,
-  cardStyle,
-}) {
-  return (
-    <div
-      className="min-w-0 space-y-3 rounded-2xl border p-4"
-      style={cardStyle}
-    >
-      <Icon
-        size={23}
-        style={{ color: color || gold }}
-      />
-
-      <p className="app-muted text-xs">
-        {title}
-      </p>
-
-      <p
-        className="break-words text-sm font-bold"
-        style={{ color: color || undefined }}
-      >
-        {value}
-      </p>
-
-      <p className="app-muted text-[10px] leading-relaxed">
-        {description}
-      </p>
-    </div>
-  );
-}
-
-// ==========================================
-// 05. ANIMATED SECURITY SCORE
-// ==========================================
-
-function ScoreRing({
-  score,
-  gold,
-  dark,
-  animationsEnabled,
-}) {
-  const radius = 60;
-  const circumference = 2 * Math.PI * radius;
-
-  return (
-    <div
-      className="relative mx-auto size-40 shrink-0"
-      aria-label={
-        score === null
-          ? "Security assessment unavailable"
-          : `Security assessment ${score} out of 100`
-      }
-    >
-      <svg
-        viewBox="0 0 144 144"
-        className="size-full -rotate-90"
-        aria-hidden="true"
-      >
-        <circle
-          cx="72"
-          cy="72"
-          r={radius}
-          fill="none"
-          stroke={dark ? "#38383d" : "#e4e4e7"}
-          strokeWidth="8"
-        />
-
-        {score !== null && (
-          <motion.circle
-            cx="72"
-            cy="72"
-            r={radius}
-            fill="none"
-            stroke={gold}
-            strokeWidth="8"
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            initial={
-              animationsEnabled
-                ? { strokeDashoffset: circumference }
-                : false
-            }
-            animate={{
-              strokeDashoffset:
-                circumference * (1 - score / 100),
-            }}
-            transition={{
-              duration: animationsEnabled ? 0.8 : 0,
-            }}
-          />
-        )}
-      </svg>
-
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-        <ShieldCheck
-          size={25}
-          style={{ color: gold }}
-        />
-
-        <span
-          className="text-3xl font-bold"
-          style={{ color: gold }}
-        >
-          {score === null ? "—" : score}
-        </span>
-
-        <span className="app-muted text-[10px]">
-          {score === null
-            ? "UNAVAILABLE"
-            : "OUT OF 100"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-// ==========================================
-// 06. SECURITY CHECK ROW
+// 10. SECURITY CHECK ROW
 // ==========================================
 
 function CheckRow({
@@ -341,13 +591,17 @@ function CheckRow({
   return (
     <div
       className="flex items-start gap-3 rounded-xl border p-3"
-      style={{ borderColor: `${gold}20` }}
+      style={{
+        borderColor: `${gold}20`,
+      }}
     >
       <Icon
         size={20}
         className="mt-0.5 shrink-0"
         style={{
-          color: completed ? green : warning,
+          color: completed
+            ? green
+            : warning,
         }}
       />
 
@@ -365,89 +619,370 @@ function CheckRow({
 }
 
 // ==========================================
-// 07. SESSION ACTION BUTTON
+// 11. INFORMATION NOTICE
 // ==========================================
 
-function SessionAction({
-  icon: Icon,
-  title,
-  description,
-  loading,
-  disabled,
-  onClick,
+function Notice({
+  children,
   gold,
-  primary = false,
-  animationsEnabled,
+  color,
+  icon: Icon = AlertCircle,
 }) {
   return (
-    <motion.button
-      type="button"
-      disabled={disabled}
-      aria-busy={loading}
-      onClick={onClick}
-      whileTap={
-        animationsEnabled && !disabled
-          ? { scale: 0.98 }
-          : undefined
-      }
-      className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-opacity disabled:cursor-not-allowed disabled:opacity-50 ${
-        primary ? "gold-button" : "glass-button"
-      }`}
-      style={
-        primary
-          ? undefined
-          : {
-              borderColor: `${gold}35`,
-            }
-      }
+    <div
+      className="flex items-start gap-3 rounded-xl border p-4"
+      style={{
+        borderColor: `${gold}25`,
+        background: `${gold}08`,
+      }}
     >
-      <div
-        className="flex size-11 shrink-0 items-center justify-center rounded-xl"
-        style={{
-          background: primary
-            ? "rgba(0,0,0,0.08)"
-            : `${gold}12`,
-          color: primary ? undefined : gold,
-        }}
-      >
-        {loading ? (
-          <LoaderCircle
-            size={22}
-            className="motion-safe:animate-spin"
-          />
-        ) : (
-          <Icon size={22} />
-        )}
-      </div>
-
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">
-          {loading ? "Please wait..." : title}
-        </p>
-
-        <p
-          className={`mt-1 text-[11px] leading-relaxed ${
-            primary ? "opacity-80" : "app-muted"
-          }`}
-        >
-          {description}
-        </p>
-      </div>
-
-      <ChevronRight
-        size={18}
+      <Icon
+        size={20}
         className="shrink-0"
+        style={{
+          color: color || gold,
+        }}
       />
-    </motion.button>
+
+      <div className="app-muted min-w-0 flex-1 text-[11px] leading-relaxed">
+        {children}
+      </div>
+    </div>
   );
 }
 
 // ==========================================
-// 08. MAIN SECURITY CENTER
+// 12. SESSION DIAGNOSTICS PANEL
+// ==========================================
+
+function SessionDiagnostics({
+  diagnostic,
+  enabled,
+  privacyMode,
+  gold,
+  green,
+  warning,
+  red,
+  busy,
+  onClear,
+}) {
+  const available = Boolean(
+    diagnostic &&
+    typeof diagnostic === "object" &&
+    diagnostic.operation === "refresh_session"
+  );
+
+  const statusColor =
+    diagnostic?.status === "completed"
+      ? green
+      : diagnostic?.status === "failed"
+        ? red
+        : warning;
+
+  return (
+    <section
+      className="space-y-4 rounded-2xl border p-4"
+      style={{
+        borderColor: `${gold}30`,
+        background: `${gold}06`,
+      }}
+      aria-live="polite"
+    >
+      <SectionTitle
+        icon={Activity}
+        title="Session Refresh Diagnostics"
+        description="Temporary authentication operation information."
+        gold={gold}
+      />
+
+      {!enabled ? (
+        <Notice
+          gold={gold}
+          color={warning}
+        >
+          Session diagnostics are unavailable.
+        </Notice>
+      ) : privacyMode ? (
+        <div className="space-y-2 py-5 text-center">
+          <EyeOff
+            size={30}
+            className="mx-auto"
+            style={{ color: gold }}
+          />
+
+          <p className="text-xs font-semibold">
+            Diagnostics hidden
+          </p>
+
+          <p className="app-muted text-[10px]">
+            Privacy protection is enabled.
+          </p>
+        </div>
+      ) : !available ? (
+        <div
+          className="space-y-3 rounded-xl border p-5 text-center"
+          style={{
+            borderColor: `${gold}20`,
+          }}
+        >
+          <Clock3
+            size={30}
+            className="mx-auto"
+            style={{ color: gold }}
+          />
+
+          <p className="text-sm font-semibold">
+            No refresh diagnostics recorded
+          </p>
+
+          <p className="app-muted text-[11px] leading-relaxed">
+            Select Refresh Session to record
+            authentication operation information.
+            Previous records may expire or be cleared.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <span className="app-muted text-xs">
+              Latest refresh operation
+            </span>
+
+            <Status
+              value={diagnosticStatus(
+                diagnostic.status
+              )}
+              color={statusColor}
+            />
+          </div>
+
+          <div
+            className="rounded-xl border px-3 py-1"
+            style={{
+              borderColor: `${gold}20`,
+            }}
+          >
+            <InfoRow
+              label="Started at"
+              value={formatDate(
+                diagnostic.startedAt
+              )}
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Completed at"
+              value={formatDate(
+                diagnostic.completedAt
+              )}
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Request duration"
+              value={formatDuration(
+                diagnostic.durationMs
+              )}
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Request completed"
+              value={diagnosticBoolean(
+                diagnostic.requestCompleted
+              )}
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Refresh operation"
+              value={
+                diagnostic.operationSucceeded === true
+                  ? "Successful"
+                  : diagnostic.operationSucceeded === false
+                    ? "Unsuccessful"
+                    : "Unavailable"
+              }
+              color={
+                diagnostic.operationSucceeded === true
+                  ? green
+                  : warning
+              }
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Token refresh result"
+              value={diagnosticBoolean(
+                diagnostic.tokenRefreshSucceeded
+              )}
+              color={
+                diagnostic.tokenRefreshSucceeded === true
+                  ? green
+                  : warning
+              }
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Identity verification"
+              value={diagnosticBoolean(
+                diagnostic.identityVerified
+              )}
+              color={
+                diagnostic.identityVerified === true
+                  ? green
+                  : warning
+              }
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Account access"
+              value={diagnosticBoolean(
+                diagnostic.accountAccessConfirmed
+              )}
+              color={
+                diagnostic.accountAccessConfirmed === true
+                  ? green
+                  : warning
+              }
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Security verification"
+              value={diagnosticBoolean(
+                diagnostic.verificationSucceeded
+              )}
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Additional verification"
+              value={
+                diagnostic.requiresSecurityRefresh === true
+                  ? "Required"
+                  : diagnostic.requiresSecurityRefresh === false
+                    ? "Not indicated"
+                    : "Unavailable"
+              }
+              gold={gold}
+            />
+
+            {typeof diagnostic.errorCode === "string" &&
+              /^[A-Z0-9_]{1,80}$/.test(
+                diagnostic.errorCode
+              ) && (
+                <InfoRow
+                  label="Error code"
+                  value={diagnostic.errorCode}
+                  color={red}
+                  gold={gold}
+                />
+              )}
+
+            {Number.isInteger(
+              diagnostic.httpStatus
+            ) &&
+              diagnostic.httpStatus >= 100 &&
+              diagnostic.httpStatus <= 599 && (
+                <InfoRow
+                  label="Reported HTTP status"
+                  value={String(
+                    diagnostic.httpStatus
+                  )}
+                  gold={gold}
+                />
+              )}
+
+            <InfoRow
+              label="Storage"
+              value="Browser memory only"
+              gold={gold}
+            />
+
+            <InfoRow
+              label="Server audit"
+              value="Not independently verified"
+              color={warning}
+              gold={gold}
+            />
+          </div>
+
+          {diagnostic.status === "completed" && (
+            <Notice
+              icon={CheckCircle2}
+              gold={gold}
+              color={green}
+            >
+              The authentication refresh operation
+              and subsequent account verification
+              reported success. This does not
+              independently confirm a database
+              session timestamp change.
+            </Notice>
+          )}
+
+          {diagnostic.status === "failed" && (
+            <Notice
+              icon={ShieldAlert}
+              gold={gold}
+              color={red}
+            >
+              The refresh operation did not report
+              success. Check your connection and
+              account security before retrying.
+            </Notice>
+          )}
+
+          {diagnostic.status ===
+            "verification_required" && (
+            <Notice
+              gold={gold}
+              color={warning}
+            >
+              Secure account access could not be
+              fully confirmed by this operation.
+              Follow any authentication instructions.
+            </Notice>
+          )}
+
+          {typeof onClear === "function" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onClear}
+              className="glass-button flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold disabled:opacity-40"
+              style={{ color: gold }}
+            >
+              <Trash2 size={16} />
+
+              Clear Local Diagnostics
+            </button>
+          )}
+        </>
+      )}
+
+      <p className="app-muted text-[10px] leading-relaxed">
+        Diagnostics may survive a page remount but
+        are not permanent records. They may expire,
+        disappear after a browser reload, or be
+        cleared when account identity changes.
+        They do not contain passwords, OTP codes,
+        or authentication tokens.
+      </p>
+    </section>
+  );
+}
+
+// ==========================================
+// 13. MAIN SECURITY CENTER
 // ==========================================
 
 export default function SecurityCenterPage() {
   const auth = useAuth();
+
   const security = useSecurity();
 
   const {
@@ -457,36 +992,58 @@ export default function SecurityCenterPage() {
     feedback,
   } = useAppPreferences();
 
-  const [operation, setOperation] = useState(null);
-  const [message, setMessage] = useState(null);
-  const [showAllEvents, setShowAllEvents] = useState(false);
-
-  const [lastManualSessionRefresh, setLastManualSessionRefresh] =
+  const [operation, setOperation] =
     useState(null);
 
-  const mounted = useRef(false);
-  const operationLock = useRef(false);
+  const [message, setMessage] =
+    useState(null);
+
+  const [showAllEvents, setShowAllEvents] =
+    useState(false);
+
+  const mountedRef = useRef(false);
+
+  const operationLockRef = useRef(false);
+
   const accountRef = useRef(auth.userId);
+
   const generationRef = useRef(0);
 
-  const dark = preferences.theme === "dark";
-  const privacyMode = preferences.privacyMode;
+  // ========================================
+  // 14. THEME SYSTEM
+  // ========================================
 
-  const gold = dark ? "#efc872" : "#94651d";
-  const green = dark ? "#4ade80" : "#15803d";
-  const warning = dark ? "#fbbf24" : "#b45309";
-  const red = dark ? "#f87171" : "#b91c1c";
+  const dark =
+    preferences.theme === "dark";
+
+  const privacyMode =
+    preferences.privacyMode === true;
+
+  const gold =
+    dark ? "#efc872" : "#94651d";
+
+  const green =
+    dark ? "#4ade80" : "#15803d";
+
+  const warning =
+    dark ? "#fbbf24" : "#b45309";
+
+  const red =
+    dark ? "#f87171" : "#b91c1c";
 
   const cardStyle = {
-    background: dark ? "#191a1d" : "#ffffff",
+    background:
+      dark ? "#191a1d" : "#ffffff",
+
     borderColor: `${gold}30`,
+
     boxShadow: dark
       ? "0 8px 30px rgba(0,0,0,0.20)"
       : "0 8px 30px rgba(148,101,29,0.06)",
   };
 
   // ========================================
-  // 09. VERIFIED ACCOUNT PROTECTION
+  // 15. STRICT ACCOUNT VERIFICATION
   // ========================================
 
   const verified = Boolean(
@@ -527,18 +1084,51 @@ export default function SecurityCenterPage() {
 
   const canRefreshSecurity = Boolean(
     canRefresh &&
-    typeof security.refreshSecurity === "function"
+    typeof security.refreshSecurity ===
+      "function"
   );
 
   const sessionRefreshing =
-    operation === "session";
+    operation === "session" ||
+    auth.operation === "refresh_session";
 
   const securityRefreshing =
     operation === "security" ||
     security.refreshing;
 
   // ========================================
-  // 10. SECURITY ASSESSMENT
+  // 16. DIAGNOSTICS FROM AUTH CONTEXT
+  // ========================================
+
+  const diagnosticsEnabled = Boolean(
+    CONFIG.sessionDiagnosticsEnabled &&
+    auth.sessionDiagnosticsEnabled === true
+  );
+
+  const diagnostic =
+    verified && diagnosticsEnabled
+      ? auth.sessionRefreshDiagnostic
+      : null;
+
+  const refreshConfirmed = Boolean(
+    diagnostic?.operation ===
+      "refresh_session" &&
+    diagnostic.status === "completed" &&
+    diagnostic.operationSucceeded === true &&
+    diagnostic.tokenRefreshSucceeded === true &&
+    diagnostic.identityVerified === true &&
+    diagnostic.accountAccessConfirmed === true &&
+    diagnostic.verificationSucceeded === true &&
+    diagnostic.requiresSecurityRefresh !== true
+  );
+
+  const lastConfirmedRefresh =
+    refreshConfirmed
+      ? diagnostic.completedAt
+      : null;
+
+  // ========================================
+  // 17. SECURITY ASSESSMENT
   // ========================================
 
   const complete =
@@ -546,7 +1136,8 @@ export default function SecurityCenterPage() {
 
   const score =
     complete &&
-    typeof security.securityScore === "number" &&
+    typeof security.securityScore ===
+      "number" &&
     Number.isFinite(security.securityScore)
       ? Math.min(
           100,
@@ -581,12 +1172,16 @@ export default function SecurityCenterPage() {
 
   const securityLevel =
     complete &&
-    typeof security.securityLevel === "string"
-      ? security.securityLevel.replace(/_/g, " ")
+    typeof security.securityLevel ===
+      "string"
+      ? security.securityLevel.replace(
+          /_/g,
+          " "
+        )
       : "Unavailable";
 
   // ========================================
-  // 11. DEVICE INFORMATION
+  // 18. LOCAL DEVICE INFORMATION
   // ========================================
 
   const device = security.device;
@@ -603,7 +1198,8 @@ export default function SecurityCenterPage() {
   const operatingSystem = privacyMode
     ? "Hidden"
     : deviceAvailable
-      ? device.operatingSystem || "Unavailable"
+      ? device.operatingSystem ||
+        "Unavailable"
       : "Unavailable";
 
   const deviceType = privacyMode
@@ -619,10 +1215,12 @@ export default function SecurityCenterPage() {
       : null;
 
   // ========================================
-  // 12. LOCAL SECURITY ACTIVITY
+  // 19. LOCAL SECURITY EVENTS
   // ========================================
 
-  const events = Array.isArray(security.events)
+  const events = Array.isArray(
+    security.events
+  )
     ? security.events
         .filter(
           (event) =>
@@ -642,43 +1240,47 @@ export default function SecurityCenterPage() {
     : events.slice(0, 5);
 
   // ========================================
-  // 13. LIFECYCLE PROTECTION
+  // 20. COMPONENT LIFECYCLE
   // ========================================
 
   useEffect(() => {
-    mounted.current = true;
+    mountedRef.current = true;
 
     return () => {
-      mounted.current = false;
+      mountedRef.current = false;
+
       generationRef.current += 1;
     };
   }, []);
 
   useEffect(() => {
     accountRef.current = auth.userId;
+
     generationRef.current += 1;
 
     setMessage(null);
+
     setShowAllEvents(false);
-    setLastManualSessionRefresh(null);
   }, [auth.userId]);
 
   useEffect(() => {
     if (privacyMode) {
       setMessage(null);
+
       setShowAllEvents(false);
     }
   }, [privacyMode]);
 
   // ========================================
-  // 14. SECURE REFRESH OPERATIONS
+  // 21. CENTRAL REFRESH HANDLER
   // ========================================
 
   async function runRefresh(kind) {
-    const sessionOperation = kind === "session";
+    const sessionOperation =
+      kind === "session";
 
     if (
-      operationLock.current ||
+      operationLockRef.current ||
       (sessionOperation
         ? !canRefreshSession
         : !canRefreshSecurity)
@@ -686,35 +1288,39 @@ export default function SecurityCenterPage() {
       return;
     }
 
-    operationLock.current = true;
+    operationLockRef.current = true;
 
     const requestedUserId = auth.userId;
-    const generation = generationRef.current;
+
+    const generation =
+      generationRef.current;
 
     const isCurrent = () =>
-      mounted.current &&
-      accountRef.current === requestedUserId &&
+      mountedRef.current &&
+      accountRef.current ===
+        requestedUserId &&
       generationRef.current === generation;
 
     setOperation(kind);
+
     setMessage(null);
 
     try {
-      // ====================================
-      // ACTUAL AUTHENTICATION TOKEN REFRESH
-      // ====================================
-
       if (sessionOperation) {
-        const result = await auth.refreshSession();
+        const result =
+          await auth.refreshSession();
 
         if (!isCurrent()) return;
 
         if (result?.success !== true) {
-          throw new Error("Session refresh failed");
-        }
+          setMessage({
+            type: "error",
+            text:
+              "Unable to confirm session refresh. Check your connection and account status.",
+          });
 
-        // The token refresh may succeed even
-        // if subsequent identity verification fails.
+          return;
+        }
 
         if (
           result.requiresSecurityRefresh === true ||
@@ -725,33 +1331,22 @@ export default function SecurityCenterPage() {
           setMessage({
             type: "warning",
             text:
-              "Authentication refresh completed, but secure account access could not be confirmed. Follow any verification instructions before continuing.",
+              "Authentication refresh completed, but secure account access could not be fully confirmed.",
           });
 
           return;
         }
 
-        // Local display timestamp only.
-        // Never used for MFA authorization.
-
-        setLastManualSessionRefresh(
-          new Date().toISOString()
-        );
-
         setMessage({
           type: "success",
           text:
-            "Authentication session refreshed successfully. This is not a new Authenticator verification.",
+            "Authentication refresh and account verification reported success.",
         });
 
         void feedback("success");
 
         return;
       }
-
-      // ====================================
-      // SECURITY INFORMATION REFRESH
-      // ====================================
 
       const result =
         await security.refreshSecurity({
@@ -761,7 +1356,9 @@ export default function SecurityCenterPage() {
       if (!isCurrent()) return;
 
       if (result?.success !== true) {
-        throw new Error("Security refresh failed");
+        throw new Error(
+          "Security refresh failed"
+        );
       }
 
       if (result.data?.complete !== true) {
@@ -781,28 +1378,23 @@ export default function SecurityCenterPage() {
       });
 
       void feedback("success");
-
     } catch {
       if (!isCurrent()) return;
 
       setMessage({
         type: "error",
         text: sessionOperation
-          ? "Unable to confirm session refresh. Check your connection and account status."
-          : "Unable to refresh security information. Please try again.",
+          ? "Unable to confirm session refresh."
+          : "Unable to refresh security information.",
       });
-
-      // AuthContext already handles feedback
-      // for authentication operation failures.
 
       if (!sessionOperation) {
         void feedback("error");
       }
-
     } finally {
-      operationLock.current = false;
+      operationLockRef.current = false;
 
-      if (mounted.current) {
+      if (mountedRef.current) {
         setOperation(null);
       }
     }
@@ -816,8 +1408,25 @@ export default function SecurityCenterPage() {
     return runRefresh("security");
   }
 
+  function handleClearDiagnostics() {
+    if (
+      !verified ||
+      busy ||
+      typeof auth.clearSessionDiagnostics !==
+        "function"
+    ) {
+      return;
+    }
+
+    auth.clearSessionDiagnostics();
+
+    setMessage(null);
+
+    void feedback("click");
+  }
+
   // ========================================
-  // 15. SECURITY FEATURE DIRECTORY
+  // 22. SECURITY MANAGEMENT DIRECTORY
   // ========================================
 
   const features = [
@@ -831,6 +1440,7 @@ export default function SecurityCenterPage() {
       status: "Management pending",
       color: warning,
     },
+
     {
       icon: Fingerprint,
       title: "Two-Factor Authentication",
@@ -840,18 +1450,22 @@ export default function SecurityCenterPage() {
       ready: CONFIG.mfaReady,
       status: mfaStatus,
       color:
-        mfaEnabled === true ? green : warning,
+        mfaEnabled === true
+          ? green
+          : warning,
     },
+
     {
       icon: Smartphone,
       title: "Devices & Sessions",
       description:
-        "Review current browser information and manage account sessions.",
+        "Review current browser information and manage authentication sessions.",
       href: "/profile/devices",
       ready: CONFIG.devicesReady,
       status: "Available",
       color: green,
     },
+
     {
       icon: Mail,
       title: "Account Recovery",
@@ -862,6 +1476,7 @@ export default function SecurityCenterPage() {
       status: "Management pending",
       color: warning,
     },
+
     {
       icon: ScanFace,
       title: "Biometric Protection",
@@ -872,6 +1487,7 @@ export default function SecurityCenterPage() {
       status: "Unavailable",
       color: warning,
     },
+
     {
       icon: History,
       title: "Security Activity",
@@ -885,46 +1501,61 @@ export default function SecurityCenterPage() {
   ];
 
   // ========================================
-  // 16. SECURITY RECOMMENDATIONS
+  // 23. SECURITY RECOMMENDATIONS
   // ========================================
 
   const checks = [
     {
       title: "Email verification",
-      description:
-        "Your registered email address is verified.",
-      completed: auth.emailVerified === true,
+
+      description: auth.emailVerified
+        ? "Your registered email address is verified."
+        : "Email verification is not confirmed.",
+
+      completed:
+        auth.emailVerified === true,
     },
+
     {
       title: "Two-factor authentication",
+
       description:
         mfaEnabled === true
           ? "An authenticator factor is enabled."
           : "Authenticator status could not be confirmed.",
-      completed: mfaEnabled === true,
+
+      completed:
+        mfaEnabled === true,
     },
+
     {
       title: "Session assurance",
+
       description:
         assurance === "AAL2"
           ? "The current session has MFA assurance."
           : "AAL2 assurance could not be confirmed.",
+
       completed:
         assurance === "AAL2" &&
         auth.mfaVerified === true,
     },
+
     {
       title: "Secure browser connection",
+
       description:
         secureConnection === true
           ? "HTTPS and secure browser context detected."
           : "Secure browser connection could not be confirmed.",
-      completed: secureConnection === true,
+
+      completed:
+        secureConnection === true,
     },
   ];
 
   // ========================================
-  // 17. LOADING SCREEN
+  // 24. AUTHENTICATION LOADING GATE
   // ========================================
 
   if (
@@ -964,10 +1595,22 @@ export default function SecurityCenterPage() {
   }
 
   // ========================================
-  // 18. PROTECTED ACCOUNT FALLBACK
+  // 25. UNVERIFIED ACCOUNT GATE
   // ========================================
 
   if (!verified) {
+    const verificationPath =
+      !auth.hasVerifiedIdentity
+        ? "/login"
+        : !auth.emailVerified
+          ? "/verify-email"
+          : auth.requiresMfa ||
+              !auth.mfaVerified
+            ? "/auth/mfa"
+            : auth.recoveryMode
+              ? "/reset-password"
+              : null;
+
     return (
       <main className="app-page mx-auto max-w-lg p-5">
         <section
@@ -985,13 +1628,42 @@ export default function SecurityCenterPage() {
           </h1>
 
           <p className="app-muted text-xs leading-relaxed">
-            A verified account session is required
+            A verified email and mandatory
+            authenticator session are required
             to access security information.
           </p>
 
+          {verificationPath ? (
+            <Link
+              href={verificationPath}
+              className="gold-button flex min-h-12 w-full items-center justify-center rounded-xl text-sm font-semibold"
+            >
+              Continue Verification
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled={
+                !auth.online ||
+                auth.isBusy ||
+                auth.isVerifying
+              }
+              onClick={() =>
+                void auth.synchronizeAuth({
+                  force: true,
+                })
+              }
+              className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold disabled:opacity-40"
+            >
+              <RefreshCw size={18} />
+
+              Retry Verification
+            </button>
+          )}
+
           <Link
             href="/profile"
-            className="gold-button flex min-h-12 items-center justify-center rounded-xl"
+            className="glass-button flex min-h-12 w-full items-center justify-center rounded-xl text-xs font-semibold"
           >
             Return to Profile
           </Link>
@@ -1001,60 +1673,63 @@ export default function SecurityCenterPage() {
   }
 
   // ========================================
-  // 19. PREMIUM SECURITY INTERFACE
+  // 26. MAIN USER INTERFACE
   // ========================================
 
   return (
     <MotionConfig
       reducedMotion={
-        animationsEnabled ? "user" : "always"
+        animationsEnabled
+          ? "user"
+          : "always"
       }
     >
-      <main className="app-page relative isolate min-h-[75vh] overflow-hidden px-4 pb-12 pt-5 sm:px-6">
-
-        {/* PREMIUM BACKGROUND */}
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-32 -top-32 size-[400px] rounded-full blur-[130px]"
-          style={{ background: `${gold}15` }}
-        />
-
+      <main className="app-page mx-auto w-full max-w-4xl px-4 pb-8 pt-4">
         <motion.div
           initial={
             animationsEnabled
-              ? { opacity: 0, y: 10 }
+              ? {
+                  opacity: 0,
+                  y: 8,
+                }
               : false
           }
-          animate={{ opacity: 1, y: 0 }}
-          transition={{
-            duration: animationsEnabled ? 0.3 : 0,
+          animate={{
+            opacity: 1,
+            y: 0,
           }}
-          className="relative mx-auto max-w-5xl space-y-7"
+          transition={{
+            duration:
+              animationsEnabled ? 0.25 : 0,
+          }}
+          className="space-y-5"
         >
+          {/* HEADER */}
 
-          {/* PAGE HEADER */}
+          <header className="flex items-center gap-3">
+            <Link
+              href="/profile"
+              aria-label="Return to profile"
+              className="icon-button flex size-11 shrink-0 items-center justify-center rounded-xl border"
+              style={{
+                color: gold,
+                borderColor: `${gold}30`,
+              }}
+              onClick={() =>
+                void feedback("navigation")
+              }
+            >
+              <ArrowLeft size={22} />
+            </Link>
 
-          <header className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <Link
-                href="/profile"
-                aria-label="Back to profile"
-                onClick={() => void feedback("navigation")}
-                className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl"
-              >
-                <ArrowLeft size={20} />
-              </Link>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl font-bold">
+                Security Center
+              </h1>
 
-              <div className="min-w-0">
-                <h1 className="text-xl font-bold sm:text-2xl">
-                  Security Center
-                </h1>
-
-                <p className="app-muted text-[11px]">
-                  Advanced Account Protection
-                </p>
-              </div>
+              <p className="app-muted mt-1 text-xs">
+                Advanced Account Protection
+              </p>
             </div>
 
             <button
@@ -1062,11 +1737,14 @@ export default function SecurityCenterPage() {
               aria-label="Refresh security information"
               disabled={!canRefreshSecurity}
               onClick={handleSecurityRefresh}
-              className="glass-button flex size-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
-              style={{ color: gold }}
+              className="icon-button flex size-11 shrink-0 items-center justify-center rounded-xl border disabled:opacity-40"
+              style={{
+                color: gold,
+                borderColor: `${gold}30`,
+              }}
             >
               <RefreshCw
-                size={19}
+                size={21}
                 className={
                   securityRefreshing
                     ? "motion-safe:animate-spin"
@@ -1079,151 +1757,127 @@ export default function SecurityCenterPage() {
           {/* NETWORK STATUS */}
 
           {!auth.online && (
-            <div
-              role="status"
-              className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4"
+            <Notice
+              icon={WifiOff}
+              gold={gold}
+              color={warning}
             >
-              <WifiOff
-                size={21}
-                style={{ color: warning }}
-              />
-
-              <p className="app-muted text-xs">
-                Network unavailable. Security information
-                may not be current.
-              </p>
-            </div>
+              Internet connection unavailable.
+              Authentication operations are disabled.
+            </Notice>
           )}
 
-          {/* OPERATION MESSAGE */}
+          {/* OPERATION FEEDBACK */}
 
-          {message && (
+          {message && !privacyMode && (
             <div
               role={
                 message.type === "error"
                   ? "alert"
                   : "status"
               }
-              className="flex items-start gap-3 rounded-2xl border p-4 text-xs leading-relaxed"
+              className="rounded-xl border p-4 text-xs leading-relaxed"
               style={{
                 color:
-                  message.type === "error"
-                    ? red
-                    : message.type === "success"
-                      ? green
+                  message.type === "success"
+                    ? green
+                    : message.type === "error"
+                      ? red
                       : warning,
+
                 borderColor: `${gold}30`,
+                background: `${gold}08`,
               }}
             >
-              {message.type === "success" ? (
-                <CheckCircle2
-                  size={19}
-                  className="shrink-0"
-                />
-              ) : (
-                <AlertCircle
-                  size={19}
-                  className="shrink-0"
-                />
-              )}
-
-              <p>{message.text}</p>
+              {message.text}
             </div>
           )}
 
-          {/* PREMIUM SECURITY ASSESSMENT */}
+          {/* SECURITY ASSESSMENT */}
 
           <section
-            className="relative overflow-hidden rounded-[30px] border p-5 sm:p-7"
-            style={{
-              ...cardStyle,
-              background: dark
-                ? "linear-gradient(145deg,#302719,#191a1d 60%,#101113)"
-                : "linear-gradient(145deg,#fff5dc,#ffffff 65%)",
-            }}
+            className="relative overflow-hidden rounded-[28px] border p-6"
+            style={cardStyle}
           >
             <div
-              className="absolute left-10 right-10 top-0 h-px"
+              className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full blur-3xl"
               style={{
-                background:
-                  "linear-gradient(90deg,transparent,#d4af37,transparent)",
+                background: `${gold}12`,
               }}
+              aria-hidden="true"
             />
 
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <div
-                  className="flex items-center gap-2"
-                  style={{ color: gold }}
-                >
-                  <ChartCandlestick size={20} />
-
-                  <span className="text-[10px] font-bold tracking-widest">
-                    SPL TRADEX PRO
-                  </span>
-                </div>
-
-                <ShieldCheck
-                  size={24}
-                  style={{ color: gold }}
-                />
-              </div>
+            <div className="relative space-y-5">
+              <p
+                className="text-center text-[10px] font-bold tracking-[0.25em]"
+                style={{ color: gold }}
+              >
+                SPL TRADEX PRO
+              </p>
 
               <div className="flex flex-col items-center gap-5 sm:flex-row">
                 <ScoreRing
                   score={score}
                   gold={gold}
                   dark={dark}
-                  animationsEnabled={animationsEnabled}
+                  animationsEnabled={
+                    animationsEnabled
+                  }
                 />
 
-                <div className="flex-1 space-y-3 text-center sm:text-left">
-                  <p
-                    className="text-[10px] font-semibold uppercase tracking-widest"
-                    style={{ color: gold }}
-                  >
+                <div className="min-w-0 flex-1 space-y-3 text-center sm:text-left">
+                  <h2 className="text-lg font-bold">
                     Account Security Assessment
-                  </p>
-
-                  <h2 className="text-xl font-bold capitalize">
-                    {securityLevel}
                   </h2>
+
+                  <Status
+                    value={securityLevel}
+                    color={
+                      score !== null &&
+                      score >= 80
+                        ? green
+                        : warning
+                    }
+                  />
 
                   <p className="app-muted text-xs leading-relaxed">
                     Review available authentication
-                    information and account protection
-                    recommendations.
+                    information and account
+                    protection recommendations.
                   </p>
 
                   <Status
                     value={
-                      security.loading
-                        ? "Loading assessment"
-                        : complete
-                          ? "Assessment available"
-                          : "Assessment incomplete"
+                      complete
+                        ? "Assessment available"
+                        : "Assessment incomplete"
                     }
-                    color={complete ? green : warning}
+                    color={
+                      complete
+                        ? green
+                        : warning
+                    }
                   />
                 </div>
               </div>
 
               <div
-                className="rounded-xl border p-3"
+                className="rounded-xl border px-4 py-2"
                 style={{
-                  background: `${gold}08`,
                   borderColor: `${gold}25`,
                 }}
               >
-                <p className="app-muted text-[11px]">
-                  Last security refresh
-                </p>
-
-                <p className="mt-2 text-xs font-semibold">
-                  {privacyMode
-                    ? "Hidden"
-                    : formatDate(security.lastRefreshAt)}
-                </p>
+                <InfoRow
+                  label="Last security refresh"
+                  value={
+                    privacyMode
+                      ? "Hidden"
+                      : formatDate(
+                          security.lastRefreshAt
+                        )
+                  }
+                  gold={gold}
+                />
               </div>
 
               <p className="app-muted text-[10px] leading-relaxed">
@@ -1236,19 +1890,22 @@ export default function SecurityCenterPage() {
 
           {/* SECURITY OVERVIEW */}
 
-          <section className="space-y-4">
-            <SectionTitle gold={gold}>
+          <section className="space-y-3">
+            <h2
+              className="text-xs font-semibold uppercase tracking-widest"
+              style={{ color: gold }}
+            >
               Security Overview
-            </SectionTitle>
+            </h2>
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3">
               <OverviewCard
                 icon={Mail}
                 title="Email verification"
                 value="Verified"
                 description="Registered email confirmed"
-                color={green}
                 gold={gold}
+                color={green}
                 cardStyle={cardStyle}
               />
 
@@ -1257,17 +1914,17 @@ export default function SecurityCenterPage() {
                 title="Two-factor authentication"
                 value={mfaStatus}
                 description="Authenticator protection"
+                gold={gold}
                 color={
                   mfaEnabled === true
                     ? green
                     : warning
                 }
-                gold={gold}
                 cardStyle={cardStyle}
               />
 
               <OverviewCard
-                icon={LockKeyhole}
+                icon={ShieldCheck}
                 title="Session assurance"
                 value={assurance}
                 description="Authentication assurance level"
@@ -1279,98 +1936,72 @@ export default function SecurityCenterPage() {
               <OverviewCard
                 icon={Globe}
                 title="Network status"
-                value={auth.online ? "Online" : "Offline"}
+                value={
+                  auth.online
+                    ? "Online"
+                    : "Offline"
+                }
                 description="Browser connectivity"
-                color={auth.online ? green : warning}
                 gold={gold}
+                color={
+                  auth.online
+                    ? green
+                    : warning
+                }
                 cardStyle={cardStyle}
               />
             </div>
           </section>
 
-          {/* ACTUAL SESSION MANAGEMENT */}
+          {/* SESSION SECURITY */}
 
           <section
-            className="relative space-y-5 overflow-hidden rounded-[28px] border p-5"
-            style={{
-              ...cardStyle,
-              background: dark
-                ? "linear-gradient(145deg,#292218,#191a1d 70%)"
-                : "linear-gradient(145deg,#fff7e3,#ffffff 70%)",
-            }}
+            className="space-y-5 rounded-[28px] border p-5"
+            style={cardStyle}
           >
-            <div className="flex items-start gap-4">
-              <div
-                className="flex size-14 shrink-0 items-center justify-center rounded-2xl border"
-                style={{
-                  background: `${gold}12`,
-                  borderColor: `${gold}30`,
-                  color: gold,
-                }}
-              >
-                <ShieldCheck size={29} />
-              </div>
+            <p
+              className="text-[10px] font-semibold uppercase tracking-widest"
+              style={{ color: gold }}
+            >
+              Authentication Protection
+            </p>
 
-              <div className="min-w-0 flex-1">
-                <SectionTitle gold={gold}>
-                  Authentication Protection
-                </SectionTitle>
-
-                <h2 className="mt-2 text-lg font-bold">
-                  Session Security
-                </h2>
-
-                <p className="app-muted mt-2 text-xs leading-relaxed">
-                  Manage your current authentication
-                  session and refresh account security.
-                </p>
-              </div>
-            </div>
+            <SectionTitle
+              icon={LockKeyhole}
+              title="Session Security"
+              description="Manage your authentication session and account security."
+              gold={gold}
+            />
 
             <div
-              className="space-y-4 rounded-2xl border p-4"
-              style={{ borderColor: `${gold}25` }}
+              className="rounded-2xl border px-4 py-2"
+              style={{
+                borderColor: `${gold}25`,
+              }}
             >
-              <div className="flex items-center justify-between gap-3">
-                <span className="app-muted text-xs">
-                  Authentication level
-                </span>
+              <InfoRow
+                label="Authentication level"
+                value={assurance}
+                gold={gold}
+                color={green}
+                badge
+              />
 
-                <Status
-                  value={assurance}
-                  color={green}
-                />
-              </div>
+              <InfoRow
+                label="Authenticator assurance"
+                value="Verified"
+                gold={gold}
+                color={green}
+                badge
+              />
 
-              <div className="flex items-center justify-between gap-3">
-                <span className="app-muted text-xs">
-                  Authenticator assurance
-                </span>
-
-                <Status
-                  value={
-                    auth.mfaVerified
-                      ? "Verified"
-                      : "Not confirmed"
-                  }
-                  color={
-                    auth.mfaVerified
-                      ? green
-                      : warning
-                  }
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <span className="app-muted text-xs">
-                  Account session
-                </span>
-
-                <Status
-                  value="Authenticated"
-                  color={green}
-                />
-              </div>
+              <InfoRow
+                label="Account session"
+                value="Authenticated"
+                gold={gold}
+                color={green}
+                badge
+              />
             </div>
 
             <SessionAction
@@ -1381,8 +2012,10 @@ export default function SecurityCenterPage() {
               disabled={!canRefreshSession}
               onClick={handleSessionRefresh}
               gold={gold}
-              primary={true}
-              animationsEnabled={animationsEnabled}
+              primary
+              animationsEnabled={
+                animationsEnabled
+              }
             />
 
             <SessionAction
@@ -1393,8 +2026,12 @@ export default function SecurityCenterPage() {
               disabled={!canRefreshSecurity}
               onClick={handleSecurityRefresh}
               gold={gold}
-              animationsEnabled={animationsEnabled}
+              animationsEnabled={
+                animationsEnabled
+              }
             />
+
+            {/* PROVIDER-LEVEL REFRESH RESULT */}
 
             <div
               className="flex items-start gap-3 rounded-xl border p-4"
@@ -1403,98 +2040,80 @@ export default function SecurityCenterPage() {
                 background: `${gold}08`,
               }}
             >
-              <Clock3
-                size={21}
+              <Timer
+                size={22}
                 className="shrink-0"
                 style={{ color: gold }}
               />
 
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="app-muted text-[11px]">
-                  Last confirmed manual session refresh
+                  Latest confirmed manual
+                  refresh operation
                 </p>
 
                 <p className="break-words text-xs font-semibold">
                   {privacyMode
                     ? "Hidden"
-                    : lastManualSessionRefresh
-                      ? formatDate(lastManualSessionRefresh)
-                      : "Not recorded on this page"}
+                    : lastConfirmedRefresh
+                      ? formatDate(
+                          lastConfirmedRefresh
+                        )
+                      : "No confirmed latest record"}
                 </p>
 
                 <p className="app-muted text-[10px] leading-relaxed">
-                  This is a local display timestamp,
-                  not a server audit record or
-                  Authenticator verification timestamp.
+                  This is a temporary operation
+                  completion timestamp, not a
+                  server audit record or a new
+                  Authenticator verification.
                 </p>
               </div>
             </div>
 
-            <div
-              className="flex items-start gap-3 rounded-xl border p-3"
-              style={{ borderColor: `${gold}25` }}
-            >
-              <AlertCircle
-                size={19}
-                className="shrink-0"
-                style={{ color: warning }}
-              />
+            {/* SESSION DIAGNOSTICS V1.4 */}
 
-              <p className="app-muted text-[11px] leading-relaxed">
-                Refreshing your session is not the
-                same as verifying a new Authenticator
-                code. The 24-hour MFA expiry policy
-                is not yet active.
-              </p>
-            </div>
+            <SessionDiagnostics
+              diagnostic={diagnostic}
+              enabled={diagnosticsEnabled}
+              privacyMode={privacyMode}
+              gold={gold}
+              green={green}
+              warning={warning}
+              red={red}
+              busy={busy}
+              onClear={
+                typeof auth.clearSessionDiagnostics ===
+                  "function"
+                  ? handleClearDiagnostics
+                  : undefined
+              }
+            />
+
+            <Notice
+              gold={gold}
+              color={warning}
+            >
+              Refreshing your session is not the
+              same as verifying a new Authenticator
+              code. The 24-hour MFA expiry policy
+              is not yet active.
+            </Notice>
           </section>
 
-          {/* DEVICES & SESSIONS */}
+          {/* DEVICES AND SESSIONS */}
 
           {CONFIG.devicesReady && (
             <section
-              className="relative space-y-5 overflow-hidden rounded-[28px] border p-5"
+              className="space-y-5 rounded-[28px] border p-5"
               style={cardStyle}
             >
-              <div className="flex items-start gap-4">
-                <motion.div
-                  initial={false}
-                  animate={
-                    animationsEnabled
-                      ? { y: [0, -3, 0] }
-                      : { y: 0 }
-                  }
-                  transition={{
-                    duration: 3,
-                    repeat: animationsEnabled
-                      ? Infinity
-                      : 0,
-                  }}
-                  className="flex size-16 shrink-0 items-center justify-center rounded-2xl border"
-                  style={{
-                    background: `${gold}12`,
-                    borderColor: `${gold}30`,
-                    color: gold,
-                  }}
-                >
-                  <Smartphone size={32} />
-                </motion.div>
-
-                <div className="min-w-0 flex-1">
-                  <SectionTitle gold={gold}>
-                    Device Management
-                  </SectionTitle>
-
-                  <h2 className="mt-2 text-lg font-bold">
-                    Devices & Sessions
-                  </h2>
-
-                  <p className="app-muted mt-2 text-xs leading-relaxed">
-                    Review your current browser and
-                    manage authentication sessions.
-                  </p>
-                </div>
-              </div>
+              <SectionTitle
+                icon={Smartphone}
+                title="Devices & Sessions"
+                description="Review your current browser and manage authentication sessions."
+                gold={gold}
+              />
 
               <div className="grid grid-cols-2 gap-3">
                 <OverviewCard
@@ -1517,64 +2136,61 @@ export default function SecurityCenterPage() {
               </div>
 
               <div
-                className="space-y-3 rounded-xl border p-4"
-                style={{ borderColor: `${gold}25` }}
+                className="rounded-xl border px-4 py-2"
+                style={{
+                  borderColor: `${gold}25`,
+                }}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="app-muted text-xs">
-                    Device category
-                  </span>
+                <InfoRow
+                  label="Device category"
+                  value={deviceType}
+                  gold={gold}
+                />
 
-                  <span className="text-right text-xs font-semibold">
-                    {deviceType}
-                  </span>
-                </div>
+                <InfoRow
+                  label="Current session"
+                  value="Authenticated"
+                  gold={gold}
+                  color={green}
+                  badge
+                />
 
-                <div className="flex items-center justify-between gap-3">
-                  <span className="app-muted text-xs">
-                    Current session
-                  </span>
-
-                  <Status
-                    value="Authenticated"
-                    color={green}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3">
-                  <span className="app-muted text-xs">
-                    Browser connection
-                  </span>
-
-                  <Status
-                    value={
-                      secureConnection === true
-                        ? "Secure HTTPS"
-                        : "Not confirmed"
-                    }
-                    color={
-                      secureConnection === true
-                        ? green
-                        : warning
-                    }
-                  />
-                </div>
+                <InfoRow
+                  label="Browser connection"
+                  value={
+                    secureConnection === true
+                      ? "Secure HTTPS"
+                      : "Not confirmed"
+                  }
+                  gold={gold}
+                  color={
+                    secureConnection === true
+                      ? green
+                      : warning
+                  }
+                  badge
+                />
               </div>
 
               <Link
                 href="/profile/devices"
-                onClick={() => void feedback("navigation")}
+                onClick={() =>
+                  void feedback("navigation")
+                }
                 className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold"
               >
                 <Smartphone size={18} />
+
                 Manage Devices & Sessions
+
                 <ChevronRight size={17} />
               </Link>
 
               <p className="app-muted text-[10px] leading-relaxed">
-                Device information is locally detected.
-                Verified device tracking and historical
-                device records require backend integration.
+                Device information is locally
+                detected. Verified device tracking
+                and historical device records
+                require backend integration.
               </p>
             </section>
           )}
@@ -1585,23 +2201,12 @@ export default function SecurityCenterPage() {
             className="space-y-5 rounded-3xl border p-5"
             style={cardStyle}
           >
-            <div className="flex items-start gap-3">
-              <ShieldCheck
-                size={26}
-                className="shrink-0"
-                style={{ color: gold }}
-              />
-
-              <div>
-                <h2 className="text-base font-bold">
-                  Security Recommendations
-                </h2>
-
-                <p className="app-muted mt-1 text-xs">
-                  Review available protection checks.
-                </p>
-              </div>
-            </div>
+            <SectionTitle
+              icon={ShieldCheck}
+              title="Security Recommendations"
+              description="Review available protection checks."
+              gold={gold}
+            />
 
             <div className="space-y-3">
               {checks.map((check) => (
@@ -1616,16 +2221,20 @@ export default function SecurityCenterPage() {
             </div>
           </section>
 
-          {/* SECURITY MANAGEMENT DIRECTORY */}
+          {/* SECURITY MANAGEMENT */}
 
           <section className="space-y-4">
             <div>
-              <SectionTitle gold={gold}>
+              <h2
+                className="text-xs font-semibold uppercase tracking-widest"
+                style={{ color: gold }}
+              >
                 Security Management
-              </SectionTitle>
+              </h2>
 
               <p className="app-muted mt-2 text-xs">
-                Manage account authentication and protection.
+                Manage account authentication
+                and protection.
               </p>
             </div>
 
@@ -1636,50 +2245,39 @@ export default function SecurityCenterPage() {
                   item={item}
                   gold={gold}
                   cardStyle={cardStyle}
-                  animationsEnabled={animationsEnabled}
+                  animationsEnabled={
+                    animationsEnabled
+                  }
                   feedback={feedback}
                 />
               ))}
             </div>
           </section>
 
-          {/* LOCAL SECURITY ACTIVITY */}
+          {/* RECENT SECURITY ACTIVITY */}
 
           <section
             className="space-y-5 rounded-3xl border p-5"
             style={cardStyle}
           >
-            <div className="flex items-start gap-3">
-              <div
-                className="flex size-11 shrink-0 items-center justify-center rounded-xl"
-                style={{
-                  background: `${gold}10`,
-                  color: gold,
-                }}
-              >
-                <Activity size={23} />
-              </div>
+            <SectionTitle
+              icon={Activity}
+              title="Recent Security Activity"
+              description="Local account security events."
+              gold={gold}
+            />
 
-              <div className="min-w-0 flex-1">
-                <h2 className="text-base font-bold">
-                  Recent Security Activity
-                </h2>
-
-                <p className="app-muted mt-1 text-xs">
-                  Local account security events.
-                </p>
-              </div>
-
-              <Status
-                value="Local only"
-                color={warning}
-              />
-            </div>
+            <Status
+              value="Local only"
+              color={warning}
+            />
 
             {privacyMode ? (
               <div
                 className="space-y-3 rounded-2xl border p-6 text-center"
-                style={{ borderColor: `${gold}25` }}
+                style={{
+                  borderColor: `${gold}25`,
+                }}
               >
                 <EyeOff
                   size={32}
@@ -1698,7 +2296,9 @@ export default function SecurityCenterPage() {
             ) : visibleEvents.length === 0 ? (
               <div
                 className="space-y-3 rounded-2xl border p-6 text-center"
-                style={{ borderColor: `${gold}25` }}
+                style={{
+                  borderColor: `${gold}25`,
+                }}
               >
                 <History
                   size={32}
@@ -1717,73 +2317,87 @@ export default function SecurityCenterPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {visibleEvents.map((event, index) => {
-                  const eventColor =
-                    event.severity === "critical" ||
-                    event.severity === "error"
-                      ? red
-                      : event.severity === "warning"
-                        ? warning
-                        : gold;
+                {visibleEvents.map(
+                  (event, index) => {
+                    const eventColor =
+                      event.severity === "critical" ||
+                      event.severity === "error"
+                        ? red
+                        : event.severity === "warning"
+                          ? warning
+                          : gold;
 
-                  return (
-                    <div
-                      key={event.id || `event-${index}`}
-                      className="flex items-start gap-3 rounded-xl border p-3"
-                      style={{
-                        borderColor: `${gold}20`,
-                      }}
-                    >
-                      <Activity
-                        size={19}
-                        className="mt-1 shrink-0"
-                        style={{ color: eventColor }}
-                      />
-
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <p className="break-words text-xs font-semibold">
-                          {event.masked
-                            ? "Protected security event"
-                            : event.title || "Security event"}
-                        </p>
-
-                        <p className="app-muted text-[10px]">
-                          {formatDate(event.createdAt)}
-                        </p>
-
-                        <Status
-                          value="Local · Unverified"
-                          color={warning}
+                    return (
+                      <div
+                        key={
+                          event.id ||
+                          `event-${index}`
+                        }
+                        className="flex items-start gap-3 rounded-xl border p-3"
+                        style={{
+                          borderColor: `${gold}20`,
+                        }}
+                      >
+                        <Activity
+                          size={19}
+                          className="mt-1 shrink-0"
+                          style={{
+                            color: eventColor,
+                          }}
                         />
+
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <p className="break-words text-xs font-semibold">
+                            {event.masked
+                              ? "Protected security event"
+                              : event.title ||
+                                "Security event"}
+                          </p>
+
+                          <p className="app-muted text-[10px]">
+                            {formatDate(
+                              event.createdAt
+                            )}
+                          </p>
+
+                          <Status
+                            value="Local · Unverified"
+                            color={warning}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  }
+                )}
               </div>
             )}
 
-            {!privacyMode && events.length > 5 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAllEvents((current) => !current);
-                  void feedback("click");
-                }}
-                className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
-                style={{ color: gold }}
-              >
-                <History size={17} />
+            {!privacyMode &&
+              events.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAllEvents(
+                      (current) => !current
+                    );
 
-                {showAllEvents
-                  ? "Show less"
-                  : "Show more local activity"}
-              </button>
-            )}
+                    void feedback("click");
+                  }}
+                  className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
+                  style={{ color: gold }}
+                >
+                  <History size={17} />
+
+                  {showAllEvents
+                    ? "Show less"
+                    : "Show more local activity"}
+                </button>
+              )}
 
             <p className="app-muted text-[10px] leading-relaxed">
-              Local events are not verified server audit
-              records. They may be incomplete or lost
-              when the local session ends.
+              Local events are not verified server
+              audit records. They may be incomplete
+              or lost when the local session ends.
             </p>
           </section>
 
@@ -1813,9 +2427,9 @@ export default function SecurityCenterPage() {
                   Privacy Protection
                 </h2>
 
-                <p className="app-muted mt-1 text-xs">
-                  Hide device details, timestamps
-                  and local security activity.
+                <p className="app-muted mt-1 text-xs leading-relaxed">
+                  Hide device details, timestamps,
+                  diagnostics and local activity.
                 </p>
               </div>
 
@@ -1826,12 +2440,15 @@ export default function SecurityCenterPage() {
                 aria-checked={privacyMode}
                 onClick={() => {
                   togglePrivacyMode();
+
                   void feedback("click");
                 }}
                 className="relative h-7 w-12 shrink-0 rounded-full transition-colors"
                 style={{
                   background:
-                    privacyMode ? gold : "#71717a",
+                    privacyMode
+                      ? gold
+                      : "#71717a",
                 }}
               >
                 <motion.span
@@ -1841,7 +2458,9 @@ export default function SecurityCenterPage() {
                   }}
                   transition={{
                     duration:
-                      animationsEnabled ? 0.2 : 0,
+                      animationsEnabled
+                        ? 0.2
+                        : 0,
                   }}
                   className="absolute left-0 top-1 size-5 rounded-full bg-white shadow"
                 />
@@ -1849,7 +2468,73 @@ export default function SecurityCenterPage() {
             </div>
           </section>
 
-          {/* SECURITY REFRESH BUTTON */}
+          {/* SECURITY IMPLEMENTATION STATUS */}
+
+          <section
+            className="space-y-4 rounded-3xl border p-5"
+            style={cardStyle}
+          >
+            <SectionTitle
+              icon={Server}
+              title="Security Infrastructure"
+              description="Current security capabilities and implementation limits."
+              gold={gold}
+            />
+
+            <div
+              className="rounded-xl border px-4 py-2"
+              style={{
+                borderColor: `${gold}25`,
+              }}
+            >
+              <InfoRow
+                label="Mandatory authenticator"
+                value="Enabled"
+                color={green}
+                gold={gold}
+              />
+
+              <InfoRow
+                label="Session diagnostics"
+                value={
+                  diagnosticsEnabled
+                    ? "Available"
+                    : "Unavailable"
+                }
+                gold={gold}
+              />
+
+              <InfoRow
+                label="24-hour MFA expiry"
+                value="Not active"
+                color={warning}
+                gold={gold}
+              />
+
+              <InfoRow
+                label="Withdrawal MFA"
+                value="Not implemented"
+                color={warning}
+                gold={gold}
+              />
+
+              <InfoRow
+                label="Verified device history"
+                value="Pending"
+                color={warning}
+                gold={gold}
+              />
+
+              <InfoRow
+                label="Verified server audit"
+                value="Not available here"
+                color={warning}
+                gold={gold}
+              />
+            </div>
+          </section>
+
+          {/* SECURITY REFRESH */}
 
           <button
             type="button"
@@ -1874,46 +2559,39 @@ export default function SecurityCenterPage() {
 
           {/* ACCOUNT PROTECTION NOTICE */}
 
-          <div
-            className="flex items-start gap-3 rounded-2xl border p-4"
-            style={{
-              background: `${gold}08`,
-              borderColor: `${gold}25`,
-            }}
+          <Notice
+            icon={ShieldAlert}
+            gold={gold}
           >
-            <ShieldAlert
-              size={23}
-              className="shrink-0"
-              style={{ color: gold }}
-            />
+            <h3 className="mb-2 text-sm font-semibold">
+              Protect Your Account
+            </h3>
 
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">
-                Protect Your Account
-              </h3>
+            <p>
+              Never share your password,
+              verification codes, recovery
+              credentials or authentication tokens.
+            </p>
 
-              <p className="app-muted text-xs leading-relaxed">
-                Never share your password, verification
-                codes, recovery credentials or
-                authentication tokens.
-              </p>
+            <p className="mt-2">
+              Verified security audits, individual
+              device tracking and financial
+              authorization require additional
+              backend protection.
+            </p>
+          </Notice>
 
-              <p className="app-muted text-[11px] leading-relaxed">
-                Verified security audits, individual
-                device tracking and financial authorization
-                require additional backend protection.
-              </p>
-            </div>
-          </div>
-
-          {/* RETURN BUTTON */}
+          {/* RETURN TO PROFILE */}
 
           <Link
             href="/profile"
-            onClick={() => void feedback("navigation")}
+            onClick={() =>
+              void feedback("navigation")
+            }
             className="gold-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold"
           >
             <ArrowLeft size={18} />
+
             Return to Profile
           </Link>
 
@@ -1949,5 +2627,5 @@ export default function SecurityCenterPage() {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED SECURITY CENTER V1.3
+// SECURITY CENTER V1.4
 // ==========================================
