@@ -2,10 +2,11 @@
 // ==========================================
 // SPL TRADEX PRO
 // ADVANCED GLOBAL APPLICATION LAYOUT
-// VERSION 10.0
+// CUSTOMER & PARTNER INTEGRATION
+// VERSION 11.0
 // ==========================================
 
-import AppShell from "@/components/AppShell";
+import RootShell from "@/components/RootShell";
 
 import {
   AppPreferencesProvider,
@@ -53,14 +54,11 @@ import {
 
 import "./globals.css";
 
-// ==========================================
-// 01. GLOBAL APPLICATION METADATA
-// ==========================================
+// GLOBAL APPLICATION METADATA
 
 export const metadata = {
   title: {
     default: "SPL Tradex Pro",
-
     template: "%s | SPL Tradex Pro",
   },
 
@@ -94,110 +92,42 @@ export const metadata = {
 
   appleWebApp: {
     capable: true,
-
     title: "SPL Tradex Pro",
-
     statusBarStyle: "default",
   },
 
   formatDetection: {
     telephone: false,
-
     email: false,
-
     address: false,
   },
 
-  // Development environment.
-  // Search engine indexing is disabled.
-  // This is not an access-control mechanism.
-
   robots: {
     index: false,
-
     follow: false,
   },
 };
 
-// ==========================================
-// 02. ADVANCED VIEWPORT CONFIGURATION
-// ==========================================
+// GLOBAL VIEWPORT CONFIGURATION
 
 export const viewport = {
   width: "device-width",
-
   initialScale: 1,
-
   viewportFit: "cover",
-
   themeColor: "#08090b",
-
   colorScheme: "dark light",
 };
 
-// ==========================================
-// 03. GLOBAL APPLICATION PROVIDERS
+// GLOBAL APPLICATION PROVIDERS
 //
-// Provider dependency hierarchy:
+// Preserve existing provider dependency order.
+// Customer and Partner interfaces share
+// authentication and application preferences.
 //
-// AppPreferencesProvider
-//   AuthProvider
-//     ApiProvider
-//       ProfileProvider
-//         CurrencyProvider
-//           MarketProvider
-//             WalletProvider
-//               TradingProvider
-//                 PortfolioProvider
-//                   NotificationProvider
-//                     SecurityProvider
-//
-// Application preferences:
-// Theme, currency, sound and animations.
-//
-// Authentication:
-// Supabase identity and session management.
-//
-// API communication:
-// Centralized requests, cancellation,
-// health monitoring and latency diagnostics.
-//
-// Profile management:
-// Verified authentication profile,
-// personal information forms,
-// temporary avatar previews,
-// privacy and account preferences.
-//
-// Currency:
-// Global display currency conversion.
-//
-// Market data:
-// Sample crypto and forex data.
-//
-// Financial operations:
-// Demo wallet and paper trading only.
-//
-// Portfolio:
-// Paper account financial analytics.
-//
-// Notifications:
-// Foreground-only local monitoring.
-//
-// Security:
-// MFA and account security management.
-//
-// Database profile synchronization,
-// permanent avatar storage, KYC,
-// real financial operations and admin
-// authorization remain disabled.
-//
-// Provider integration does not activate
-// real financial transactions.
-// ==========================================
+// Administrative authorization remains
+// independently enforced on the server.
 
-function GlobalProviders({
-  children,
-}) {
+function GlobalProviders({ children }) {
   return (
     <AppPreferencesProvider>
       <AuthProvider>
@@ -225,22 +155,18 @@ function GlobalProviders({
   );
 }
 
-// ==========================================
-// 04. GLOBAL APPLICATION ROOT
+// GLOBAL APPLICATION ROOT
 //
-// Keep this file as a Server Component.
+// RootShell selects the appropriate interface:
 //
-// Individual client providers manage
-// browser-side application state.
+// Customer routes:
+// Existing AppShell V5.
 //
-// Metadata and viewport remain server-side.
+// Partner routes:
+// Independent Partner RootShell.
 //
-// AppShell receives access to every
-// global provider through React Context.
-//
-// All future individual application
-// pages inherit the global providers.
-// ==========================================
+// This layout does not grant administrative
+// privileges or enable financial operations.
 
 export default function RootLayout({
   children,
@@ -252,9 +178,9 @@ export default function RootLayout({
     >
       <body>
         <GlobalProviders>
-          <AppShell>
+          <RootShell>
             {children}
-          </AppShell>
+          </RootShell>
         </GlobalProviders>
       </body>
     </html>
@@ -263,5 +189,5 @@ export default function RootLayout({
 
 // ==========================================
 // END — SPL TRADEX PRO
-// ADVANCED GLOBAL FINANCIAL LAYOUT V10
+// ADVANCED GLOBAL APPLICATION LAYOUT V11.0
 // ==========================================
