@@ -1,7 +1,12 @@
 
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+} from "react";
+
 import Link from "next/link";
 import { motion } from "motion/react";
 
@@ -27,12 +32,23 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
+
 import {
   useAppPreferences,
 } from "@/context/AppPreferencesContext";
 
+import {
+  PARTNER_RETURN_CONFIG,
+  readPartnerReturnPath,
+  partnerVerificationPath,
+} from "@/lib/partner/return-path";
+
+// ==========================================
 // SPL TRADEX PRO
-// PREMIUM PARTNER LOGIN V1.0
+// PREMIUM PARTNER LOGIN
+// VERSION 1.1
+// SECURE RETURN PATH INTEGRATION
+// ==========================================
 
 export default function PartnerLoginPage() {
   const auth = useAuth();
@@ -45,28 +61,79 @@ export default function PartnerLoginPage() {
     feedback,
   } = useAppPreferences();
 
+  // ========================================
+  // 01. LOGIN STATE
+  // ========================================
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
 
+  const [navigationReady, setNavigationReady] =
+    useState(false);
+
+  const [returnPath, setReturnPath] = useState(
+    PARTNER_RETURN_CONFIG.fallback
+  );
+
   const operationLock = useRef(false);
   const mounted = useRef(false);
+
+  // ========================================
+  // 02. SECURE NAVIGATION INITIALIZATION
+  // ========================================
 
   useEffect(() => {
     mounted.current = true;
 
+    function synchronizeReturnPath() {
+      const validatedPath = readPartnerReturnPath(
+        window.location.search
+      );
+
+      setReturnPath(
+        validatedPath ??
+          PARTNER_RETURN_CONFIG.fallback
+      );
+
+      setNavigationReady(true);
+    }
+
+    synchronizeReturnPath();
+
+    window.addEventListener(
+      "popstate",
+      synchronizeReturnPath
+    );
+
     return () => {
       mounted.current = false;
+
+      window.removeEventListener(
+        "popstate",
+        synchronizeReturnPath
+      );
     };
   }, []);
 
+  // ========================================
+  // 03. PREMIUM THEME
+  // ========================================
+
   const dark = preferences.theme !== "light";
 
-  const gold = dark ? "#EFC872" : "#94651D";
+  const gold = dark
+    ? "#EFC872"
+    : "#94651D";
+
+  // ========================================
+  // 04. AUTHENTICATION STATUS
+  // ========================================
 
   const busy = Boolean(
+    !navigationReady ||
     submitting ||
     !auth.ready ||
     auth.isInitializing ||
@@ -97,6 +164,23 @@ export default function PartnerLoginPage() {
         ? "/auth/mfa"
         : null;
 
+  // ========================================
+  // 05. SECURE VERIFICATION DESTINATION
+  // ========================================
+
+  const returnQuery = new URLSearchParams({
+    next: returnPath,
+  }).toString();
+
+  const verificationHref = verificationPath
+    ? verificationPath === "/reset-password"
+      ? "/reset-password"
+      : partnerVerificationPath(
+          verificationPath,
+          returnQuery
+        )
+    : null;
+
   const formDisabled = Boolean(
     busy ||
     !auth.configured ||
@@ -104,18 +188,31 @@ export default function PartnerLoginPage() {
     identityVerified
   );
 
+  // ========================================
+  // 06. OPTIONAL SOUND FEEDBACK
+  // ========================================
+
   function playFeedback(event) {
     try {
-      void feedback(event);
+      void Promise.resolve(
+        feedback(event)
+      ).catch(() => {});
     } catch {
-      // Feedback is optional.
+      // Feedback must never interrupt authentication.
     }
   }
+
+  // ========================================
+  // 07. SECURE LOGIN
+  // ========================================
 
   async function handleLogin(event) {
     event.preventDefault();
 
-    if (operationLock.current || formDisabled) {
+    if (
+      operationLock.current ||
+      formDisabled
+    ) {
       return;
     }
 
@@ -133,11 +230,13 @@ export default function PartnerLoginPage() {
       setMessage(
         "Enter a valid email address and password."
       );
+
       playFeedback("error");
       return;
     }
 
     operationLock.current = true;
+
     setSubmitting(true);
     setVisible(false);
 
@@ -163,9 +262,11 @@ export default function PartnerLoginPage() {
     } catch {
       if (mounted.current) {
         setPassword("");
+
         setMessage(
           "Authentication is temporarily unavailable."
         );
+
         playFeedback("error");
       }
     } finally {
@@ -177,10 +278,20 @@ export default function PartnerLoginPage() {
     }
   }
 
+  // ========================================
+  // 08. SECURE ACCOUNT SWITCH
+  // ========================================
+
   async function handleLogout() {
-    if (operationLock.current || busy) return;
+    if (
+      operationLock.current ||
+      busy
+    ) {
+      return;
+    }
 
     operationLock.current = true;
+
     setSubmitting(true);
     setMessage("");
 
@@ -200,7 +311,9 @@ export default function PartnerLoginPage() {
       }
     } catch {
       if (mounted.current) {
-        setMessage("Unable to sign out. Please retry.");
+        setMessage(
+          "Unable to sign out. Please retry."
+        );
       }
     } finally {
       operationLock.current = false;
@@ -211,10 +324,20 @@ export default function PartnerLoginPage() {
     }
   }
 
+  // ========================================
+  // 09. SESSION VERIFICATION RETRY
+  // ========================================
+
   async function retryVerification() {
-    if (operationLock.current || busy) return;
+    if (
+      operationLock.current ||
+      busy
+    ) {
+      return;
+    }
 
     operationLock.current = true;
+
     setSubmitting(true);
     setMessage("");
 
@@ -223,14 +346,19 @@ export default function PartnerLoginPage() {
         force: true,
       });
 
-      if (mounted.current && !result?.success) {
+      if (
+        mounted.current &&
+        !result?.success
+      ) {
         setMessage(
           "Session verification could not be completed."
         );
       }
     } catch {
       if (mounted.current) {
-        setMessage("Please retry session verification.");
+        setMessage(
+          "Please retry session verification."
+        );
       }
     } finally {
       operationLock.current = false;
@@ -240,6 +368,10 @@ export default function PartnerLoginPage() {
       }
     }
   }
+
+  // ========================================
+  // 10. LIQUID GLASS DESIGN
+  // ========================================
 
   const panelStyle = {
     background: dark
@@ -255,11 +387,18 @@ export default function PartnerLoginPage() {
       : "0 25px 70px rgba(95,71,32,.12)",
   };
 
+  // ========================================
+  // 11. MAIN PARTNER LOGIN INTERFACE
+  // ========================================
+
   return (
     <main
       className="relative min-h-dvh overflow-hidden"
       style={{
-        background: dark ? "#08090b" : "#f7f8fa",
+        background: dark
+          ? "#08090b"
+          : "#f7f8fa",
+
         color: "var(--app-text)",
       }}
     >
@@ -281,6 +420,7 @@ export default function PartnerLoginPage() {
         style={{
           backgroundImage:
             "linear-gradient(currentColor 1px,transparent 1px),linear-gradient(90deg,currentColor 1px,transparent 1px)",
+
           backgroundSize: "44px 44px",
         }}
       />
@@ -292,6 +432,7 @@ export default function PartnerLoginPage() {
         <header className="flex items-center justify-between gap-3">
 
           <div className="flex items-center gap-3">
+
             <div
               className="flex size-12 shrink-0 items-center justify-center rounded-2xl border"
               style={{
@@ -315,9 +456,13 @@ export default function PartnerLoginPage() {
                 PARTNER PORTAL
               </p>
             </div>
+
           </div>
 
+          {/* THEME AND SOUND CONTROLS */}
+
           <div className="flex gap-2">
+
             <button
               type="button"
               aria-label="Switch theme"
@@ -328,13 +473,17 @@ export default function PartnerLoginPage() {
               }}
               style={{ color: gold }}
             >
-              {dark ? <Sun size={19} /> : <Moon size={19} />}
+              {dark
+                ? <Sun size={19} />
+                : <Moon size={19} />}
             </button>
 
             <button
               type="button"
               aria-label="Toggle sound"
-              aria-pressed={Boolean(preferences.sound)}
+              aria-pressed={Boolean(
+                preferences.sound
+              )}
               className="glass-button flex size-11 items-center justify-center rounded-xl"
               onClick={() => {
                 setSound(!preferences.sound);
@@ -345,7 +494,9 @@ export default function PartnerLoginPage() {
                 ? <Volume2 size={19} />
                 : <VolumeX size={19} />}
             </button>
+
           </div>
+
         </header>
 
         {/* MAIN AUTHENTICATION AREA */}
@@ -360,10 +511,18 @@ export default function PartnerLoginPage() {
                 ? { opacity: 0, y: 16 }
                 : false
             }
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+            }}
+            transition={{
+              duration: animationsEnabled
+                ? 0.45
+                : 0,
+            }}
             className="hidden space-y-8 lg:block"
           >
+
             <div
               className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium"
               style={{
@@ -373,12 +532,14 @@ export default function PartnerLoginPage() {
               }}
             >
               <Shield size={14} />
+
               RESTRICTED ADMINISTRATIVE ACCESS
             </div>
 
             <h1 className="text-6xl font-semibold leading-[1.12] tracking-tight">
               Executive
               <br />
+
               <span style={{ color: gold }}>
                 Control Center.
               </span>
@@ -391,6 +552,7 @@ export default function PartnerLoginPage() {
             </p>
 
             <div className="grid max-w-lg grid-cols-2 gap-4">
+
               {[
                 {
                   icon: Fingerprint,
@@ -424,6 +586,7 @@ export default function PartnerLoginPage() {
                       background: `${gold}06`,
                     }}
                   >
+
                     <Icon
                       size={23}
                       style={{ color: gold }}
@@ -436,10 +599,13 @@ export default function PartnerLoginPage() {
                     <p className="app-muted mt-1 text-xs">
                       {item.text}
                     </p>
+
                   </div>
                 );
               })}
+
             </div>
+
           </motion.section>
 
           {/* LIQUID GLASS LOGIN CARD */}
@@ -450,11 +616,19 @@ export default function PartnerLoginPage() {
                 ? { opacity: 0, y: 18 }
                 : false
             }
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+            }}
+            transition={{
+              duration: animationsEnabled
+                ? 0.4
+                : 0,
+            }}
             className="mx-auto w-full max-w-[470px] rounded-[30px] border p-6 backdrop-blur-xl sm:p-9"
             style={panelStyle}
           >
+
             <div
               className="mx-auto flex size-20 items-center justify-center rounded-[24px] border"
               style={{
@@ -468,6 +642,7 @@ export default function PartnerLoginPage() {
             </div>
 
             <div className="mb-8 mt-6 text-center">
+
               <p
                 className="text-[10px] font-semibold tracking-[.3em]"
                 style={{ color: gold }}
@@ -481,25 +656,35 @@ export default function PartnerLoginPage() {
 
               <p className="app-muted mt-3 text-sm leading-6">
                 Sign in using your registered account.
-                Administrative permissions are verified separately.
+                Administrative permissions are
+                verified separately.
               </p>
+
             </div>
+
+            {/* ERROR MESSAGE */}
 
             {message && (
               <div
                 role="alert"
                 className="mb-5 flex gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm"
-                style={{ color: "var(--app-fall)" }}
+                style={{
+                  color: "var(--app-fall)",
+                }}
               >
                 <AlertCircle
                   size={18}
                   className="shrink-0"
                 />
+
                 {message}
               </div>
             )}
 
+            {/* AUTHENTICATION LOADING */}
+
             {busy ? (
+
               <div
                 role="status"
                 className="space-y-4 py-8 text-center"
@@ -516,7 +701,11 @@ export default function PartnerLoginPage() {
               </div>
 
             ) : !auth.configured || !auth.online ? (
+
+              /* SERVICE UNAVAILABLE */
+
               <div className="space-y-4 text-center">
+
                 <AlertCircle
                   className="mx-auto"
                   style={{ color: gold }}
@@ -534,9 +723,13 @@ export default function PartnerLoginPage() {
                 >
                   Retry verification
                 </button>
+
               </div>
 
             ) : identityVerified ? (
+
+              /* VERIFIED ACCOUNT SESSION */
+
               <div className="space-y-4">
 
                 <div
@@ -546,6 +739,7 @@ export default function PartnerLoginPage() {
                     background: `${gold}08`,
                   }}
                 >
+
                   <p
                     className="text-xs font-semibold"
                     style={{ color: gold }}
@@ -556,32 +750,53 @@ export default function PartnerLoginPage() {
                   <p className="mt-2 break-all text-sm">
                     {preferences.privacyMode
                       ? "••••••••"
-                      : auth.user?.email || "Verified account"}
+                      : auth.user?.email ||
+                        "Verified account"}
                   </p>
 
                   <p className="app-muted mt-2 text-xs leading-5">
-                    Partner authorization must still be
-                    confirmed by the server.
+                    Partner authorization must still
+                    be confirmed by the server.
                   </p>
+
                 </div>
 
-                {verificationPath ? (
+                {/* SECURE VERIFICATION NAVIGATION */}
+
+                {verificationHref ? (
+
                   <Link
-                    href={`${verificationPath}?next=%2Fpartner%2Fdashboard`}
+                    href={verificationHref}
+                    prefetch={false}
                     className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-xl text-sm font-semibold"
                   >
                     Complete account verification
+
                     <ArrowRight size={18} />
                   </Link>
+
                 ) : accountReady ? (
+
+                  /*
+                   * Full navigation ensures the
+                   * protected destination receives
+                   * a fresh server request.
+                   *
+                   * Client-side identity is not
+                   * administrative authorization.
+                   */
+
                   <a
-                    href="/partner/dashboard"
+                    href={returnPath}
                     className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-xl text-sm font-semibold"
                   >
                     Continue to Partner Portal
+
                     <ArrowRight size={18} />
                   </a>
+
                 ) : (
+
                   <button
                     type="button"
                     onClick={retryVerification}
@@ -589,7 +804,10 @@ export default function PartnerLoginPage() {
                   >
                     Verify account session
                   </button>
+
                 )}
+
+                {/* SWITCH ACCOUNT */}
 
                 <button
                   type="button"
@@ -597,16 +815,25 @@ export default function PartnerLoginPage() {
                   className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm"
                 >
                   <LogOut size={17} />
+
                   Use another account
                 </button>
+
               </div>
 
             ) : (
+
+              /* SECURE LOGIN FORM */
+
               <form
                 onSubmit={handleLogin}
                 className="space-y-5"
               >
+
+                {/* EMAIL FIELD */}
+
                 <div>
+
                   <label
                     htmlFor="partner-email"
                     className="app-label mb-2 block text-xs font-semibold"
@@ -615,6 +842,7 @@ export default function PartnerLoginPage() {
                   </label>
 
                   <div className="relative">
+
                     <Mail
                       size={18}
                       className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2"
@@ -638,10 +866,15 @@ export default function PartnerLoginPage() {
                       placeholder="Enter registered email"
                       className="app-input min-h-14 w-full rounded-xl pl-12 pr-4"
                     />
+
                   </div>
+
                 </div>
 
+                {/* PASSWORD FIELD */}
+
                 <div>
+
                   <label
                     htmlFor="partner-password"
                     className="app-label mb-2 block text-xs font-semibold"
@@ -650,6 +883,7 @@ export default function PartnerLoginPage() {
                   </label>
 
                   <div className="relative">
+
                     <LockKeyhole
                       size={18}
                       className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2"
@@ -659,13 +893,19 @@ export default function PartnerLoginPage() {
                     <input
                       id="partner-password"
                       name="password"
-                      type={visible ? "text" : "password"}
+                      type={
+                        visible
+                          ? "text"
+                          : "password"
+                      }
                       autoComplete="current-password"
                       required
                       disabled={formDisabled}
                       value={password}
                       onChange={(event) =>
-                        setPassword(event.target.value)
+                        setPassword(
+                          event.target.value
+                        )
                       }
                       placeholder="Enter your password"
                       className="app-input min-h-14 w-full rounded-xl pl-12 pr-12"
@@ -673,13 +913,17 @@ export default function PartnerLoginPage() {
 
                     <button
                       type="button"
+                      disabled={formDisabled}
                       aria-label={
                         visible
                           ? "Hide password"
                           : "Show password"
                       }
                       onClick={() => {
-                        setVisible((value) => !value);
+                        setVisible(
+                          (value) => !value
+                        );
+
                         playFeedback("click");
                       }}
                       className="absolute right-3 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg"
@@ -689,29 +933,40 @@ export default function PartnerLoginPage() {
                         ? <EyeOff size={19} />
                         : <Eye size={19} />}
                     </button>
+
                   </div>
+
                 </div>
+
+                {/* SECURE SIGN IN BUTTON */}
 
                 <motion.button
                   type="submit"
                   disabled={formDisabled}
                   whileTap={
-                    animationsEnabled && !formDisabled
+                    animationsEnabled &&
+                    !formDisabled
                       ? { scale: 0.98 }
                       : undefined
                   }
                   className="gold-button flex min-h-14 w-full items-center justify-center gap-3 rounded-xl font-semibold disabled:opacity-50"
                 >
+
                   <ShieldCheck size={19} />
+
                   Secure Sign In
+
                   <ArrowRight size={18} />
+
                 </motion.button>
 
                 <p className="app-muted text-center text-xs leading-6">
                   Contact your authorized administrator
                   for account recovery assistance.
                 </p>
+
               </form>
+
             )}
 
             {/* SECURITY NOTICE */}
@@ -723,6 +978,7 @@ export default function PartnerLoginPage() {
                 background: `${gold}07`,
               }}
             >
+
               <ShieldCheck
                 size={21}
                 className="shrink-0"
@@ -730,6 +986,7 @@ export default function PartnerLoginPage() {
               />
 
               <div>
+
                 <p className="text-xs font-semibold">
                   Protected administrative workspace
                 </p>
@@ -739,8 +996,12 @@ export default function PartnerLoginPage() {
                   database-assigned Partner permissions
                   are required.
                 </p>
+
               </div>
+
             </div>
+
+            {/* RETURN TO CUSTOMER LOGIN */}
 
             <Link
               href="/login"
@@ -748,34 +1009,51 @@ export default function PartnerLoginPage() {
               style={{ color: gold }}
             >
               <ArrowLeft size={14} />
+
               Return to customer login
             </Link>
 
           </motion.section>
+
         </div>
 
         {/* PREMIUM FOOTER */}
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t py-5 text-[11px] app-muted"
-          style={{ borderColor: `${gold}20` }}
+        <footer
+          className="flex flex-wrap items-center justify-between gap-3 border-t py-5 text-[11px] app-muted"
+          style={{
+            borderColor: `${gold}20`,
+          }}
         >
+
           <span>
             © {new Date().getFullYear()} SPL Tradex Pro
           </span>
 
           <span className="flex items-center gap-2">
-            <ShieldCheck size={14} style={{ color: gold }} />
-            Partner Authentication V1.0
+
+            <ShieldCheck
+              size={14}
+              style={{ color: gold }}
+            />
+
+            Partner Authentication V1.1
+
           </span>
 
           <Link href="/privacy">
             Privacy Policy
           </Link>
+
         </footer>
 
       </div>
+
     </main>
   );
 }
 
-// END — PREMIUM PARTNER LOGIN V1.0
+// ==========================================
+// END — PREMIUM PARTNER LOGIN V1.1
+// SPL TRADEX PRO
+// ==========================================
