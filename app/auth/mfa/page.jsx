@@ -4,8 +4,9 @@
 // ==========================================
 // SPL TRADEX PRO
 // PREMIUM AUTHENTICATOR SECURITY CENTER
-// VERSION 2.1
+// VERSION 2.2
 // MANDATORY SUPABASE TOTP
+// SECURE PARTNER RETURN PATH INTEGRATION
 // ==========================================
 
 import {
@@ -50,13 +51,17 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useAppPreferences } from "@/context/AppPreferencesContext";
 import { mfaEnrollmentEngine } from "@/lib/mfa-enrollment-engine";
+import {
+  readPartnerReturnPath,
+  partnerVerificationPath,
+} from "@/lib/partner/return-path";
 
 // ==========================================
 // 01. CONFIGURATION
 // ==========================================
 
 const MFA_PAGE_CONFIG = Object.freeze({
-  version: "2.1",
+  version: "2.2",
   mandatory: true,
   codeLength: 6,
   homePath: "/",
@@ -397,7 +402,7 @@ function SecurityFeature({
 
 // ==========================================
 // 09. PREMIUM MANUAL SETUP KEY
-// NEW VERSION 2.1
+// NEW VERSION 2.2
 // ==========================================
 
 function ManualSetupKey({
@@ -642,6 +647,29 @@ export default function MfaPage() {
   const [remainingMs, setRemainingMs] = useState(0);
   const [verified, setVerified] = useState(false);
   const [qrFailed, setQrFailed] = useState(false);
+  const [navigationReady, setNavigationReady] = useState(false);
+  const [partnerNext, setPartnerNext] = useState(null);
+
+  const partnerMode = Boolean(partnerNext);
+  const partnerQuery = partnerNext
+    ? new URLSearchParams({ next: partnerNext }).toString()
+    : "";
+  const loginDestination = partnerMode
+    ? partnerVerificationPath("/partner/login", partnerQuery)
+    : MFA_PAGE_CONFIG.loginPath;
+  const verificationDestination = partnerMode
+    ? partnerVerificationPath(MFA_PAGE_CONFIG.verificationPath, partnerQuery)
+    : MFA_PAGE_CONFIG.verificationPath;
+
+  useEffect(() => {
+    function readNavigation() {
+      setPartnerNext(readPartnerReturnPath(window.location.search));
+      setNavigationReady(true);
+    }
+    readNavigation();
+    window.addEventListener("popstate", readNavigation);
+    return () => window.removeEventListener("popstate", readNavigation);
+  }, []);
 
   const mountedRef = useRef(false);
   const lockRef = useRef(false);
@@ -663,12 +691,14 @@ export default function MfaPage() {
     preferences.privacyMode === true;
 
   const busy = Boolean(
+    !navigationReady ||
     operation !== null ||
     auth.isBusy ||
     auth.isVerifying
   );
 
   const accountReady = Boolean(
+    navigationReady &&
     auth.ready &&
     auth.configured &&
     auth.online &&
@@ -1001,21 +1031,19 @@ export default function MfaPage() {
 
   useEffect(() => {
     if (
+      !navigationReady ||
       !auth.ready ||
       auth.loading ||
-      operation !== null
-    ) {
-      return;
-    }
+      auth.isBusy ||
+      auth.isVerifying ||
+      !auth.online ||
+      operation !== null ||
+      lockRef.current
+    ) return;
 
-    if (
-      auth.hasVerifiedIdentity &&
-      !auth.emailVerified
-    ) {
-      router.replace(
-        MFA_PAGE_CONFIG.verificationPath
-      );
-
+    if (auth.hasVerifiedIdentity && !auth.emailVerified) {
+      clearSensitive();
+      router.replace(verificationDestination);
       return;
     }
 
@@ -1030,26 +1058,29 @@ export default function MfaPage() {
 
     if (!assuranceConfirmed) return;
 
+    // Recovery retains priority and its existing MFA requirement.
     if (auth.recoveryMode) {
       clearSensitive();
-
-      router.replace(
-        MFA_PAGE_CONFIG.recoveryPath
-      );
-
+      router.replace(MFA_PAGE_CONFIG.recoveryPath);
       return;
     }
 
-    if (auth.canAccessAccount) {
-      clearSensitive();
+    if (!auth.canAccessAccount) return;
 
-      router.replace(
-        MFA_PAGE_CONFIG.homePath
-      );
+    clearSensitive();
+    if (partnerNext) {
+      // The destination must independently enforce Partner authorization.
+      window.location.replace(partnerNext);
+      return;
     }
+    router.replace(MFA_PAGE_CONFIG.homePath);
   }, [
+    navigationReady,
     auth.ready,
     auth.loading,
+    auth.isBusy,
+    auth.isVerifying,
+    auth.online,
     auth.hasVerifiedIdentity,
     auth.emailVerified,
     auth.mfaVerified,
@@ -1059,6 +1090,8 @@ export default function MfaPage() {
     auth.recoveryMode,
     auth.canAccessAccount,
     operation,
+    partnerNext,
+    verificationDestination,
     router,
     clearSensitive,
   ]);
@@ -1309,7 +1342,7 @@ export default function MfaPage() {
 
   // ========================================
   // 23. SHOW / HIDE SETUP KEY
-  // VERSION 2.1
+  // VERSION 2.2
   // ========================================
 
   function handleToggleSecret() {
@@ -1335,7 +1368,7 @@ export default function MfaPage() {
 
   // ========================================
   // 24. SECURE COPY SETUP KEY
-  // VERSION 2.1
+  // VERSION 2.2
   // ========================================
 
   async function handleCopySecret() {
@@ -1494,9 +1527,11 @@ export default function MfaPage() {
           return;
         }
 
-        router.replace(
-          MFA_PAGE_CONFIG.loginPath
-        );
+        if (partnerMode) {
+          window.location.replace(loginDestination);
+        } else {
+          router.replace(loginDestination);
+        }
       }
     );
   }
@@ -2012,6 +2047,7 @@ export default function MfaPage() {
 
   function renderContent() {
     if (
+      !navigationReady ||
       !auth.ready ||
       auth.isInitializing ||
       operation === "checking"
@@ -2090,7 +2126,8 @@ export default function MfaPage() {
           </p>
 
           <Link
-            href="/login"
+            href={loginDestination}
+            prefetch={false}
             className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
           >
             Sign in
@@ -2103,7 +2140,8 @@ export default function MfaPage() {
     if (!auth.emailVerified) {
       return (
         <Link
-          href="/verify-email"
+          href={verificationDestination}
+          prefetch={false}
           className="gold-button flex min-h-14 items-center justify-center gap-2 rounded-2xl"
         >
           Verify email address
@@ -2128,7 +2166,9 @@ export default function MfaPage() {
           </h2>
 
           <p className="app-muted text-sm">
-            Confirming your account access.
+            {partnerMode
+              ? "Confirming your secure session before Partner access checks."
+              : "Confirming your account access."}
           </p>
         </div>
       );
@@ -2227,7 +2267,7 @@ export default function MfaPage() {
             >
               <ShieldCheck size={20} />
 
-              Account Security
+              {partnerMode ? "Partner Security" : "Account Security"}
             </div>
 
             <div className="flex items-center gap-2">
@@ -2383,7 +2423,7 @@ export default function MfaPage() {
                 >
                   <Fingerprint size={15} />
 
-                  TWO-FACTOR AUTHENTICATION
+                  {partnerMode ? "PARTNER TWO-FACTOR AUTHENTICATION" : "TWO-FACTOR AUTHENTICATION"}
                 </span>
               </div>
 
@@ -2560,5 +2600,5 @@ export default function MfaPage() {
 
 // ==========================================
 // END — SPL TRADEX PRO
-// PREMIUM AUTHENTICATOR CENTER V2.1
+// PREMIUM AUTHENTICATOR CENTER V2.2
 // ==========================================
