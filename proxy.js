@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 
 import {
@@ -12,16 +11,17 @@ import {
 
 // ==========================================
 // SPL TRADEX PRO
-// GLOBAL SECURITY GATEWAY V5.1.0
-// SECURE PARTNER DASHBOARD INTEGRATION
+// GLOBAL SECURITY GATEWAY V5.2.0
+// SECURE ACCOUNT IDENTITY INTEGRATION
 // ==========================================
 
 const CONFIG = Object.freeze({
-  version: "5.1.0",
+  version: "5.2.0",
   mandatoryMfa: true,
   requiredAssuranceLevel: "aal2",
   marketDataEnabled: true,
   partnerRoutesEnabled: true,
+  accountIdentityEnabled: true,
   realTradingEnabled: false,
   realDepositsEnabled: false,
   realWithdrawalsEnabled: false,
@@ -57,12 +57,10 @@ const PARTNER_PUBLIC_ROUTES = [
   "/partner/unavailable",
 ];
 
-// Only explicitly reviewed pages with mandatory
-// server-side authorization may be enabled.
-
-const PARTNER_ENABLED_PAGE_ROUTES = Object.freeze([
-  "/partner/dashboard",
-]);
+const PARTNER_ENABLED_PAGE_ROUTES =
+  Object.freeze([
+    "/partner/dashboard",
+  ]);
 
 const PUBLIC_API_ROUTES = [
   "/api/health",
@@ -74,6 +72,14 @@ const MARKET_API_ROUTES = [
   "/api/markets/quotes",
   "/api/markets/candles",
 ];
+
+// Exact secure account API allowlist.
+// Never classify these APIs as public.
+
+const ACCOUNT_API_ROUTES =
+  Object.freeze([
+    "/api/account/identity",
+  ]);
 
 const AUTH_API_ROUTES = [
   "/api/auth/login",
@@ -114,7 +120,8 @@ const FINANCIAL_PAGE_ROUTES = [
   "/payment-methods",
 ];
 
-const PARTNER_API_ROUTES = Object.freeze([]);
+const PARTNER_API_ROUTES =
+  Object.freeze([]);
 
 // ==========================================
 // 02. SAFE PATH NORMALIZATION
@@ -133,13 +140,16 @@ function normalizePathname(value) {
   }
 
   try {
-    const decoded = decodeURIComponent(value);
+    const decoded =
+      decodeURIComponent(value);
 
     if (
       /[\u0000-\u001f\u007f\\?#]/.test(decoded) ||
       decoded.includes("//") ||
       decoded.split("/").some(
-        (part) => part === "." || part === ".."
+        (part) =>
+          part === "." ||
+          part === ".."
       )
     ) {
       return null;
@@ -156,12 +166,17 @@ function normalizePathname(value) {
 function matches(path, route) {
   return (
     path === route ||
-    (route !== "/" && path.startsWith(`${route}/`))
+    (
+      route !== "/" &&
+      path.startsWith(`${route}/`)
+    )
   );
 }
 
 function matchesAny(path, routes) {
-  return routes.some((route) => matches(path, route));
+  return routes.some(
+    (route) => matches(path, route)
+  );
 }
 
 function isApi(path) {
@@ -173,7 +188,10 @@ function isPartner(path) {
 }
 
 function isReadOnly(method) {
-  return method === "GET" || method === "HEAD";
+  return (
+    method === "GET" ||
+    method === "HEAD"
+  );
 }
 
 // ==========================================
@@ -181,11 +199,15 @@ function isReadOnly(method) {
 // ==========================================
 
 function classifyRoute(path, method) {
-  if (matchesAny(path, LOCKED_ADMIN_ROUTES)) {
+  if (
+    matchesAny(path, LOCKED_ADMIN_ROUTES)
+  ) {
     return "admin_locked";
   }
 
-  if (matchesAny(path, FINANCIAL_API_ROUTES)) {
+  if (
+    matchesAny(path, FINANCIAL_API_ROUTES)
+  ) {
     return "financial_api_locked";
   }
 
@@ -202,6 +224,10 @@ function classifyRoute(path, method) {
       return PARTNER_API_ROUTES.includes(path)
         ? "partner_api"
         : "partner_api_locked";
+    }
+
+    if (ACCOUNT_API_ROUTES.includes(path)) {
+      return "account_api";
     }
 
     if (MARKET_API_ROUTES.includes(path)) {
@@ -230,7 +256,9 @@ function classifyRoute(path, method) {
     return "partner_page";
   }
 
-  if (matchesAny(path, FINANCIAL_PAGE_ROUTES)) {
+  if (
+    matchesAny(path, FINANCIAL_PAGE_ROUTES)
+  ) {
     return "financial_page_locked";
   }
 
@@ -271,7 +299,9 @@ function secureHeaders(response) {
     "noindex, nofollow, noarchive"
   );
 
-  const vary = (response.headers.get("Vary") || "")
+  const vary = (
+    response.headers.get("Vary") || ""
+  )
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
@@ -279,13 +309,17 @@ function secureHeaders(response) {
   if (
     !vary.includes("*") &&
     !vary.some(
-      (value) => value.toLowerCase() === "cookie"
+      (value) =>
+        value.toLowerCase() === "cookie"
     )
   ) {
     vary.push("Cookie");
   }
 
-  response.headers.set("Vary", vary.join(", "));
+  response.headers.set(
+    "Vary",
+    vary.join(", ")
+  );
 
   return applySessionCacheControl(response);
 }
@@ -298,7 +332,10 @@ function securityResponse({
   requiredAction = null,
   requiredPath = null,
 } = {}) {
-  const error = { code, message };
+  const error = {
+    code,
+    message,
+  };
 
   if (requiredAction) {
     error.requiredAction = requiredAction;
@@ -309,7 +346,10 @@ function securityResponse({
   }
 
   let response = NextResponse.json(
-    { success: false, error },
+    {
+      success: false,
+      error,
+    },
     { status }
   );
 
@@ -344,7 +384,9 @@ function getTrustedOrigin(request) {
       url.protocol !== "https:" &&
       !(local && url.protocol === "http:")
     ) {
-      throw new Error("Invalid application origin.");
+      throw new Error(
+        "Invalid application origin."
+      );
     }
 
     if (
@@ -354,7 +396,9 @@ function getTrustedOrigin(request) {
       url.hash ||
       url.pathname !== "/"
     ) {
-      throw new Error("Invalid application URL.");
+      throw new Error(
+        "Invalid application URL."
+      );
     }
 
     return url.origin;
@@ -364,7 +408,8 @@ function getTrustedOrigin(request) {
 
   const allowedHosts = [
     process.env.VERCEL_URL?.trim(),
-    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim(),
+    process.env
+      .VERCEL_PROJECT_PRODUCTION_URL?.trim(),
   ].filter(Boolean);
 
   if (
@@ -379,12 +424,16 @@ function getTrustedOrigin(request) {
     ["localhost", "127.0.0.1"].includes(
       url.hostname
     ) &&
-    ["http:", "https:"].includes(url.protocol)
+    ["http:", "https:"].includes(
+      url.protocol
+    )
   ) {
     return url.origin;
   }
 
-  throw new Error("Application origin unavailable.");
+  throw new Error(
+    "Application origin unavailable."
+  );
 }
 
 // ==========================================
@@ -396,9 +445,15 @@ function getSafeReturnPath(value) {
 
   if (!path) return null;
 
-  const type = classifyRoute(path, "GET");
+  const type = classifyRoute(
+    path,
+    "GET"
+  );
 
-  return ["protected", "partner_page"].includes(type)
+  return [
+    "protected",
+    "partner_page",
+  ].includes(type)
     ? path
     : null;
 }
@@ -428,7 +483,8 @@ function authRedirect(
     return securityResponse({
       session,
       code: "INVALID_REDIRECT",
-      message: "Invalid authentication destination.",
+      message:
+        "Invalid authentication destination.",
       status: 400,
     });
   }
@@ -438,10 +494,15 @@ function authRedirect(
     getTrustedOrigin(request)
   );
 
-  const next = getSafeReturnPath(options.returnTo);
+  const next = getSafeReturnPath(
+    options.returnTo
+  );
 
   if (next && destination !== "/") {
-    url.searchParams.set("next", next);
+    url.searchParams.set(
+      "next",
+      next
+    );
   }
 
   const reasons = [
@@ -453,10 +514,16 @@ function authRedirect(
   ];
 
   if (reasons.includes(options.reason)) {
-    url.searchParams.set("reason", options.reason);
+    url.searchParams.set(
+      "reason",
+      options.reason
+    );
   }
 
-  let response = NextResponse.redirect(url, 303);
+  let response = NextResponse.redirect(
+    url,
+    303
+  );
 
   if (session?.response) {
     response = copySessionCookies(
@@ -482,7 +549,8 @@ function authRedirect(
 function hasVerifiedSession(session) {
   return Boolean(
     session?.authenticated === true &&
-    session.status === SESSION_STATUS.AUTHENTICATED &&
+    session.status ===
+      SESSION_STATUS.AUTHENTICATED &&
     session.identity?.id &&
     session.identity?.isAnonymous !== true
   );
@@ -502,7 +570,8 @@ function hasMandatoryMfa(session) {
     session.canAccessAccount === true &&
     session.mfaVerified === true &&
     assurance?.available === true &&
-    assurance.status === SESSION_MFA_STATUS.VERIFIED &&
+    assurance.status ===
+      SESSION_MFA_STATUS.VERIFIED &&
     assurance.authenticatorEnabled === true &&
     assurance.verifiedFactorCount > 0 &&
     assurance.currentLevel === "aal2" &&
@@ -531,22 +600,28 @@ function handleUnauthenticated(
     return securityResponse({
       session,
       code: "AUTH_SERVICE_UNAVAILABLE",
-      message: "Authentication is temporarily unavailable.",
+      message:
+        "Authentication is temporarily unavailable.",
       status: 503,
       requiredAction: "retry",
     });
   }
 
   const loginPath =
-    isPartner(path) || matches(path, "/api/partner")
+    isPartner(path) ||
+    matches(path, "/api/partner")
       ? "/partner/login"
       : "/login";
 
-  if (isApi(path) || !isReadOnly(method)) {
+  if (
+    isApi(path) ||
+    !isReadOnly(method)
+  ) {
     return securityResponse({
       session,
       code: "AUTHENTICATION_REQUIRED",
-      message: "A verified account session is required.",
+      message:
+        "A verified account session is required.",
       status: 401,
       requiredAction: "login",
       requiredPath: loginPath,
@@ -571,11 +646,15 @@ function handleUnverifiedEmail(
   path,
   method
 ) {
-  if (isApi(path) || !isReadOnly(method)) {
+  if (
+    isApi(path) ||
+    !isReadOnly(method)
+  ) {
     return securityResponse({
       session,
       code: "EMAIL_VERIFICATION_REQUIRED",
-      message: "Verify your email address.",
+      message:
+        "Verify your email address.",
       status: 403,
       requiredAction: "verify_email",
       requiredPath: "/verify-email",
@@ -603,20 +682,23 @@ function handleMfa(
   path,
   method
 ) {
-  const decision = getSessionAccessDecision(session);
+  const decision =
+    getSessionAccessDecision(session);
 
   if (decision.allowed) {
     return securityResponse({
       session,
       code: "SECURITY_STATE_INCONSISTENT",
-      message: "Account security could not be confirmed.",
+      message:
+        "Account security could not be confirmed.",
       status: 503,
       requiredAction: "retry",
     });
   }
 
   const code =
-    decision.error?.code || "MFA_STATUS_UNAVAILABLE";
+    decision.error?.code ||
+    "MFA_STATUS_UNAVAILABLE";
 
   const enrollment =
     code === "MFA_ENROLLMENT_REQUIRED";
@@ -628,17 +710,23 @@ function handleMfa(
     return securityResponse({
       session,
       code,
-      message: "Authenticator security could not be confirmed.",
-      status: decision.error?.status || 503,
+      message:
+        "Authenticator security could not be confirmed.",
+      status:
+        decision.error?.status || 503,
       requiredAction: "retry",
     });
   }
 
-  if (isApi(path) || !isReadOnly(method)) {
+  if (
+    isApi(path) ||
+    !isReadOnly(method)
+  ) {
     return securityResponse({
       session,
       code,
-      message: "Authenticator verification is required.",
+      message:
+        "Authenticator verification is required.",
       status: 403,
       requiredAction: enrollment
         ? "enroll_authenticator"
@@ -672,7 +760,10 @@ function handleMarketApi(
 ) {
   if (!hasMandatoryMfa(session)) {
     return handleMfa(
-      request, session, path, method
+      request,
+      session,
+      path,
+      method
     );
   }
 
@@ -683,7 +774,8 @@ function handleMarketApi(
     return securityResponse({
       session,
       code: "MARKET_DATA_DISABLED",
-      message: "Market data is unavailable.",
+      message:
+        "Market data is unavailable.",
       status: 503,
     });
   }
@@ -696,7 +788,11 @@ function handleMarketApi(
       status: 405,
     });
 
-    response.headers.set("Allow", "GET");
+    response.headers.set(
+      "Allow",
+      "GET"
+    );
+
     return response;
   }
 
@@ -707,7 +803,8 @@ function handleMarketApi(
     return securityResponse({
       session,
       code: "CROSS_SITE_REQUEST_DENIED",
-      message: "Cross-site requests are not allowed.",
+      message:
+        "Cross-site requests are not allowed.",
       status: 403,
     });
   }
@@ -716,15 +813,177 @@ function handleMarketApi(
 }
 
 // ==========================================
-// 13. SECURE PARTNER PAGE GATEWAY
+// 13. SECURE ACCOUNT IDENTITY API
 // ==========================================
-//
-// Gateway verifies identity, email and MFA.
-//
-// Each enabled Partner page MUST independently
-// verify database roles and permissions.
-//
-// Never trust client roles or request headers.
+
+function secureAccountApiHeaders(response) {
+  response = secureHeaders(response);
+
+  response.headers.set(
+    "Cache-Control",
+    "private, no-store, no-cache, max-age=0, must-revalidate"
+  );
+
+  response.headers.set(
+    "CDN-Cache-Control",
+    "no-store"
+  );
+
+  response.headers.set(
+    "Vercel-CDN-Cache-Control",
+    "no-store"
+  );
+
+  response.headers.set(
+    "Cross-Origin-Resource-Policy",
+    "same-origin"
+  );
+
+  response.headers.set(
+    "Referrer-Policy",
+    "no-referrer"
+  );
+
+  return response;
+}
+
+function handleAccountApi(
+  request,
+  session,
+  path,
+  method
+) {
+  if (
+    !CONFIG.accountIdentityEnabled ||
+    !ACCOUNT_API_ROUTES.includes(path)
+  ) {
+    return secureAccountApiHeaders(
+      securityResponse({
+        session,
+        code: "ACCOUNT_API_NOT_ENABLED",
+        message:
+          "Account identity service is unavailable.",
+        status: 503,
+      })
+    );
+  }
+
+  if (!hasMandatoryMfa(session)) {
+    return secureAccountApiHeaders(
+      handleMfa(
+        request,
+        session,
+        path,
+        method
+      )
+    );
+  }
+
+  if (method !== "GET") {
+    const response =
+      secureAccountApiHeaders(
+        securityResponse({
+          session,
+          code: "METHOD_NOT_ALLOWED",
+          message:
+            "Only GET requests are supported.",
+          status: 405,
+        })
+      );
+
+    response.headers.set(
+      "Allow",
+      "GET"
+    );
+
+    return response;
+  }
+
+  const fetchSite =
+    request.headers.get(
+      "sec-fetch-site"
+    );
+
+  if (
+    fetchSite === "cross-site" ||
+    fetchSite === "same-site"
+  ) {
+    return secureAccountApiHeaders(
+      securityResponse({
+        session,
+        code: "CROSS_ORIGIN_REQUEST_DENIED",
+        message:
+          "Cross-origin requests are not allowed.",
+        status: 403,
+      })
+    );
+  }
+
+  const origin =
+    request.headers.get("origin");
+
+  if (
+    origin &&
+    origin !== new URL(request.url).origin
+  ) {
+    return secureAccountApiHeaders(
+      securityResponse({
+        session,
+        code: "INVALID_REQUEST_ORIGIN",
+        message:
+          "Request origin is not allowed.",
+        status: 403,
+      })
+    );
+  }
+
+  // Reject all client-supplied identifiers
+  // and query parameters.
+
+  if (request.nextUrl.search) {
+    return secureAccountApiHeaders(
+      securityResponse({
+        session,
+        code: "INVALID_REQUEST_PARAMETERS",
+        message:
+          "Query parameters are not supported.",
+        status: 400,
+      })
+    );
+  }
+
+  if (!session?.response) {
+    return secureAccountApiHeaders(
+      securityResponse({
+        session,
+        code: "ACCOUNT_SESSION_UNAVAILABLE",
+        message:
+          "Secure account session is unavailable.",
+        status: 503,
+        requiredAction: "retry",
+      })
+    );
+  }
+
+  // Gateway authorization is not sufficient.
+  //
+  // The API handler independently verifies:
+  // - authenticated server user
+  // - verified email
+  // - mandatory TOTP and AAL2
+  // - database RLS
+  // - active account status
+  // - resource ownership
+  //
+  // Never forward client-supplied user IDs.
+
+  return secureAccountApiHeaders(
+    session.response
+  );
+}
+
+// ==========================================
+// 14. SECURE PARTNER PAGE GATEWAY
 // ==========================================
 
 function handlePartnerPage(
@@ -737,14 +996,18 @@ function handlePartnerPage(
     return securityResponse({
       session,
       code: "PARTNER_PORTAL_DISABLED",
-      message: "Partner Portal is unavailable.",
+      message:
+        "Partner Portal is unavailable.",
       status: 503,
     });
   }
 
   if (!hasMandatoryMfa(session)) {
     return handleMfa(
-      request, session, path, method
+      request,
+      session,
+      path,
+      method
     );
   }
 
@@ -752,51 +1015,48 @@ function handlePartnerPage(
     return securityResponse({
       session,
       code: "PARTNER_MUTATION_DISABLED",
-      message: "Administrative mutations are not enabled.",
+      message:
+        "Administrative mutations are not enabled.",
       status: 503,
     });
   }
 
-  // Exact route allowlist.
-  // Nested and unreleased pages remain locked.
-
-  if (!PARTNER_ENABLED_PAGE_ROUTES.includes(path)) {
+  if (
+    !PARTNER_ENABLED_PAGE_ROUTES.includes(path)
+  ) {
     return securityResponse({
       session,
       code: "PARTNER_PAGE_NOT_ENABLED",
-      message: "This Partner page is not available yet.",
+      message:
+        "This Partner page is not available yet.",
       status: 503,
     });
   }
-
-  // Fail closed if the refreshed session
-  // response is unexpectedly unavailable.
 
   if (!session?.response) {
     return securityResponse({
       session,
       code: "PARTNER_SESSION_UNAVAILABLE",
-      message: "Secure Partner session is unavailable.",
+      message:
+        "Secure Partner session is unavailable.",
       status: 503,
       requiredAction: "retry",
     });
   }
 
-  // The dashboard server component executes
-  // requirePartnerPage() before rendering.
-  //
-  // This response does not grant admin roles.
-  // Database authorization remains mandatory.
+  // Partner dashboard independently
+  // verifies database roles and permissions.
 
   return secureHeaders(session.response);
 }
 
 // ==========================================
-// 14. GLOBAL SECURITY GATEWAY
+// 15. GLOBAL SECURITY GATEWAY
 // ==========================================
 
 export async function proxy(request) {
-  const method = request.method.toUpperCase();
+  const method =
+    request.method.toUpperCase();
 
   const path = normalizePathname(
     request.nextUrl.pathname
@@ -805,18 +1065,23 @@ export async function proxy(request) {
   if (!path) {
     return securityResponse({
       code: "INVALID_REQUEST_PATH",
-      message: "Invalid request path.",
+      message:
+        "Invalid request path.",
       status: 400,
     });
   }
 
-  const type = classifyRoute(path, method);
+  const type = classifyRoute(
+    path,
+    method
+  );
 
   try {
     if (type === "admin_locked") {
       return securityResponse({
         code: "ADMIN_ACCESS_DISABLED",
-        message: "Administrative access is unavailable.",
+        message:
+          "Administrative access is unavailable.",
         status: 403,
       });
     }
@@ -824,20 +1089,26 @@ export async function proxy(request) {
     if (type === "financial_api_locked") {
       return securityResponse({
         code: "FINANCIAL_OPERATIONS_DISABLED",
-        message: "Real financial operations are disabled.",
+        message:
+          "Real financial operations are disabled.",
         status: 503,
       });
     }
 
     if (type === "callback") {
       if (method !== "GET") {
-        const response = securityResponse({
-          code: "METHOD_NOT_ALLOWED",
-          message: "GET requests only.",
-          status: 405,
-        });
+        const response =
+          securityResponse({
+            code: "METHOD_NOT_ALLOWED",
+            message: "GET requests only.",
+            status: 405,
+          });
 
-        response.headers.set("Allow", "GET");
+        response.headers.set(
+          "Allow",
+          "GET"
+        );
+
         return response;
       }
 
@@ -856,7 +1127,8 @@ export async function proxy(request) {
     if (type === "auth_api_locked") {
       return securityResponse({
         code: "AUTH_API_NOT_ENABLED",
-        message: "Authentication endpoint unavailable.",
+        message:
+          "Authentication endpoint unavailable.",
         status: 503,
       });
     }
@@ -864,7 +1136,8 @@ export async function proxy(request) {
     if (type === "partner_api_locked") {
       return securityResponse({
         code: "PARTNER_API_NOT_ENABLED",
-        message: "Partner API is not available yet.",
+        message:
+          "Partner API is not available yet.",
         status: 503,
       });
     }
@@ -876,17 +1149,21 @@ export async function proxy(request) {
       "partner_public",
     ].includes(type);
 
-    const session = await refreshSupabaseSession(
-      request,
-      { checkMfa: !publicRoute }
-    );
+    const session =
+      await refreshSupabaseSession(
+        request,
+        {
+          checkMfa: !publicRoute,
+        }
+      );
 
     if (publicRoute) {
       if (!isReadOnly(method)) {
         return securityResponse({
           session,
           code: "METHOD_NOT_ALLOWED",
-          message: "This route is read-only.",
+          message:
+            "This route is read-only.",
           status: 405,
         });
       }
@@ -909,32 +1186,76 @@ export async function proxy(request) {
     }
 
     if (!hasVerifiedSession(session)) {
-      return handleUnauthenticated(
-        request, session, path, method
-      );
+      const response =
+        handleUnauthenticated(
+          request,
+          session,
+          path,
+          method
+        );
+
+      return type === "account_api"
+        ? secureAccountApiHeaders(response)
+        : response;
     }
 
-    if (session.identity.emailVerified !== true) {
-      return handleUnverifiedEmail(
-        request, session, path, method
-      );
+    if (
+      session.identity.emailVerified !== true
+    ) {
+      const response =
+        handleUnverifiedEmail(
+          request,
+          session,
+          path,
+          method
+        );
+
+      return type === "account_api"
+        ? secureAccountApiHeaders(response)
+        : response;
     }
 
     if (!hasMandatoryMfa(session)) {
-      return handleMfa(
-        request, session, path, method
+      const response = handleMfa(
+        request,
+        session,
+        path,
+        method
+      );
+
+      return type === "account_api"
+        ? secureAccountApiHeaders(response)
+        : response;
+    }
+
+    // Secure account identity API.
+    // Authentication and MFA have already
+    // been independently checked above.
+
+    if (type === "account_api") {
+      return handleAccountApi(
+        request,
+        session,
+        path,
+        method
       );
     }
 
     if (type === "market_api") {
       return handleMarketApi(
-        request, session, path, method
+        request,
+        session,
+        path,
+        method
       );
     }
 
     if (type === "partner_page") {
       return handlePartnerPage(
-        request, session, path, method
+        request,
+        session,
+        path,
+        method
       );
     }
 
@@ -942,7 +1263,8 @@ export async function proxy(request) {
       return securityResponse({
         session,
         code: "PARTNER_API_NOT_ENABLED",
-        message: "Partner API is unavailable.",
+        message:
+          "Partner API is unavailable.",
         status: 503,
       });
     }
@@ -951,7 +1273,8 @@ export async function proxy(request) {
       return securityResponse({
         session,
         code: "PROTECTED_API_NOT_ENABLED",
-        message: "Protected service unavailable.",
+        message:
+          "Protected service unavailable.",
         status: 503,
       });
     }
@@ -960,7 +1283,8 @@ export async function proxy(request) {
       return securityResponse({
         session,
         code: "PROTECTED_ACTION_DISABLED",
-        message: "Protected actions are not enabled.",
+        message:
+          "Protected actions are not enabled.",
         status: 503,
       });
     }
@@ -969,24 +1293,30 @@ export async function proxy(request) {
       return securityResponse({
         session,
         code: "FINANCIAL_PAGE_NOT_ENABLED",
-        message: "Financial service unavailable.",
+        message:
+          "Financial service unavailable.",
         status: 503,
       });
     }
 
     return secureHeaders(session.response);
   } catch {
-    return securityResponse({
+    const response = securityResponse({
       code: "SECURITY_GATEWAY_UNAVAILABLE",
-      message: "Security gateway temporarily unavailable.",
+      message:
+        "Security gateway temporarily unavailable.",
       status: 503,
       requiredAction: "retry",
     });
+
+    return type === "account_api"
+      ? secureAccountApiHeaders(response)
+      : response;
   }
 }
 
 // ==========================================
-// 15. NEXT.JS REQUEST MATCHER
+// 16. NEXT.JS REQUEST MATCHER
 // ==========================================
 
 export const config = {
@@ -996,6 +1326,6 @@ export const config = {
 };
 
 // ==========================================
-// END — GLOBAL SECURITY GATEWAY V5.1.0
+// END — GLOBAL SECURITY GATEWAY V5.2.0
 // SPL TRADEX PRO
 // ==========================================
