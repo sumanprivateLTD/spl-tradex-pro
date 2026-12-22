@@ -2,7 +2,8 @@
 
 // ============================================
 // SPL TRADEX PRO
-// PREMIUM COMPACT PROFILE V2.2
+// PREMIUM COMPACT PROFILE V2.3
+// SECURE PUBLIC ACCOUNT IDENTITY
 // ============================================
 
 import { useEffect, useRef, useState } from "react";
@@ -46,7 +47,6 @@ import {
   LoaderCircle,
   AlertCircle,
   Copy,
-  Clock3,
   Globe,
   ChartCandlestick,
 } from "lucide-react";
@@ -55,13 +55,14 @@ import { useAuth } from "@/context/AuthContext";
 import { useSecurity } from "@/context/SecurityContext";
 import { useWallet } from "@/context/WalletContext";
 import { useAppPreferences } from "@/context/AppPreferencesContext";
+import { usePublicAccountIdentity } from "@/hooks/usePublicAccountIdentity";
 
 // ============================================
 // 01. PROFILE CONFIGURATION
 // ============================================
 
 const CONFIG = Object.freeze({
-  version: "2.2",
+  version: "2.3",
 
   personalInformationReady: true,
   identityVerificationReady: true,
@@ -247,7 +248,9 @@ function maskEmail(value) {
   const index = email.lastIndexOf("@");
 
   return index > 0
-    ? email.slice(0, 1) + "••••" + email.slice(index)
+    ? email.slice(0, 1) +
+        "••••" +
+        email.slice(index)
     : "Unavailable";
 }
 
@@ -287,13 +290,6 @@ function formatAmount(value, currency) {
   } catch {
     return "Unavailable";
   }
-}
-
-// Public identity integration is pending.
-// Never expose the internal authentication UUID.
-
-function getPublicAccountId() {
-  return null;
 }
 
 // ============================================
@@ -420,7 +416,9 @@ function IconButton({
       color={theme.gold}
       size={20}
       className={
-        spinning ? "motion-safe:animate-spin" : ""
+        spinning
+          ? "motion-safe:animate-spin"
+          : ""
       }
     />
   );
@@ -490,7 +488,10 @@ function Status({
 // 08. SECTION TITLE
 // ============================================
 
-function SectionTitle({ children, theme }) {
+function SectionTitle({
+  children,
+  theme,
+}) {
   return (
     <h2
       className="text-[11px] font-semibold uppercase tracking-[0.15em]"
@@ -502,7 +503,7 @@ function SectionTitle({ children, theme }) {
 }
 
 // ============================================
-// 09. COMPACT EQUAL-SIZE SERVICE CARD
+// 09. COMPACT SERVICE CARD
 // ============================================
 
 function ServiceCard({
@@ -512,7 +513,6 @@ function ServiceCard({
   feedback,
   subtitle,
 }) {
-  const Icon = item.icon;
   const ready = item.ready === true;
 
   const content = (
@@ -523,7 +523,7 @@ function ServiceCard({
           style={theme.icon}
         >
           <IconGlyph
-            icon={Icon}
+            icon={item.icon}
             color={theme.gold}
             size={22}
           />
@@ -607,7 +607,128 @@ function ServiceCard({
 }
 
 // ============================================
-// 10. PREMIUM PROFILE IDENTITY CARD
+// 10. SECURE PUBLIC ACCOUNT IDENTITY
+// ============================================
+
+function PublicIdentityCard({
+  theme,
+  privacyMode,
+  publicAccountId,
+  identityLoading,
+  identityError,
+  onIdentityRetry,
+  handleCopy,
+}) {
+  return (
+    <div
+      className="space-y-3 rounded-2xl border p-3.5"
+      style={theme.glass}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p
+            className="text-[10px] uppercase tracking-wider"
+            style={{ color: theme.muted }}
+          >
+            Public Account ID
+          </p>
+
+          <p
+            aria-live="polite"
+            className="break-all font-mono text-sm font-semibold"
+            style={{ color: theme.gold }}
+          >
+            {privacyMode
+              ? "••••••••"
+              : identityLoading
+                ? "Loading..."
+                : publicAccountId ||
+                  "Unavailable"}
+          </p>
+
+          {!privacyMode &&
+            publicAccountId &&
+            !identityLoading && (
+              <div
+                className="flex items-center gap-1.5 text-[10px]"
+                style={{ color: theme.green }}
+              >
+                <IconGlyph
+                  icon={ShieldCheck}
+                  color={theme.green}
+                  size={12}
+                />
+
+                <span>
+                  Verified account identity
+                </span>
+              </div>
+            )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {!privacyMode &&
+            identityLoading && (
+              <IconGlyph
+                icon={LoaderCircle}
+                color={theme.gold}
+                size={18}
+                className="motion-safe:animate-spin"
+              />
+            )}
+
+          {!privacyMode &&
+            !identityLoading &&
+            identityError && (
+              <IconButton
+                icon={RefreshCw}
+                label="Retry account identity"
+                onClick={onIdentityRetry}
+                theme={theme}
+              />
+            )}
+
+          <IconButton
+            icon={Copy}
+            label="Copy Public Account ID"
+            disabled={
+              privacyMode ||
+              identityLoading ||
+              !publicAccountId
+            }
+            onClick={handleCopy}
+            theme={theme}
+          />
+        </div>
+      </div>
+
+      {!privacyMode && identityError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border p-2.5"
+          style={{
+            color: theme.red,
+            background: `${theme.red}08`,
+            borderColor: `${theme.red}25`,
+          }}
+        >
+          <IconGlyph
+            icon={AlertCircle}
+            color={theme.red}
+            size={14}
+          />
+
+          <p className="text-[10px] leading-relaxed">
+            {identityError}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================
+// 11. PREMIUM PROFILE IDENTITY CARD
 // ============================================
 
 function ProfileIdentityCard({
@@ -615,6 +736,9 @@ function ProfileIdentityCard({
   theme,
   privacyMode,
   publicAccountId,
+  identityLoading,
+  identityError,
+  onIdentityRetry,
   handleCopy,
   feedback,
 }) {
@@ -642,7 +766,7 @@ function ProfileIdentityCard({
       className="relative isolate overflow-hidden rounded-[28px] border p-5"
       style={theme.profile}
     >
-      {/* Decorative golden highlight */}
+      {/* Golden highlight */}
 
       <div
         aria-hidden="true"
@@ -744,40 +868,17 @@ function ProfileIdentityCard({
           </div>
         </div>
 
-        {/* Public account identity */}
+        {/* Actual public identity */}
 
-        <div
-          className="flex items-center justify-between gap-3 rounded-2xl border p-3.5"
-          style={theme.glass}
-        >
-          <div className="min-w-0 space-y-1.5">
-            <p
-              className="text-[10px] uppercase tracking-wider"
-              style={{ color: theme.muted }}
-            >
-              Public Account ID
-            </p>
-
-            <p
-              className="break-all font-mono text-sm font-semibold"
-              style={{ color: theme.gold }}
-            >
-              {privacyMode
-                ? "••••••••"
-                : publicAccountId || "Not available"}
-            </p>
-          </div>
-
-          <IconButton
-            icon={Copy}
-            label="Copy Public Account ID"
-            disabled={
-              privacyMode || !publicAccountId
-            }
-            onClick={handleCopy}
-            theme={theme}
-          />
-        </div>
+        <PublicIdentityCard
+          theme={theme}
+          privacyMode={privacyMode}
+          publicAccountId={publicAccountId}
+          identityLoading={identityLoading}
+          identityError={identityError}
+          onIdentityRetry={onIdentityRetry}
+          handleCopy={handleCopy}
+        />
 
         {/* Compact account information */}
 
@@ -796,7 +897,9 @@ function ProfileIdentityCard({
             <p className="text-xs font-semibold">
               {privacyMode
                 ? "••••••"
-                : formatDate(auth.user?.createdAt)}
+                : formatDate(
+                    auth.user?.createdAt
+                  )}
             </p>
           </div>
 
@@ -848,7 +951,7 @@ function ProfileIdentityCard({
 }
 
 // ============================================
-// 11. COMPACT ACCOUNT OVERVIEW
+// 12. COMPACT ACCOUNT OVERVIEW
 // ============================================
 
 function OverviewTile({
@@ -913,7 +1016,7 @@ function OverviewTile({
 }
 
 // ============================================
-// 12. QUICK PREFERENCE BUTTON
+// 13. QUICK PREFERENCE BUTTON
 // ============================================
 
 function PreferenceButton({
@@ -954,7 +1057,7 @@ function PreferenceButton({
 }
 
 // ============================================
-// 13. QUICK PREFERENCES PANEL
+// 14. QUICK PREFERENCES PANEL
 // ============================================
 
 function QuickPreferences({
@@ -980,7 +1083,9 @@ function QuickPreferences({
         <PreferenceButton
           icon={theme.dark ? Sun : Moon}
           label={
-            theme.dark ? "Light mode" : "Dark mode"
+            theme.dark
+              ? "Light mode"
+              : "Dark mode"
           }
           pressed={theme.dark}
           theme={theme}
@@ -993,14 +1098,18 @@ function QuickPreferences({
 
         <PreferenceButton
           icon={
-            preferences.privacyMode ? EyeOff : Eye
+            preferences.privacyMode
+              ? EyeOff
+              : Eye
           }
           label={
             preferences.privacyMode
               ? "Privacy on"
               : "Privacy off"
           }
-          pressed={Boolean(preferences.privacyMode)}
+          pressed={Boolean(
+            preferences.privacyMode
+          )}
           theme={theme}
           animationsEnabled={animationsEnabled}
           onClick={() => {
@@ -1011,7 +1120,9 @@ function QuickPreferences({
 
         <PreferenceButton
           icon={
-            preferences.sound ? Volume2 : VolumeX
+            preferences.sound
+              ? Volume2
+              : VolumeX
           }
           label={
             preferences.sound
@@ -1063,7 +1174,7 @@ function QuickPreferences({
 }
 
 // ============================================
-// 14. SECURE LOGOUT DIALOG
+// 15. SECURE LOGOUT DIALOG
 // ============================================
 
 function LogoutDialog({
@@ -1158,11 +1269,15 @@ function LogoutDialog({
             color="#ffffff"
             size={18}
             className={
-              busy ? "motion-safe:animate-spin" : ""
+              busy
+                ? "motion-safe:animate-spin"
+                : ""
             }
           />
 
-          {busy ? "Signing out..." : "Confirm logout"}
+          {busy
+            ? "Signing out..."
+            : "Confirm logout"}
         </button>
 
         <button
@@ -1181,7 +1296,7 @@ function LogoutDialog({
 }
 
 // ============================================
-// 15. MAIN PROFILE PAGE
+// 16. MAIN PROFILE PAGE
 // ============================================
 
 export default function ProfilePage() {
@@ -1201,26 +1316,46 @@ export default function ProfilePage() {
   } = useAppPreferences();
 
   const [message, setMessage] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const [logoutOpen, setLogoutOpen] = useState(false);
-  const [logoutError, setLogoutError] = useState("");
+
+  const [refreshing, setRefreshing] =
+    useState(false);
+
+  const [signingOut, setSigningOut] =
+    useState(false);
+
+  const [logoutOpen, setLogoutOpen] =
+    useState(false);
+
+  const [logoutError, setLogoutError] =
+    useState("");
 
   const mounted = useRef(false);
   const operationLock = useRef(false);
   const accountRef = useRef(auth.userId);
 
   const dark = preferences.theme === "dark";
-  const privacyMode = Boolean(preferences.privacyMode);
-  const currency = preferences.currency || "USD";
+
+  const privacyMode = Boolean(
+    preferences.privacyMode
+  );
+
+  const currency =
+    preferences.currency || "USD";
 
   const theme = createTheme(dark);
 
+  // ==========================================
+  // 17. SAFE INTERACTION FEEDBACK
+  // ==========================================
+
   function playFeedback(type) {
     try {
-      Promise.resolve(feedback(type)).catch(() => {});
+      Promise.resolve(
+        feedback(type)
+      ).catch(() => {});
     } catch {
-      // Feedback must never interrupt navigation.
+      // Feedback must never interrupt
+      // navigation or account operations.
     }
   }
 
@@ -1233,7 +1368,7 @@ export default function ProfilePage() {
   );
 
   // ==========================================
-  // 16. VERIFIED ACCOUNT PROTECTION
+  // 18. VERIFIED ACCOUNT PROTECTION
   // ==========================================
 
   const verified = Boolean(
@@ -1248,10 +1383,39 @@ export default function ProfilePage() {
     !auth.recoveryMode
   );
 
-  const publicAccountId = getPublicAccountId();
+  // ==========================================
+  // 19. SECURE PUBLIC ACCOUNT IDENTITY
+  // ==========================================
+
+  const identityEnabled = Boolean(
+    verified &&
+    auth.mfaVerified === true &&
+    auth.assuranceLevel === "aal2" &&
+    !auth.isVerifying &&
+    !signingOut &&
+    !refreshing &&
+    !privacyMode
+  );
+
+  const accountIdentity =
+    usePublicAccountIdentity({
+      userId: auth.userId,
+      enabled: identityEnabled,
+    });
+
+  const publicAccountId =
+    identityEnabled
+      ? accountIdentity.publicId
+      : null;
+
+  // Never display the internal
+  // authentication UUID.
+  //
+  // Public identity is retrieved only
+  // through the secure server API.
 
   // ==========================================
-  // 17. SECURITY ASSESSMENT
+  // 20. SECURITY ASSESSMENT
   // ==========================================
 
   const securityComplete =
@@ -1284,7 +1448,7 @@ export default function ProfilePage() {
         : "Unavailable";
 
   // ==========================================
-  // 18. COMPACT WALLET INFORMATION
+  // 21. COMPACT WALLET INFORMATION
   // ==========================================
 
   const walletReady = Boolean(
@@ -1339,7 +1503,7 @@ export default function ProfilePage() {
   }
 
   // ==========================================
-  // 19. ACCOUNT LIFECYCLE
+  // 22. ACCOUNT LIFECYCLE
   // ==========================================
 
   useEffect(() => {
@@ -1412,7 +1576,7 @@ export default function ProfilePage() {
   ]);
 
   // ==========================================
-  // 20. ACCOUNT REFRESH
+  // 23. ACCOUNT REFRESH
   // ==========================================
 
   async function handleRefresh() {
@@ -1446,7 +1610,9 @@ export default function ProfilePage() {
       }
 
       if (result?.success === false) {
-        throw new Error("Account refresh failed");
+        throw new Error(
+          "Account refresh failed"
+        );
       }
 
       setMessage({
@@ -1462,7 +1628,8 @@ export default function ProfilePage() {
       ) {
         setMessage({
           type: "error",
-          text: "Unable to refresh account status.",
+          text:
+            "Unable to refresh account status.",
         });
 
         playFeedback("error");
@@ -1477,14 +1644,38 @@ export default function ProfilePage() {
   }
 
   // ==========================================
-  // 21. COPY PUBLIC ACCOUNT ID
+  // 24. RETRY PUBLIC IDENTITY
+  // ==========================================
+
+  function handleIdentityRetry() {
+    if (
+      !identityEnabled ||
+      accountIdentity.loading ||
+      busy
+    ) {
+      return;
+    }
+
+    setMessage(null);
+
+    accountIdentity.refresh();
+
+    playFeedback("click");
+  }
+
+  // ==========================================
+  // 25. COPY PUBLIC ACCOUNT ID
   // ==========================================
 
   async function handleCopy() {
     if (
       privacyMode ||
-      !verified ||
-      !publicAccountId
+      !identityEnabled ||
+      accountIdentity.loading ||
+      !publicAccountId ||
+      !/^SPL-UID-[0-9]{10}$/.test(
+        publicAccountId
+      )
     ) {
       return;
     }
@@ -1492,6 +1683,15 @@ export default function ProfilePage() {
     const requestedUserId = auth.userId;
 
     try {
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.clipboard?.writeText
+      ) {
+        throw new Error(
+          "Clipboard unavailable"
+        );
+      }
+
       await navigator.clipboard.writeText(
         publicAccountId
       );
@@ -1514,7 +1714,8 @@ export default function ProfilePage() {
       ) {
         setMessage({
           type: "error",
-          text: "Unable to copy Public Account ID.",
+          text:
+            "Unable to copy Public Account ID.",
         });
 
         playFeedback("error");
@@ -1523,7 +1724,7 @@ export default function ProfilePage() {
   }
 
   // ==========================================
-  // 22. SECURE LOGOUT
+  // 26. SECURE LOGOUT
   // ==========================================
 
   async function handleLogout() {
@@ -1542,6 +1743,7 @@ export default function ProfilePage() {
 
     setSigningOut(true);
     setLogoutError("");
+    setMessage(null);
 
     try {
       const result = await auth.logout();
@@ -1585,7 +1787,7 @@ export default function ProfilePage() {
   }
 
   // ==========================================
-  // 23. LOADING SCREEN
+  // 27. LOADING SCREEN
   // ==========================================
 
   if (
@@ -1633,7 +1835,7 @@ export default function ProfilePage() {
   }
 
   // ==========================================
-  // 24. PROTECTED ACCOUNT FALLBACK
+  // 28. PROTECTED ACCOUNT FALLBACK
   // ==========================================
 
   if (!verified) {
@@ -1704,13 +1906,15 @@ export default function ProfilePage() {
   }
 
   // ==========================================
-  // 25. PREMIUM COMPACT INTERFACE
+  // 29. PREMIUM COMPACT INTERFACE
   // ==========================================
 
   return (
     <MotionConfig
       reducedMotion={
-        animationsEnabled ? "user" : "always"
+        animationsEnabled
+          ? "user"
+          : "always"
       }
     >
       <main
@@ -1738,7 +1942,8 @@ export default function ProfilePage() {
             y: 0,
           }}
           transition={{
-            duration: animationsEnabled ? 0.25 : 0,
+            duration:
+              animationsEnabled ? 0.25 : 0,
           }}
           className="relative mx-auto max-w-5xl space-y-6"
         >
@@ -1763,7 +1968,9 @@ export default function ProfilePage() {
 
                 <p
                   className="text-[11px]"
-                  style={{ color: theme.muted }}
+                  style={{
+                    color: theme.muted,
+                  }}
                 >
                   Account Control Center
                 </p>
@@ -1773,7 +1980,9 @@ export default function ProfilePage() {
             <IconButton
               icon={RefreshCw}
               label="Refresh profile"
-              disabled={busy || !auth.online}
+              disabled={
+                busy || !auth.online
+              }
               spinning={refreshing}
               onClick={handleRefresh}
               theme={theme}
@@ -1788,7 +1997,8 @@ export default function ProfilePage() {
               className="flex items-center gap-2 rounded-xl border p-3"
               style={{
                 color: theme.warning,
-                borderColor: `${theme.warning}30`,
+                borderColor:
+                  `${theme.warning}30`,
               }}
             >
               <IconGlyph
@@ -1848,11 +2058,20 @@ export default function ProfilePage() {
             theme={theme}
             privacyMode={privacyMode}
             publicAccountId={publicAccountId}
+            identityLoading={
+              accountIdentity.loading
+            }
+            identityError={
+              accountIdentity.error
+            }
+            onIdentityRetry={
+              handleIdentityRetry
+            }
             handleCopy={handleCopy}
             feedback={playFeedback}
           />
 
-          {/* COMPACT ACCOUNT OVERVIEW */}
+          {/* ACCOUNT OVERVIEW */}
 
           <section className="space-y-3">
             <SectionTitle theme={theme}>
@@ -1909,7 +2128,7 @@ export default function ProfilePage() {
             </div>
           </section>
 
-          {/* COMPACT SERVICE DIRECTORY */}
+          {/* SERVICE DIRECTORY */}
 
           {SECTIONS.map((section, index) => (
             <section
@@ -1936,8 +2155,6 @@ export default function ProfilePage() {
                   />
                 ))}
               </div>
-
-              {/* Preferences after account services */}
 
               {index === 0 && (
                 <div className="pt-3">
@@ -1982,15 +2199,19 @@ export default function ProfilePage() {
               }}
               className="flex min-h-[68px] w-full items-center gap-3 rounded-2xl border p-3 text-left disabled:opacity-50"
               style={{
-                background: `${theme.red}08`,
-                borderColor: `${theme.red}25`,
+                background:
+                  `${theme.red}08`,
+                borderColor:
+                  `${theme.red}25`,
               }}
             >
               <div
                 className="flex size-10 shrink-0 items-center justify-center rounded-xl border"
                 style={{
-                  background: `${theme.red}10`,
-                  borderColor: `${theme.red}25`,
+                  background:
+                    `${theme.red}10`,
+                  borderColor:
+                    `${theme.red}25`,
                 }}
               >
                 <IconGlyph
@@ -2003,14 +2224,18 @@ export default function ProfilePage() {
               <div className="min-w-0 flex-1">
                 <h3
                   className="text-sm font-semibold"
-                  style={{ color: theme.red }}
+                  style={{
+                    color: theme.red,
+                  }}
                 >
                   Secure Logout
                 </h3>
 
                 <p
                   className="mt-1 text-[10px]"
-                  style={{ color: theme.muted }}
+                  style={{
+                    color: theme.muted,
+                  }}
                 >
                   Sign out of your account
                 </p>
@@ -2024,7 +2249,7 @@ export default function ProfilePage() {
             </motion.button>
           </section>
 
-          {/* COMPACT PLATFORM NOTICE */}
+          {/* PLATFORM SECURITY NOTICE */}
 
           <div
             className="flex items-start gap-2 rounded-xl border p-3"
@@ -2040,10 +2265,11 @@ export default function ProfilePage() {
               className="text-[10px] leading-relaxed"
               style={{ color: theme.muted }}
             >
-              Wallet balances are demonstration data.
-              Real-money operations remain disabled.
-              Partner access requires server authorization
-              and mandatory MFA.
+              Wallet balances are demonstration
+              data. Real-money operations remain
+              disabled. Partner access requires
+              server authorization and mandatory
+              MFA.
             </p>
           </div>
 
@@ -2103,5 +2329,6 @@ export default function ProfilePage() {
 
 // ============================================
 // END — SPL TRADEX PRO
-// PREMIUM COMPACT PROFILE V2.2
+// PREMIUM COMPACT PROFILE V2.3
+// SECURE PUBLIC ACCOUNT IDENTITY
 // ============================================
